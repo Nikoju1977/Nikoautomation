@@ -20,12 +20,29 @@ $('run').onclick=async()=>{if(!steps.length||running||!(data?.ready||data?.docke
 $('chain').onchange=renderSteps;$('save').onclick=async()=>{if(running)return;try{await api('/api/workflow',{steps});$('result').hidden=false;$('result').textContent='Workflow enregistré localement.';}catch(e){$('result').hidden=false;$('result').textContent=e.message;}};$('load').onclick=async()=>{if(running)return;try{steps=(await api('/api/workflow')).steps;renderSteps();$('result').hidden=false;$('result').textContent='Workflow chargé.';}catch(e){$('result').hidden=false;$('result').textContent=e.message;}};
 $('refresh').onclick=refresh;renderSteps();refresh();setInterval(()=>{if(!running)refresh();},15000);
 
-// Local model generation runs in a Python background thread. Poll only its state.
-let aiBusy=false, aiHtml='', aiTimer=null;
-function aiButtons(){ $('aiGenerate').disabled=aiBusy||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml; }
-$('aiConnect').onclick=async()=>{ aiBusy=true;aiButtons();$('aiStatus').textContent='Vérification du serveur local…';try{await new Promise(r=>setTimeout(r,25));const result=await api('/api/ollama/models');$('aiModel').replaceChildren();for(const name of result.models){const option=el('option',name);option.value=name;$('aiModel').append(option);}if(!result.models.length){const option=el('option','Aucun modèle autorisé installé');option.value='';$('aiModel').append(option);}else if(result.models.includes('qwen2.5-coder:1.5b'))$('aiModel').value='qwen2.5-coder:1.5b';$('aiModel').disabled=!result.models.length;$('aiStatus').textContent=result.models.length?'Ollama local disponible · '+result.models.length+' modèle(s)':'Ollama disponible, mais aucun modèle Qwen autorisé installé.';}catch(e){$('aiModel').replaceChildren();const option=el('option','Serveur indisponible');option.value='';$('aiModel').append(option);$('aiModel').disabled=true;$('aiStatus').textContent=e.message;}finally{aiBusy=false;aiButtons();}};
+// Local JNI inference: no network or separate server.
+let aiBusy=false, aiHtml='', aiAvailable=false, aiModels=[], aiTimer=null;
+function aiButtons(){ $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
+function drawAI(result){
+  aiAvailable=result.available; aiBusy=['running','importing'].includes(result.state);
+  const select=$('aiModel'), prev=select.value;
+  if(JSON.stringify(aiModels)!==JSON.stringify(result.models)){aiModels=result.models;select.replaceChildren();for(const name of aiModels){const opt=el('option',name);opt.value=name;select.append(opt);}if(aiModels.includes(prev))select.value=prev;if(!aiModels.length){const opt=el('option','Aucun modèle importé');opt.value='';select.append(opt);}}
+  if(result.state!=='done'&&aiHtml){aiHtml='';$('aiCode').hidden=true;$('aiCode').textContent='';}
+  let msg='';
+  if(result.state==='importing')msg='Import + SHA-256 · '+Math.floor(result.bytes/1000000)+' Mo';
+  else if(result.state==='running')msg='Inférence sur CPU · '+result.tokens+' tokens générés';
+  else if(result.state==='error')msg=result.error||'Échec local';
+  else if(!result.available)msg=result.error||'Bibliothèque native indisponible';
+  else if(result.state==='done'){aiHtml=result.html;$('aiCode').textContent=aiHtml;$('aiCode').hidden=false;msg='Code reçu du modèle local · structure vérifiée, fonctions à tester.';}
+  else msg=aiModels.length?'Moteur natif prêt · '+aiModels.length+' modèle(s) vérifié(s)':'Moteur natif chargé. Importe le GGUF Qwen officiel.';
+  $('aiStatus').textContent=msg;aiButtons();
+}
+async function pollAI(){try{drawAI(await api('/api/local-ai/status'));}catch(e){$('aiStatus').textContent=e.message;aiAvailable=false;aiButtons();}finally{aiTimer=setTimeout(pollAI,750);}}
+$('aiConnect').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick'));}catch(e){$('aiStatus').textContent=e.message;}};
+$('aiDownload15').onclick=()=>api('/api/local-ai/download15').catch(e=>$('aiStatus').textContent=e.message);
+$('aiDownload05').onclick=()=>api('/api/local-ai/download05').catch(e=>$('aiStatus').textContent=e.message);
 $('aiModel').onchange=aiButtons;
-async function pollAI(){try{const result=await api('/api/ollama/job');if(result.state==='running'){$('aiStatus').textContent='Génération locale en cours · '+Math.max(0,Math.floor(Date.now()/1000-result.started))+' s';aiTimer=setTimeout(pollAI,750);return;}aiBusy=false;if(result.state==='done'){aiHtml=result.html;$('aiCode').textContent=aiHtml;$('aiCode').hidden=false;$('aiStatus').textContent='Code reçu de '+result.model+' · structure vérifiée, fonctionnement à tester.';}else if(result.state==='error')$('aiStatus').textContent=result.error;aiButtons();}catch(e){$('aiStatus').textContent=e.message;aiBusy=false;aiButtons();}}
-$('aiGenerate').onclick=async()=>{if(aiBusy||!$('aiModel').value)return;const prompt=$('aiPrompt').value.trim();if(!prompt){$('aiStatus').textContent='Saisis une demande.';return;}aiBusy=true;aiHtml='';$('aiCode').hidden=true;$('aiStatus').textContent='Envoi à Ollama local…';aiButtons();try{await api('/api/ollama/generate',{model:$('aiModel').value,prompt});await pollAI();}catch(e){aiBusy=false;$('aiStatus').textContent=e.message;aiButtons();}};
+$('aiCancel').onclick=async()=>{try{await api('/api/local-ai/cancel');}catch(e){$('aiStatus').textContent=e.message;}};
+$('aiGenerate').onclick=async()=>{if(aiBusy||!aiAvailable||!$('aiModel').value)return;const prompt=$('aiPrompt').value.trim();if(!prompt){$('aiStatus').textContent='Saisis une demande.';return;}aiBusy=true;aiHtml='';$('aiCode').hidden=true;aiButtons();try{drawAI(await api('/api/local-ai/generate',{model:$('aiModel').value,prompt}));}catch(e){aiBusy=false;$('aiStatus').textContent=e.message;aiButtons();}};
 $('aiPreview').onclick=()=>{if(aiHtml&&window.NikoNative&&typeof window.NikoNative.preview==='function'&&confirm('Exécuter le code IA non vérifié dans un aperçu isolé ?'))window.NikoNative.preview(aiHtml);};
-aiButtons();
+aiButtons();pollAI();

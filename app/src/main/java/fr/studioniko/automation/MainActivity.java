@@ -1,6 +1,8 @@
 package fr.studioniko.automation;
 
 import android.app.Activity;
+import android.content.Intent;
+import org.json.JSONObject;
 import android.app.AlertDialog;
 import java.nio.charset.StandardCharsets;
 import android.os.Bundle;
@@ -27,12 +29,15 @@ public class MainActivity extends Activity {
     private static final String BASE="https://"+HOST;
     private final ExecutorService init=Executors.newSingleThreadExecutor();
     private WebView web;
+    private LocalAi ai;
+    private static final int PICK_MODEL=501;
     private boolean destroyed=false;
     private static final String CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
     private static final Map<String,String> ASSETS=new HashMap<>();
     static { ASSETS.put("/","index.html"); ASSETS.put("/app.js","app.js"); ASSETS.put("/style.css","style.css"); ASSETS.put("/icon.svg","icon.svg"); ASSETS.put("/icon-192.png","icon-192.png"); ASSETS.put("/icon-512.png","icon-512.png"); }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        ai=new LocalAi(getFilesDir());
         TextView loading=new TextView(this); loading.setText("NIKOautomation — Initialisation Python locale…"); loading.setTextColor(Color.WHITE); loading.setBackgroundColor(Color.rgb(16,18,16)); loading.setPadding(24,48,24,24); setContentView(loading);
         init.execute(()->{
             try {
@@ -92,6 +97,10 @@ public class MainActivity extends Activity {
         dialog.show();
         preview.loadUrl(document);
     }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_MODEL && resultCode==RESULT_OK && data!=null && data.getData()!=null) ai.importModel(getContentResolver(),data.getData());
+    }
     public final class LocalBridge {
         private final PyObject backend;
         LocalBridge(PyObject backend){this.backend=backend;}
@@ -100,9 +109,27 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
-            try { return backend.callAttr("request",path,body).toString(); }
+            try {
+                if(path.startsWith("/api/local-ai/")){
+                    switch(path){
+                        case "/api/local-ai/download15":
+                        case "/api/local-ai/download05":
+                            String size=path.endsWith("15")?"1.5":"0.5";
+                            String url="https://huggingface.co/Qwen/Qwen2.5-Coder-"+size+"B-Instruct-GGUF/resolve/main/qwen2.5-coder-"+size+"b-instruct-q4_k_m.gguf?download=true";
+                            runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(android.content.ActivityNotFoundException e){new AlertDialog.Builder(MainActivity.this).setMessage("Aucun navigateur disponible").setPositiveButton("OK",null).show();}});break;
+                        case "/api/local-ai/pick":
+                            runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_MODEL);});break;
+                        case "/api/local-ai/generate": JSONObject args=new JSONObject(body);ai.start(args.getString("model"),args.getString("prompt"));break;
+                        case "/api/local-ai/cancel": ai.stop();break;
+                        case "/api/local-ai/status": break;
+                        default: throw new IllegalArgumentException("Route IA inconnue");
+                    }
+                    return new JSONObject().put("status",200).put("value",ai.snapshot()).toString();
+                }
+                return backend.callAttr("request",path,body).toString();
+            } catch(IllegalArgumentException|IllegalStateException e){try{return new JSONObject().put("status",400).put("value",new JSONObject().put("error",e.getMessage())).toString();}catch(Exception ignored){return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";}}
             catch(Exception e){return "{\"status\":500,\"value\":{\"error\":\"Erreur Python locale\"}}";}
         }
     }
-    @Override public void onDestroy(){destroyed=true;init.shutdownNow();if(web!=null){web.removeJavascriptInterface("NikoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onDestroy(){destroyed=true;if(ai!=null)ai.close();init.shutdownNow();if(web!=null){web.removeJavascriptInterface("NikoNative");web.destroy();web=null;}super.onDestroy();}
 }

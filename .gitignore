@@ -6,3 +6,6 @@ local.properties
 *.pyc
 *.apk
 *.keystore
+
+.cxx/
+**/.cxx/

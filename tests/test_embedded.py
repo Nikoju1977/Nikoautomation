@@ -44,8 +44,8 @@ class EmbeddedTests(unittest.TestCase):
     def test_unicode(self):self.assertEqual(self.req('/api/run',[self.step('uppercase','été 🎵')])['value']['output'],'ÉTÉ 🎵')
     def test_busy(self):
         self.bridge.engine.busy=True;self.assertEqual(self.req('/api/run',[self.step()])['status'],409)
-    def test_manifest_local_network_permission_only(self):
-        root=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot();self.assertEqual([x.get('{http://schemas.android.com/apk/res/android}name') for x in root.findall('uses-permission')],['android.permission.INTERNET']);self.assertEqual(root.find('application').get('{http://schemas.android.com/apk/res/android}usesCleartextTraffic'),'false')
+    def test_manifest_no_network_permission(self):
+        root=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot();self.assertEqual([x.get('{http://schemas.android.com/apk/res/android}name') for x in root.findall('uses-permission')],[]);self.assertEqual(root.find('application').get('{http://schemas.android.com/apk/res/android}usesCleartextTraffic'),'false')
     def test_packaged_assets(self):
         assets=ROOT/'app/src/main/assets';self.assertTrue(all((assets/p).is_file() for p in ['index.html','app.js','style.css','icon.svg','icon-192.png','icon-512.png']));self.assertNotIn('fetch(', (assets/'app.js').read_text());self.assertNotIn('sessionStorage', (assets/'app.js').read_text())
 if __name__=='__main__':unittest.main()

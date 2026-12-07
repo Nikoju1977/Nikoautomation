@@ -1,0 +1,127 @@
+name: Android V5 Local — APK natif
+on:
+  push:
+    branches: [android-v5]
+    paths:
+      - 'app/**'
+      - 'tests/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/android-v5.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-v5-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-v5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Tests Python, Java et JS
+        run: |
+          python -m unittest discover -s tests -v
+          node --check app/src/main/assets/app.js
+          bash tests/check_java.sh
+          bash -n tests/android_boot_smoke.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: SDK Android et NDK
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+      - name: Compiler APK et test instrumenté natif
+        id: build_apk
+        env:
+          NIKO_ANDROID_KEYSTORE_B64: ${{ secrets.NIKO_ANDROID_KEYSTORE_B64 }}
+          NIKO_ANDROID_STORE_PASSWORD: ${{ secrets.NIKO_ANDROID_STORE_PASSWORD }}
+          NIKO_ANDROID_KEY_ALIAS: ${{ secrets.NIKO_ANDROID_KEY_ALIAS }}
+          NIKO_ANDROID_KEY_PASSWORD: ${{ secrets.NIKO_ANDROID_KEY_PASSWORD }}
+          NIKO_REQUIRE_STABLE_SIGNING: ${{ vars.NIKO_REQUIRE_STABLE_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$NIKO_ANDROID_KEYSTORE_B64" && -z "$NIKO_ANDROID_STORE_PASSWORD" && -z "$NIKO_ANDROID_KEY_ALIAS" && -z "$NIKO_ANDROID_KEY_PASSWORD" ]]; then
+            if [[ "$NIKO_REQUIRE_STABLE_SIGNING" == 'true' ]]; then echo 'Signature permanente requise'; exit 1; fi
+            echo 'signing_mode=debug temporaire' >> "$GITHUB_OUTPUT"
+            gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          else
+            : "${NIKO_ANDROID_KEYSTORE_B64:?Secret manquant}"
+            : "${NIKO_ANDROID_STORE_PASSWORD:?Secret manquant}"
+            : "${NIKO_ANDROID_KEY_ALIAS:?Secret manquant}"
+            : "${NIKO_ANDROID_KEY_PASSWORD:?Secret manquant}"
+            umask 077
+            keyfile="$(mktemp "$RUNNER_TEMP/niko-signing.XXXXXX.p12")"
+            trap 'rm -f -- "$keyfile"' EXIT
+            printf '%s' "$NIKO_ANDROID_KEYSTORE_B64" | base64 --decode > "$keyfile"
+            unset NIKO_ANDROID_KEYSTORE_B64
+            export NIKO_KEYSTORE_PATH="$keyfile"
+            gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+            echo 'signing_mode=clé permanente' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Contrôler APK et bibliothèques
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.local'" /tmp/niko-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
+          if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
+          unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
+          for abi in arm64-v8a x86_64; do
+            grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libpython3.11.so" /tmp/niko-apk-files.txt
+          done
+      - name: Modèle officiel de test (non incorporé à l'APK)
+        run: |
+          curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf' -o /tmp/niko-ci-qwen.gguf
+          echo '1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  /tmp/niko-ci-qwen.gguf' | sha256sum --check
+      - name: KVM pour émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android et inférence réelle
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: true
+          script: bash tests/android_boot_smoke.sh
+      - name: Publier préversion de test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="android-v5-local-test-${GITHUB_RUN_ID}"
+          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-v5-local-test.apk
+          sha256sum Nikoautomation-v5-local-test.apk > SHA256SUMS.txt
+          gh release create "$tag" Nikoautomation-v5-local-test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'Nikoautomation V5 Local — APK de test' --notes "Signature : $SIGNING_MODE. Compilation, démarrage et génération de tokens avec Qwen 0.5B sur émulateur x86_64 validés. Modèle à télécharger et importer séparément. ARM64 sur Samsung et calculatrice générée : à tester. Dix moteurs externes non adaptés."
