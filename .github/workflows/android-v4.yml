@@ -1,0 +1,106 @@
+name: Android V4 Ollama — APK local
+on:
+  push:
+    branches: [android-v4]
+    paths:
+      - 'app/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'tests/**'
+      - '.github/workflows/android-v4.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-v4-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-v4'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Tests Python et JavaScript
+        run: |
+          python -m unittest discover -s tests -v
+          node --check app/src/main/assets/app.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Installer les outils Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: SDK Android 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v sdkmanager
+          sdkmanager --version
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          command -v adb
+      - name: Compiler APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Vérifier signature, permission locale et runtime Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
+          cat /tmp/niko-permissions.txt
+          grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse('app/src/main/res/xml/network_security_config.xml').getroot()
+          assert root.find('base-config').get('cleartextTrafficPermitted') == 'false'
+          assert root.find('domain-config').get('cleartextTrafficPermitted') == 'true'
+          assert root.find('domain-config/domain').text == '127.0.0.1'
+          PY
+          unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
+          grep -E '^lib/arm64-v8a/libpython3\.11\.so$' /tmp/niko-apk-files.txt
+          grep -E '^lib/x86_64/libpython3\.11\.so$' /tmp/niko-apk-files.txt
+      - name: Autoriser KVM pour émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Démarrage Android et Python réel
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash tests/android_boot_smoke.sh
+      - name: Publier APK de test dans une préversion GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="android-v4-ollama-test-${GITHUB_RUN_ID}"
+          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-v4-ollama-test.apk
+          sha256sum Nikoautomation-v4-ollama-test.apk > SHA256SUMS.txt
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Préversion existante, aucun remplacement automatique"
+            exit 1
+          fi
+          gh release create "$tag" Nikoautomation-v4-ollama-test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Nikoautomation V4 Ollama Android — APK de test" --notes "APK debug signé. Compilation, tests Python et démarrage sur émulateur vérifiés par ce workflow. Connexion Ollama réelle, génération IA sur téléphone et dix moteurs externes non validés. Serveur Ollama local distinct requis. Sans Termux ni Docker."

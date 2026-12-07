@@ -1,6 +1,8 @@
 package fr.studioniko.automation;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import java.nio.charset.StandardCharsets;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.net.Uri;
@@ -61,9 +63,41 @@ public class MainActivity extends Activity {
         });
         setContentView(web); web.loadUrl(BASE+"/");
     }
-    public static final class LocalBridge {
+    private void previewHtml(String html) {
+        if (destroyed || html == null || html.length() > 80000) return;
+        WebView preview = new WebView(this);
+        preview.getSettings().setJavaScriptEnabled(true);
+        preview.getSettings().setDomStorageEnabled(false);
+        preview.getSettings().setAllowFileAccess(false);
+        preview.getSettings().setAllowContentAccess(false);
+        preview.getSettings().setBlockNetworkLoads(true);
+        preview.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
+        preview.getSettings().setSupportMultipleWindows(false);
+        preview.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // A separate WebView with NO JavascriptInterface. All resources other than its document are denied.
+        final String document = "https://preview.nikoautomation.invalid/";
+        final byte[] bytes = html.getBytes(StandardCharsets.UTF_8);
+        preview.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                if (!r.isForMainFrame() || !document.equals(r.getUrl().toString()) || !"GET".equals(r.getMethod())) return denied();
+                Map<String,String> headers = new HashMap<>();
+                headers.put("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; sandbox allow-scripts");
+                headers.put("X-Content-Type-Options", "nosniff");
+                return new WebResourceResponse("text/html", "UTF-8", 200, "OK", headers, new ByteArrayInputStream(bytes));
+            }
+        });
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Aperçu local — code IA non vérifié").setView(preview).setPositiveButton("Fermer", null).create();
+        dialog.setOnDismissListener(d -> { preview.stopLoading(); preview.destroy(); });
+        dialog.show();
+        preview.loadUrl(document);
+    }
+    public final class LocalBridge {
         private final PyObject backend;
         LocalBridge(PyObject backend){this.backend=backend;}
+        @JavascriptInterface public void preview(String html){
+            if(html!=null && html.length()<=80000) runOnUiThread(()->previewHtml(html));
+        }
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try { return backend.callAttr("request",path,body).toString(); }

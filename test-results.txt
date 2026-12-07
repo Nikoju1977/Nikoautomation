@@ -1,42 +1,8 @@
-test_all_ten_tools_listed (test_zero_cost.ZeroCostTests.test_all_ten_tools_listed) ... ok
-test_commands_use_strict_flags (test_zero_cost.ZeroCostTests.test_commands_use_strict_flags) ... ok
-test_docker_overrides_refused (test_zero_cost.ZeroCostTests.test_docker_overrides_refused) ... ok
-test_existing_untrusted_network_refused (test_zero_cost.ZeroCostTests.test_existing_untrusted_network_refused) ... ok
-test_http_redirect_refused (test_zero_cost.ZeroCostTests.test_http_redirect_refused) ... ok
-test_internal_network_created (test_zero_cost.ZeroCostTests.test_internal_network_created) ... ok
-test_local_socket_accepted (test_zero_cost.ZeroCostTests.test_local_socket_accepted) ... ok
-test_remote_endpoint_refused (test_zero_cost.ZeroCostTests.test_remote_endpoint_refused) ... ok
-test_second_service_refused (test_zero_cost.ZeroCostTests.test_second_service_refused) ... ok
-test_auth (test_cockpit.CockpitTests.test_auth) ... ok
-test_busy (test_cockpit.CockpitTests.test_busy) ... ok
-test_catalogue (test_cockpit.CockpitTests.test_catalogue) ... ok
-test_cross_origin (test_cockpit.CockpitTests.test_cross_origin) ... ok
-test_invalid_steps (test_cockpit.CockpitTests.test_invalid_steps) ... ok
-test_missing_docker_no_subprocess (test_cockpit.CockpitTests.test_missing_docker_no_subprocess) ... ok
-test_static (test_cockpit.CockpitTests.test_static) ... ok
-test_stop_on_failure_mock (test_cockpit.CockpitTests.test_stop_on_failure_mock) ... ok
-test_success_mock (test_cockpit.CockpitTests.test_success_mock) ... ok
-
-----------------------------------------------------------------------
-Ran 18 tests in 0.538s
-
+Validation locale avant publication V4:
+python -m unittest discover -s tests -v
+Ran 28 tests in 5.623s
 OK
-Direct browser navigation blocked by administrator (ERR_BLOCKED_BY_ADMINISTRATOR); offline rendering tests follow.
-PASS offline browser: invalid login UI
-PASS offline browser: catalog and disabled run
-PASS offline browser: no horizontal overflow at 360px
-PASS offline browser: graph selection, add/remove steps
-PASS mobile screenshot
-PASS desktop responsive render
-PASS no JavaScript errors in offline browser tests
-PASS offline browser: invalid login UI
-PASS offline browser: catalog and disabled run
-PASS offline browser: no horizontal overflow at 360px
-PASS offline browser: graph selection, add/remove steps
-PASS mobile screenshot
-PASS desktop responsive render
-PASS no JavaScript errors in offline browser tests
-----------------------------------------------------------------------
-Ran 18 tests in 0.530s
-
-OK
+node --check app/src/main/assets/app.js
+Exit 0
+Tests Ollama: serveur HTTP loopback simulé; aucun appel à un véritable modèle.
+Test Android physique, inférence réelle et dix moteurs externes: non validés.
