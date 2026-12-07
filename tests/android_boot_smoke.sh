@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+adb install -r /tmp/niko-v3.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -W -n fr.studioniko.automation/.MainActivity
+adb shell pm path fr.studioniko.automation | grep -q '^package:'
+adb shell pm path fr.studioniko.automation.ollama | grep -q '^package:'
+echo 'PASS: V3 et V4 coinstallées, sans désinstallation.'
+adb shell am start -W -n fr.studioniko.automation.ollama/fr.studioniko.automation.MainActivity
 for i in $(seq 1 20); do
   adb shell uiautomator dump /sdcard/niko-window.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/niko-window.xml > /tmp/niko-window.xml 2>/dev/null || true

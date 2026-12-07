@@ -33,6 +33,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
           node --check app/src/main/assets/app.js
+          bash -n tests/android_boot_smoke.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -56,13 +57,44 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
           command -v adb
       - name: Compiler APK
-        run: gradle --no-daemon :app:assembleDebug
+        id: build_apk
+        env:
+          NIKO_ANDROID_KEYSTORE_B64: ${{ secrets.NIKO_ANDROID_KEYSTORE_B64 }}
+          NIKO_ANDROID_STORE_PASSWORD: ${{ secrets.NIKO_ANDROID_STORE_PASSWORD }}
+          NIKO_ANDROID_KEY_ALIAS: ${{ secrets.NIKO_ANDROID_KEY_ALIAS }}
+          NIKO_ANDROID_KEY_PASSWORD: ${{ secrets.NIKO_ANDROID_KEY_PASSWORD }}
+          NIKO_REQUIRE_STABLE_SIGNING: ${{ vars.NIKO_REQUIRE_STABLE_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$NIKO_ANDROID_KEYSTORE_B64" && -z "$NIKO_ANDROID_STORE_PASSWORD" && -z "$NIKO_ANDROID_KEY_ALIAS" && -z "$NIKO_ANDROID_KEY_PASSWORD" ]]; then
+            if [[ "$NIKO_REQUIRE_STABLE_SIGNING" == "true" ]]; then
+              echo 'Signature permanente exigée mais non configurée'; exit 1
+            fi
+            echo 'signing_mode=debug temporaire' >> "$GITHUB_OUTPUT"
+            gradle --no-daemon :app:assembleDebug
+          else
+            : "${NIKO_ANDROID_KEYSTORE_B64:?Secret manquant}"
+            : "${NIKO_ANDROID_STORE_PASSWORD:?Secret manquant}"
+            : "${NIKO_ANDROID_KEY_ALIAS:?Secret manquant}"
+            : "${NIKO_ANDROID_KEY_PASSWORD:?Secret manquant}"
+            umask 077
+            keyfile="$(mktemp "$RUNNER_TEMP/niko-signing.XXXXXX.p12")"
+            trap 'rm -f -- "$keyfile"' EXIT
+            printf '%s' "$NIKO_ANDROID_KEYSTORE_B64" | base64 --decode > "$keyfile"
+            unset NIKO_ANDROID_KEYSTORE_B64
+            export NIKO_KEYSTORE_PATH="$keyfile"
+            gradle --no-daemon :app:assembleDebug
+            echo 'signing_mode=clé permanente configurée' >> "$GITHUB_OUTPUT"
+          fi
       - name: Vérifier signature, permission locale et runtime Python
         shell: bash
         run: |
           set -euo pipefail
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.ollama'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           cat /tmp/niko-permissions.txt
@@ -77,12 +109,18 @@ jobs:
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
           grep -E '^lib/arm64-v8a/libpython3\.11\.so$' /tmp/niko-apk-files.txt
           grep -E '^lib/x86_64/libpython3\.11\.so$' /tmp/niko-apk-files.txt
+      - name: Télécharger la V3 de référence pour le test de coexistence
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 'https://github.com/Nikoju1977/Nikoautomation/releases/download/android-v3-test-47935144379/Nikoautomation-v3-test.apk' -o /tmp/niko-v3.apk
+          echo 'aa13400dac65757ad86ec653cdfc8a4927d5643834d56bc14668ecf50c7b495d  /tmp/niko-v3.apk' | sha256sum --check
       - name: Autoriser KVM pour émulateur
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Démarrage Android et Python réel
+      - name: Coexistence V3 V4 et démarrage Python réel
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -93,14 +131,15 @@ jobs:
       - name: Publier APK de test dans une préversion GitHub
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="android-v4-ollama-test-${GITHUB_RUN_ID}"
-          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-v4-ollama-test.apk
-          sha256sum Nikoautomation-v4-ollama-test.apk > SHA256SUMS.txt
+          tag="android-v4.0.1-ollama-test-${GITHUB_RUN_ID}"
+          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-v4.0.1-ollama-test.apk
+          sha256sum Nikoautomation-v4.0.1-ollama-test.apk > SHA256SUMS.txt
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Préversion existante, aucun remplacement automatique"
             exit 1
           fi
-          gh release create "$tag" Nikoautomation-v4-ollama-test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Nikoautomation V4 Ollama Android — APK de test" --notes "APK debug signé. Compilation, tests Python et démarrage sur émulateur vérifiés par ce workflow. Connexion Ollama réelle, génération IA sur téléphone et dix moteurs externes non validés. Serveur Ollama local distinct requis. Sans Termux ni Docker."
+          gh release create "$tag" Nikoautomation-v4.0.1-ollama-test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Nikoautomation V4.0.1 Ollama — installation indépendante" --notes "Signature : $SIGNING_MODE. Application indépendante de V3. Compilation, tests Python, coexistence V3/V4 et démarrage sur émulateur vérifiés par ce workflow. Connexion Ollama réelle, génération IA sur téléphone et dix moteurs externes non validés. Serveur Ollama local distinct requis. Sans Termux ni Docker."

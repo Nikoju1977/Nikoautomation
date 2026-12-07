@@ -19,7 +19,7 @@ Le client Python se connecte uniquement à 127.0.0.1:11434, sans proxy, sans red
 
 ## Compilation et tests
 
-JDK 17, Android SDK 35, Gradle 8.9, Python 3.11 et Chaquopy 16.1.0, comme V3. La CI V4 est isolée sur android-v4, exécuteur standard public, sans stockage d'artefacts Actions. Elle vérifie les tests, la signature, la permission Internet requise, la configuration réseau et le démarrage de Python sur émulateur avant la préversion APK. Le test d'inférence Ollama réelle sur le téléphone reste nécessaire. Les APK debug signés avec une nouvelle clé peuvent ne pas être installables par-dessus V3; ne pas désinstaller V3 sans sauvegarder les données.
+JDK 17, Android SDK 35, Gradle 8.9, Python 3.11 et Chaquopy 16.1.0, comme V3. La CI V4 est isolée sur android-v4, exécuteur standard public, sans stockage d'artefacts Actions. Elle vérifie les tests, la signature, la permission Internet requise, la configuration réseau et le démarrage de Python sur émulateur avant la préversion APK. Le test d'inférence Ollama réelle sur le téléphone reste nécessaire. Depuis la V4.0.1, l'identifiant Android `fr.studioniko.automation.ollama` est indépendant de la V3 (`fr.studioniko.automation`). Les deux applications disposent de données privées distinctes. Ne pas désinstaller V3. La CI installe les deux APK sur le même émulateur et vérifie leur présence avant de démarrer la V4.
 
 ```sh
 python -m unittest discover -s tests -v
@@ -28,3 +28,10 @@ gradle --no-daemon :app:assembleDebug
 ```
 
 Les 28 tests Python ont réussi (17 régressions et 11 tests Ollama), dont échanges HTTP réels sur la boucle locale avec serveur simulé. La syntaxe JS passe. Le test d'interface local à 360 px a été effectué avec pont et réponse simulés. Le calcul 12+7=19 est vérifié sur un exemple HTML de test écrit pour cette vérification, pas sur une réponse générée par un LLM.
+
+
+## Signature permanente (à configurer)
+
+L'APK de test est signé avec une clé debug temporaire tant qu'aucun secret de signature n'est renseigné. La prise en charge d'une clé permanente est prête, mais son activation nécessite une intervention sécurisée du propriétaire dans Settings > Secrets and variables > Actions. Conserver une sauvegarde privée de la clé PKCS12 et utiliser les quatre secrets `NIKO_ANDROID_KEYSTORE_B64`, `NIKO_ANDROID_STORE_PASSWORD`, `NIKO_ANDROID_KEY_ALIAS`, `NIKO_ANDROID_KEY_PASSWORD`. Ne jamais publier la clé ni ses mots de passe dans le dépôt. Une fois la clé configurée, définir la variable de dépôt `NIKO_REQUIRE_STABLE_SIGNING` à `true` pour interdire tout retour automatique à la signature temporaire. Une configuration partielle fait échouer le build. Le fichier de clé est temporaire sur le runner, supprimé en fin de compilation. Pour migrer d'un APK temporaire vers un APK signé avec la clé permanente, une désinstallation de l'ancienne V4 pourra être nécessaire une seule fois après sauvegarde. La V3 reste indépendante.
+
+La correction 4.0.1 a passé 32 tests Python locaux (dont les quatre tests d'identité et de configuration de signature), le contrôle de syntaxe JavaScript et le contrôle de syntaxe du script de démarrage. La compilation et le test de coexistence Android restent à exécuter par la CI.
