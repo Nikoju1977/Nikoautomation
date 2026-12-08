@@ -1,6 +1,7 @@
 package fr.studioniko.automation;
 
 import android.content.ContentResolver;
+import android.content.res.AssetManager;
 import android.os.SystemClock;
 import android.net.Uri;
 import org.json.*;
@@ -34,6 +35,16 @@ final class LocalAi {
         long elapsed=startedAt==0?0:Math.max(0,((finishedAt==0?SystemClock.elapsedRealtime():finishedAt)-startedAt)/1000);
         Runtime rt=Runtime.getRuntime();
         return new JSONObject().put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
+    }
+    synchronized void prepareBundled(AssetManager assets){
+        if(busy())return;
+        ModelCatalog.Spec spec=ModelCatalog.MODELS[1];
+        if(new File(dir,spec.file).isFile())return;
+        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;imported=0;startedAt=0;finishedAt=0;
+        worker.execute(()->{try{
+            BundledModel.install(dir,spec,()->assets.open("qwen/qwen-0.5b.gguf",AssetManager.ACCESS_STREAMING),cancel::get,n->imported=n);
+            synchronized(this){message="Qwen intégré prêt";state="ready";}
+        }catch(Exception e){synchronized(this){message=cancel.get()?"Préparation annulée":("Préparation Qwen : "+e.getMessage());state=cancel.get()?"cancelled":"error";}}});
     }
     synchronized void importModel(ContentResolver resolver,Uri uri){
         if(busy())throw new IllegalStateException("Une tâche est déjà active");

@@ -1,7 +1,7 @@
-name: Android V5 Local — APK natif
+name: Android Qwen intégré — APK natif
 on:
   push:
-    branches: [android-v5-repair]
+    branches: [android-qwen-integrated]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -13,11 +13,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-v5-repair-apk
+  group: android-qwen-integrated-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-v5-repair'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-qwen-integrated'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -51,6 +51,13 @@ jobs:
         run: |
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+      - name: Intégrer Qwen officiel et sa licence
+        run: |
+          mkdir -p app/src/main/assets/qwen
+          curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf' -o app/src/main/assets/qwen/qwen-0.5b.gguf
+          echo '1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  app/src/main/assets/qwen/qwen-0.5b.gguf' | sha256sum --check
+          curl --fail --location --retry 3 https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/LICENSE -o app/src/main/assets/qwen/LICENSE
+          grep -q "Apache License" app/src/main/assets/qwen/LICENSE
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
@@ -88,18 +95,16 @@ jobs:
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.local.repair'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
+          grep -Fx "assets/qwen/qwen-0.5b.gguf" /tmp/niko-apk-files.txt
+          unzip -p "$apk" assets/qwen/qwen-0.5b.gguf | sha256sum | grep -F "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32"
           for abi in arm64-v8a x86_64; do
             grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libpython3.11.so" /tmp/niko-apk-files.txt
           done
-      - name: Modèle officiel de test (non incorporé à l'APK)
-        run: |
-          curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf' -o /tmp/niko-ci-qwen.gguf
-          echo '1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  /tmp/niko-ci-qwen.gguf' | sha256sum --check
       - name: KVM pour émulateur
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -122,7 +127,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="android-v5.3-repair-test-${GITHUB_RUN_ID}"
-          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-v5.3-repair-test.apk
-          sha256sum Nikoautomation-v5.3-repair-test.apk > SHA256SUMS.txt
-          gh release create "$tag" Nikoautomation-v5.3-repair-test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'Nikoautomation V5.3 Repair — APK de test' --notes "Signature : $SIGNING_MODE. Compilation, démarrage et génération de tokens avec Qwen 0.5B sur émulateur x86_64 validés. Modèle à télécharger et importer séparément. Import réel via MediaStore/ContentResolver, traitement de plusieurs lots du prompt et compteurs natifs testés sur émulateur. Fournisseur Samsung et ARM64 non testés sur appareil physique. ARM64 sur Samsung et calculatrice générée : à tester. Identifiant séparé : conserver V5 et réutiliser les GGUF déjà téléchargés. Signature permanente non configurée si secrets absents. Dix moteurs externes non adaptés."
+          tag="android-qwen-integrated-test-${GITHUB_RUN_ID}"
+          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-Qwen-integre.apk
+          sha256sum Nikoautomation-Qwen-integre.apk > SHA256SUMS.txt
+          gh release create "$tag" Nikoautomation-Qwen-integre.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'Nikoautomation Qwen intégré — APK de test' --notes "Signature : $SIGNING_MODE. Qwen 0.5B officiel inclus dans cet APK, préparé automatiquement, empreinte vérifiée et inférence testée sur émulateur x86_64. ARM64 physique et calculatrice complète non validés. Identifiant indépendant pour préserver les anciennes applications. Aucun téléchargement de modèle séparé nécessaire. Dix moteurs externes non adaptés."

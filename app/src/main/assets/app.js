@@ -22,14 +22,14 @@ $('refresh').onclick=refresh;renderSteps();refresh();setInterval(()=>{if(!runnin
 
 // Local JNI inference: no network or separate server.
 let aiBusy=false, aiHtml='', aiAvailable=false, aiModels=[], aiTimer=null;
-function aiButtons(){ $('aiSelfTest').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiAlt').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
+function aiButtons(){ $('aiBundled').disabled=aiBusy; $('aiSelfTest').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiAlt').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
 function drawAI(result){
   aiAvailable=result.available; aiBusy=['running','importing'].includes(result.state);
   const select=$('aiModel'), prev=select.value;
   if(JSON.stringify(aiModels)!==JSON.stringify(result.models)){aiModels=result.models;select.replaceChildren();for(const name of aiModels){const opt=el('option',name);opt.value=name;select.append(opt);}if(aiModels.includes(prev))select.value=prev;if(!aiModels.length){const opt=el('option','Aucun modèle importé');opt.value='';select.append(opt);}}
   if(result.state!=='done'&&aiHtml){aiHtml='';$('aiCode').hidden=true;$('aiCode').textContent='';}
   let msg='';
-  if(result.state==='importing')msg='Import + SHA-256 · '+Math.floor(result.bytes/1000000)+' Mo';
+  if(result.state==='importing')msg='Préparation modèle + SHA-256 · '+Math.floor(result.bytes/1000000)+' Mo';
   else if(result.state==='running'){
     const phases=['En attente','En attente du moteur','Initialisation CPU','Chargement du GGUF','Allocation mémoire du contexte','Tokenisation du prompt','Analyse du prompt','Génération','Validation du HTML'];
     msg=(result.cancelling?'Annulation demandée · ': '')+(phases[result.phase]||'Inférence sur CPU');
@@ -49,6 +49,7 @@ function drawAI(result){
 }
 async function pollAI(){try{drawAI(await api('/api/local-ai/status'));}catch(e){$('aiStatus').textContent=e.message;aiAvailable=false;aiButtons();}finally{aiTimer=setTimeout(pollAI,750);}}
 $('aiConnect').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick'));}catch(e){$('aiStatus').textContent=e.message;}};
+$('aiBundled').onclick=async()=>{try{drawAI(await api('/api/local-ai/prepare-bundled'));}catch(e){$('aiStatus').textContent=e.message;}};
 $('aiAlt').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick-alt'));}catch(e){$('aiStatus').textContent=e.message;}};
 $('aiDownload15').onclick=()=>api('/api/local-ai/download15').catch(e=>$('aiStatus').textContent=e.message);
 $('aiDownload05').onclick=()=>api('/api/local-ai/download05').catch(e=>$('aiStatus').textContent=e.message);

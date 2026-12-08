@@ -19,14 +19,15 @@ android {
         }
     }
     defaultConfig {
-        applicationId 'fr.studioniko.automation.local.repair'
+        applicationId 'fr.studioniko.automation.qwen'
         minSdk 24
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 34
-        versionCode 9
-        versionName '5.3.0'
+        versionCode 10
+        versionName '5.4.0'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
+    androidResources { noCompress += ["gguf"] }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 chaquopy { defaultConfig { version = '3.11' } }

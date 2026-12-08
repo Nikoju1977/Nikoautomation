@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         ai=new LocalAi(getFilesDir());
+        ai.prepareBundled(getAssets());
         TextView loading=new TextView(this); loading.setText("NIKOautomation — Initialisation Python locale…"); loading.setTextColor(Color.WHITE); loading.setBackgroundColor(Color.rgb(16,18,16)); loading.setPadding(24,48,24,24); setContentView(loading);
         init.execute(()->{
             try {
@@ -140,6 +141,7 @@ public class MainActivity extends Activity {
                         case "/api/local-ai/generate": JSONObject args=new JSONObject(body);ai.start(args.getString("model"),args.getString("prompt"));break;
                         case "/api/local-ai/self-test": ai.selfTest(new JSONObject(body).getString("model"));break;
                         case "/api/local-ai/cancel": ai.stop();break;
+                        case "/api/local-ai/prepare-bundled": ai.prepareBundled(getAssets());break;
                         case "/api/local-ai/status": break;
                         default: throw new IllegalArgumentException("Route IA inconnue");
                     }

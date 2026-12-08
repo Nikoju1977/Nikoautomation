@@ -9,3 +9,6 @@ local.properties
 
 .cxx/
 **/.cxx/
+
+# Large verified model downloaded only during CI packaging.
+/app/src/main/assets/qwen/
