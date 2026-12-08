@@ -289,6 +289,18 @@ public class MainActivity extends Activity {
                     }
                     return new JSONObject().put("status",200).put("value",ai.snapshot()).toString();
                 }
+                // Model admission and local agent execution use the same monitor.
+                // Keep lightweight status/history reads available while inference runs.
+                boolean agentWork=path.equals("/api/run")||path.equals("/api/mcp/call")||
+                    (path.equals("/api/workflow")&&!body.isEmpty())||
+                    path.equals("/api/team/run")||path.equals("/api/team/save")||
+                    path.equals("/api/team/adopt")||path.equals("/api/team/repair");
+                if(agentWork){
+                    synchronized(ai){
+                        if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Mission incompatible : une opération IA ou fichier est active")).toString();
+                        return backend.callAttr("request",path,body).toString();
+                    }
+                }
                 return backend.callAttr("request",path,body).toString();
             } catch(IllegalArgumentException|IllegalStateException e){try{return new JSONObject().put("status",400).put("value",new JSONObject().put("error",e.getMessage())).toString();}catch(Exception ignored){return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";}}
             catch(Exception e){return "{\"status\":500,\"value\":{\"error\":\"Erreur Python locale\"}}";}
