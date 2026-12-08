@@ -1,0 +1,61 @@
+import json,pathlib,sys,tempfile,unittest
+from unittest.mock import patch
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'app/src/main/python'))
+from native_worker import transform, catalog, ACTIONS, LIMIT, parse_skill_plan, skill_router_prompt
+from android_bridge import Bridge
+
+class SkillsTests(unittest.TestCase):
+    def test_all_skill_examples_and_catalog(self):
+        expected={
+            'normalize':'bonjour Niko','uppercase':'STUDIO NIKO','lowercase':'studio niko','words':'3','lines':'a\nb\nz','reverse':'okiN','unique_lines':'a\nb','text_metrics':{'characters':16,'words':3,'lines':1,'bytes_utf8':16},'frequency':{'acid':2,'techno':1},'slug':'ete-studio-niko','replace':'Niko Niko',
+            'sha256':'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad','base64_encode':'Qm9uam91cg==','base64_decode':'Bonjour','url_encode':'Studio%20Niko%20%26%20cin%C3%A9ma','url_decode':'Studio Niko','html_escape':'&lt;h1&gt;Niko&lt;/h1&gt;','url_parts':{'scheme':'https','host':'example.org','path':'/a','query':'q=1','fragment':''},
+            'json':{'x':1},'json_minify':'{"x":1}','json_keys':['a','b'],'json_select':42,'json_to_csv':'nom,score\r\nNiko,10\r\nLéo,8\r\n','csv_to_json':[{'nom':'Niko','score':'10'},{'nom':'Léo','score':'8'}],'csv_profile':{'rows':2,'columns':2,'missing_by_column':[0,1],'header':['nom','score']},'list_unique':[1,2,'a'],
+            'stats':{'count':4,'sum':20,'mean':5,'median':5,'min':2,'max':8,'stddev_population':5**.5},'sort_numbers':[1,2,3],'percent_change':{'percent':25},'vat':{'tax':'20.00','total':'120.00'},'budget_balance':{'expenses':'88','balance':'612'},'date_diff':{'days':29},'unit_length':{'value':1,'unit':'in'},'tolerance':{'min':'19.98','max':'20.03','deviation':'0.02','within_spec':True},'ohm':{'ampere':2,'watt':24},
+            'audio_delay':{'quarter_ms':413.793103448,'eighth_ms':206.896551724,'sixteenth_ms':103.448275862,'dotted_eighth_ms':310.344827586,'triplet_eighth_ms':137.931034483},'midi_pitch':{'hz':440},'db_gain':{'amplitude_ratio':10**(-6/20),'power_ratio':10**(-6/10)},'track_duration':{'seconds':423.724137931,'minutes':7.062068966},'shutter_angle':{'seconds':.02,'reciprocal':50},'video_size':{'MB':5250,'GB':5.25},'aspect_ratio':{'ratio':'16:9','decimal':1.777777778},'exposure_ev':{'ev100':9.614709844},
+            'python_syntax':{'valid':True,'nodes':5,'executed':False},'python_inventory':{'imports':['math'],'functions':['f'],'classes':[],'executed':False},'html_structure':{'structure_valid':True,'functional_test':False},'code_metrics':{'lines':3,'nonblank':3,'characters':32},'project_manifest':None,'secret_scan':{'findings':[],'exhaustive':False},'check_sha256':{'match':True}}
+        self.assertEqual(set(expected),set(ACTIONS)); self.assertEqual(len(expected),50)
+        for s in catalog():
+            with self.subTest(skill=s['id']):
+                self.assertEqual(set(s),{'id','label','category','example','description'})
+                result=transform(s['id'],s['example']); e=expected[s['id']]
+                if isinstance(e,str):self.assertEqual(result,e)
+                elif s['id']=='project_manifest':
+                    import hashlib
+                    self.assertEqual(json.loads(result),[{'name':n,'bytes':len(v.encode()),'sha256':hashlib.sha256(v.encode()).hexdigest()} for n,v in json.loads(s['example']).items()])
+                else:self.assertEqual(json.loads(result),e)
+    def test_reject_bad_inputs(self):
+        invalid={'base64_decode':'%%%%','json':'NaN','json_select':'{"data":{},"path":["missing"]}','json_to_csv':'[{"a":1},{"b":2}]','csv_to_json':'a,a\nx,y','csv_profile':'a,b\n1','stats':'[true,2]','percent_change':'{"before":0,"after":1}','vat':'{"net":100,"rate":-2}','date_diff':'{"start":"invalid","end":"2027-01-01"}','tolerance':'{"nominal":1,"lower":2,"upper":1,"measured":1}','ohm':'{"voltage":10,"resistance":0}','midi_pitch':'{"note":128,"a4":440}','shutter_angle':'{"fps":0,"angle":180}','exposure_ev':'{"aperture":0,"seconds":1}','project_manifest':'{"../bad":"x"}','replace':'{"text":"abc","old":"","new":"x"}'}
+        for key,value in invalid.items():
+            with self.subTest(skill=key),self.assertRaises(ValueError):transform(key,value)
+        with self.assertRaises(ValueError):transform('uppercase','x'*(LIMIT+1))
+        with self.assertRaises(ValueError):transform('base64_encode','a'*LIMIT)
+        with self.assertRaises(ValueError):transform('exec','print(1)')
+    def test_safety_and_boundaries(self):
+        self.assertIn("'=1+1",transform('json_to_csv','[{"a":"=1+1"}]'))
+        self.assertFalse(json.loads(transform('python_syntax','def x(:'))['valid'])
+        self.assertTrue(json.loads(transform('python_syntax','raise RuntimeError("never executed")'))['valid'])
+        secret='sk-'+'x'*25
+        output=transform('secret_scan','api_key = "'+secret+'"')
+        self.assertNotIn(secret,output);self.assertEqual(len(json.loads(output)['findings']),1)
+        self.assertTrue(json.loads(transform('tolerance','{"nominal":20,"lower":-0.02,"upper":0.03,"measured":20.03}'))['within_spec'])
+        self.assertFalse(json.loads(transform('tolerance','{"nominal":20,"lower":-0.02,"upper":0.03,"measured":20.031}'))['within_spec'])
+    def test_plan_is_strict(self):
+        for s in catalog():self.assertEqual(parse_skill_plan(' '+s['id']+'\n'),s['id']);self.assertIn(s['id'],skill_router_prompt())
+        for s in ('unsupported','shell','stats\nsha256','```stats```',None):
+            with self.assertRaises(ValueError):parse_skill_plan(s)
+    def test_chain_persistence_and_no_network(self):
+        with tempfile.TemporaryDirectory() as d:
+            bridge=Bridge(d);steps=[{'tool':'niko-python','action':'csv_to_json','input':'a,b\nx,y'},{'tool':'niko-python','action':'json_minify'},{'tool':'niko-python','action':'sha256'}]
+            body=json.dumps({'steps':steps})
+            with patch('socket.socket',side_effect=AssertionError('network')),patch('subprocess.run',side_effect=AssertionError('process')):
+                r=json.loads(bridge.request('/api/run',body))
+            self.assertTrue(r['value']['ok']);self.assertEqual(r['value']['output'],transform('sha256','[{"a":"x","b":"y"}]'))
+            self.assertEqual(json.loads(bridge.request('/api/workflow',body))['status'],200)
+            restored=Bridge(d);self.assertEqual(json.loads(restored.request('/api/workflow'))['value']['steps'],steps)
+            status=json.loads(restored.request('/api/status'))['value'];self.assertEqual(len(status['skills']),50);self.assertEqual(len(status['tools']),1);self.assertEqual(len(status['logs']),3)
+    def test_ui_and_java_wiring(self):
+        java=(ROOT/'app/src/main/java/fr/studioniko/automation/LocalAi.java').read_text();self.assertIn('callAttr("parse_skill_plan",result)',java);self.assertIn('skillPlanning?24:',java)
+        main=(ROOT/'app/src/main/java/fr/studioniko/automation/MainActivity.java').read_text();self.assertIn('/api/local-ai/plan-skill',main)
+        page=(ROOT/'app/src/main/assets/index.html').read_text();self.assertNotIn('CARTE DES MOTEURS',page);self.assertNotIn('10 OUTILS + PYTHON',page)
+if __name__=='__main__':unittest.main()

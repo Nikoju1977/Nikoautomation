@@ -32,6 +32,8 @@ public class MainActivity extends Activity {
     private LocalAi ai;
     private static final int PICK_MODEL=501;
     private static final int PICK_ALTERNATIVE=502;
+    private static final int SAVE_HTML=503;
+    private String pendingExport=null;
     private boolean destroyed=false;
     private static final String CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
     private static final Map<String,String> ASSETS=new HashMap<>();
@@ -101,6 +103,16 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==SAVE_HTML){
+            String content=pendingExport;pendingExport=null;
+            if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null&&content!=null){
+                Uri uri=data.getData();
+                init.execute(()->{try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                    if(out==null)throw new IOException("Destination inaccessible");out.write(content.getBytes(StandardCharsets.UTF_8));
+                    runOnUiThread(()->android.widget.Toast.makeText(this,"HTML exporté",android.widget.Toast.LENGTH_SHORT).show());
+                }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Export échoué : "+e.getMessage(),android.widget.Toast.LENGTH_LONG).show());}});
+            }return;
+        }
         if((requestCode==PICK_MODEL || requestCode==PICK_ALTERNATIVE) && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
             Uri uri=data.getData();
             if((data.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0 && (data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0) {
@@ -121,6 +133,13 @@ public class MainActivity extends Activity {
     public final class LocalBridge {
         private final PyObject backend;
         LocalBridge(PyObject backend){this.backend=backend;}
+        @JavascriptInterface public void exportHtml(String html){
+            if(html==null||html.length()>80000)return;
+            runOnUiThread(()->{if(destroyed||pendingExport!=null)return;pendingExport=html;
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("text/html");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"niko-projet.html");
+                try{startActivityForResult(i,SAVE_HTML);}catch(android.content.ActivityNotFoundException e){pendingExport=null;android.widget.Toast.makeText(MainActivity.this,"Sélecteur indisponible",android.widget.Toast.LENGTH_SHORT).show();}
+            });
+        }
         @JavascriptInterface public void preview(String html){
             if(html!=null && html.length()<=80000) runOnUiThread(()->previewHtml(html));
         }
@@ -139,6 +158,8 @@ public class MainActivity extends Activity {
                         case "/api/local-ai/pick-alt":
                             runOnUiThread(()->pickModel(true));break;
                         case "/api/local-ai/generate": JSONObject args=new JSONObject(body);ai.start(args.getString("model"),args.getString("prompt"));break;
+                        case "/api/local-ai/plan": JSONObject planArgs=new JSONObject(body);ai.plan(planArgs.getString("model"),planArgs.getString("prompt"));break;
+                        case "/api/local-ai/plan-skill": JSONObject skillArgs=new JSONObject(body);ai.planSkill(skillArgs.getString("model"),skillArgs.getString("prompt"));break;
                         case "/api/local-ai/self-test": ai.selfTest(new JSONObject(body).getString("model"));break;
                         case "/api/local-ai/cancel": ai.stop();break;
                         case "/api/local-ai/prepare-bundled": ai.prepareBundled(getAssets());break;

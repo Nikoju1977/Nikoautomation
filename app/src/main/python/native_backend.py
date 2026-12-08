@@ -5,11 +5,10 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from native_worker import ACTIONS, LIMIT, transform
-from catalog import CATALOG
+from native_worker import ACTIONS, LIMIT, transform, catalog
 
 NATIVE='niko-python'
-COLORS=['#f39a44','#70d4c8','#aebf63','#ac90dd','#db7386','#e1b45d','#6ca9de','#c7a2d9','#82ab70','#d58d68']
+
 
 def validate(steps, allow_empty=False):
     if not isinstance(steps,list) or not (0 if allow_empty else 1)<=len(steps)<=12:
@@ -52,9 +51,9 @@ class NativeCockpit:
         with self.connect() as c:
             logs=[json.loads(r[0]) for r in c.execute('SELECT payload FROM logs ORDER BY id DESC LIMIT 80')]
         with self.lock: busy=self.busy
-        tools=[{'id':k,'name':'trigger.dev' if k=='trigger' else k,'repo':v[0],'guide':None,'direct':False,'state':'non adapté','color':COLORS[i],'last':None} for i,(k,v) in enumerate(CATALOG.items())]
-        tools.append({'id':NATIVE,'name':'Niko Python','repo':'Moteur natif hors ligne','guide':None,'direct':True,'state':'actif' if busy else 'prêt','color':'#70d4c8','last':logs[0] if logs else None})
-        return {'mode':'native','ready':True,'docker':False,'error':None,'busy':busy,'tools':tools,'logs':logs,'actions':ACTIONS,'budget':{'limit':0,'external_billing_verified':False}}
+        tools=[{'id':NATIVE,'name':'Niko Python','repo':'Moteur natif hors ligne','guide':None,'direct':True,'state':'actif' if busy else 'prêt','color':'#70d4c8','last':logs[0] if logs else None}]
+        return {'mode':'native','ready':True,'docker':False,'error':None,'busy':busy,'tools':tools,'logs':logs,'actions':ACTIONS,'skills':catalog(),'budget':{'limit':0,'external_billing_verified':False}}
+
     def log(self,step,ok,output):
         item={'time':time.strftime('%H:%M:%S'),'tool':NATIVE,'action':step['action'],'ok':ok,'output':output[:3000]}
         with self.connect() as c:

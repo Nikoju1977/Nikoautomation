@@ -14,6 +14,8 @@
 
 namespace {
 InferenceProgress progress;
+std::mutex partial_mutex;
+std::string partial_output;
 std::once_flag initialized;
 std::mutex engine;
 struct Control { std::chrono::steady_clock::time_point deadline; };
@@ -68,12 +70,19 @@ void fail(JNIEnv * env, const char * msg) {
 }
 extern "C" JNIEXPORT void JNICALL Java_fr_studioniko_automation_LocalAi_nativeReset(JNIEnv *, jclass) {
     progress.reset();
+    std::lock_guard<std::mutex> lock(partial_mutex); partial_output.clear();
 }
 extern "C" JNIEXPORT void JNICALL Java_fr_studioniko_automation_LocalAi_nativeCancel(JNIEnv *, jclass) { progress.cancel(); }
 extern "C" JNIEXPORT jint JNICALL Java_fr_studioniko_automation_LocalAi_nativeProgress(JNIEnv *, jclass) { return progress.tokens.load(); }
 extern "C" JNIEXPORT jintArray JNICALL Java_fr_studioniko_automation_LocalAi_nativeMetrics(JNIEnv *env, jclass) {
     jint values[]={progress.phase.load(),progress.percent.load(),progress.prompt_done.load(),progress.prompt_total.load(),progress.tokens.load()};
     auto result=env->NewIntArray(5); if(result) env->SetIntArrayRegion(result,0,5,values); return result;
+}
+extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_nativePartial(JNIEnv *env, jclass) {
+    std::lock_guard<std::mutex> lock(partial_mutex);
+    auto result=env->NewByteArray(partial_output.size());
+    if(result&&!partial_output.empty())env->SetByteArrayRegion(result,0,partial_output.size(),reinterpret_cast<const jbyte *>(partial_output.data()));
+    return result;
 }
 extern "C" JNIEXPORT jint JNICALL Java_fr_studioniko_automation_LocalAi_nativeProbe(JNIEnv *, jclass) { return 6500; }
 extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_nativeGenerate(JNIEnv * env, jclass, jbyteArray path, jbyteArray input, jint threads, jint max_tokens) {
@@ -124,7 +133,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_na
             if(llama_vocab_is_eog(vocab,token)) break;
             char piece[4096]; int k=llama_token_to_piece(vocab,token,piece,sizeof(piece),0,false);
             if(k<0 || output.size()+k>80000) throw std::runtime_error("Output size exceeded");
-            output.append(piece,k); progress.tokens=i+1;
+            output.append(piece,k); {std::lock_guard<std::mutex> lock(partial_mutex);partial_output.append(piece,k);} progress.tokens=i+1;
             // Stop only after the actual model has emitted the end of the document.
             if(output.find("</html>")!=std::string::npos) { output.resize(output.find("</html>")+7); break; }
             decode_checked(ctx.get(),batch,&token,1,n+i,control);

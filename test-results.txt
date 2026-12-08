@@ -1,1 +1,65 @@
-Local checks: 30 Python tests passed; 7 ModelCatalog Java checks passed; bundled model install/reuse/digest rejection/cancellation/read failure passed; C++ diagnostics passed; JavaScript and shell syntax passed; workflow YAML parsed; browser 360px smoke passed with simulated bridge and HTML fixture. No Android compilation, actual GGUF extraction, physical ARM64 inference or full generated calculator validated locally. CI must validate the actual APK.
+test_audit_rejects_external (test_agent_team.TeamTests.test_audit_rejects_external) ... ok
+test_build_all (test_agent_team.TeamTests.test_build_all) ... ok
+test_custom_adopt_and_invalid_edit (test_agent_team.TeamTests.test_custom_adopt_and_invalid_edit) ... ok
+test_escape (test_agent_team.TeamTests.test_escape) ... ok
+test_existing_project_migration (test_agent_team.TeamTests.test_existing_project_migration) ... ok
+test_history_bound (test_agent_team.TeamTests.test_history_bound) ... ok
+test_invalid_requests (test_agent_team.TeamTests.test_invalid_requests) ... ok
+test_persistence (test_agent_team.TeamTests.test_persistence) ... ok
+test_plan_wire (test_agent_team.TeamTests.test_plan_wire) ... ok
+test_revision_and_restore (test_agent_team.TeamTests.test_revision_and_restore) ... ok
+test_revision_limit_no_deletion (test_agent_team.TeamTests.test_revision_limit_no_deletion) ... ok
+test_router (test_agent_team.TeamTests.test_router) ... ok
+test_all_actions (test_embedded.EmbeddedTests.test_all_actions) ... ok
+test_busy (test_embedded.EmbeddedTests.test_busy) ... ok
+test_catalogue (test_embedded.EmbeddedTests.test_catalogue) ... ok
+test_empty_saved_workflow (test_embedded.EmbeddedTests.test_empty_saved_workflow) ... ok
+test_external_engine (test_embedded.EmbeddedTests.test_external_engine) ... ok
+test_invalid_requests (test_embedded.EmbeddedTests.test_invalid_requests) ... ok
+test_manifest_no_network_permission (test_embedded.EmbeddedTests.test_manifest_no_network_permission) ... ok
+test_missing_first_input (test_embedded.EmbeddedTests.test_missing_first_input) ... ok
+test_packaged_assets (test_embedded.EmbeddedTests.test_packaged_assets) ... ok
+test_persistence (test_embedded.EmbeddedTests.test_persistence) ... ok
+test_real_chain (test_embedded.EmbeddedTests.test_real_chain) ... ok
+test_size_bound (test_embedded.EmbeddedTests.test_size_bound) ... ok
+test_step_limit (test_embedded.EmbeddedTests.test_step_limit) ... ok
+test_stop_on_failure (test_embedded.EmbeddedTests.test_stop_on_failure) ... ok
+test_unicode (test_embedded.EmbeddedTests.test_unicode) ... ok
+test_unknown_action (test_embedded.EmbeddedTests.test_unknown_action) ... ok
+test_unknown_route (test_embedded.EmbeddedTests.test_unknown_route) ... ok
+test_alternate_import_and_read_grant (test_local_ai.LocalAITests.test_alternate_import_and_read_grant) ... ok
+test_closed_fence (test_local_ai.LocalAITests.test_closed_fence) ... ok
+test_document (test_local_ai.LocalAITests.test_document) ... ok
+test_explicit_prefill_batch (test_local_ai.LocalAITests.test_explicit_prefill_batch) ... ok
+test_fence (test_local_ai.LocalAITests.test_fence) ... ok
+test_incomplete (test_local_ai.LocalAITests.test_incomplete) ... ok
+test_independent_package (test_local_ai.LocalAITests.test_independent_package) ... ok
+test_native_inference_calls (test_local_ai.LocalAITests.test_native_inference_calls) ... ok
+test_no_server (test_local_ai.LocalAITests.test_no_server) ... ok
+test_oversized (test_local_ai.LocalAITests.test_oversized) ... ok
+test_pinned_native_dependency (test_local_ai.LocalAITests.test_pinned_native_dependency) ... ok
+test_preview_isolated (test_local_ai.LocalAITests.test_preview_isolated) ... ok
+test_real_import_instrumentation (test_local_ai.LocalAITests.test_real_import_instrumentation) ... ok
+test_all_skill_examples_and_catalog (test_skills.SkillsTests.test_all_skill_examples_and_catalog) ... ok
+test_chain_persistence_and_no_network (test_skills.SkillsTests.test_chain_persistence_and_no_network) ... ok
+test_plan_is_strict (test_skills.SkillsTests.test_plan_is_strict) ... ok
+test_reject_bad_inputs (test_skills.SkillsTests.test_reject_bad_inputs) ... ok
+test_safety_and_boundaries (test_skills.SkillsTests.test_safety_and_boundaries) ... ok
+test_ui_and_java_wiring (test_skills.SkillsTests.test_ui_and_java_wiring) ... ok
+
+----------------------------------------------------------------------
+Ran 48 tests in 0.489s
+
+OK
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+3 warnings
+7 Java checks passed: hash, copy/progress, unknown digest, 2 catalogue checks, size bound, cancellation
+PASS: bundled model install, reuse, digest rejection, cancellation, read failure
+PASS: C++ atomic progress, bounds, cancellation and reset
+PASS: generated calculator (7 cases), budget, task creation/deletion and safe text, portfolio; actual Chromium mobile-width rendering
+PASS: mobile studio UI, manual mission, Qwen routing simulated, approval, history, preview and export bridge; Android/LLM transport not exercised
+PASS: UI 360px, import simulé, demande, réponse HTML de test, confirmation aperçu, 12+7=19 sur fixture (pas de LLM réel).
+PASS: 50-skill catalog, filtering, real skill result, workflow preparation, simulated Qwen selection, editor revision, non-destructive restoration and partial output display
+PASS: workflow YAML parses

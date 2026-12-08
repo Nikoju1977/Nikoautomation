@@ -1,33 +1,39 @@
 'use strict';
-const $=id=>document.getElementById(id), svgNS='http://www.w3.org/2000/svg';
-let data=null, steps=[], selected=null, running=false;
+const $=id=>document.getElementById(id);
+let data=null, steps=[], running=false, skillPending=false, skillWorking=false;
 let actionNames={start:'Démarrer',test:'Tester HTTP',stop:'Arrêter'};
 function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e;}
-function svg(tag,attrs){const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;}
 async function api(path,body){if(!window.NikoNative)throw new Error('Application Android requise');const response=JSON.parse(window.NikoNative.request(path,body===undefined?'':JSON.stringify(body)));if(response.status!==200)throw new Error(response.value.error||'Erreur Python');return response.value;}
 async function refresh(){try{data=await api('/api/status');render();return true;}catch(error){data=null;renderSteps();$('warning').textContent=error.message;return false;}}
-function choose(id){if(!data)return;selected=id;const t=data.tools.find(x=>x.id===id);if(!t)return;if(t.direct)$('tool').value=id;const container=$('selected');container.replaceChildren(el('b',t.name.toUpperCase()),document.createTextNode(' · '+t.state+' · '+t.repo));if(t.guide){container.append(document.createTextNode(' — '+t.guide));}}
-function drawGraph(){const n=$('nodes'),e=$('edges');n.replaceChildren();e.replaceChildren();const center=[320,180], positions=[[320,35],[484,62],[555,149],[540,245],[420,312],[220,312],[100,245],[85,149],[156,62],[320,270]];
-// Decorative layout encodes catalogue membership, not observed network traffic.
-if(data.tools.length>10)positions.push([320,95]);
-for(let i=0;i<positions.length;i++){const [x,y]=positions[i];e.append(svg('line',{x1:center[0],y1:center[1],x2:x,y2:y,stroke:data.tools[i].color,'stroke-opacity':'.32','stroke-dasharray':'3 5'}));if(i<9){const [nx,ny]=positions[(i+1)%9];e.append(svg('line',{x1:x,y1:y,x2:nx,y2:ny,stroke:'#37433a','stroke-opacity':'.8'}));}}
-for(const r of [45,82,125])n.append(svg('circle',{cx:320,cy:180,r,fill:'none',stroke:'#354037','stroke-dasharray':'2 6'}));n.append(svg('circle',{cx:320,cy:180,r:30,fill:'#2b2419',stroke:'#f39a44','stroke-width':2}));const central=svg('text',{x:320,y:184,fill:'#f39a44','text-anchor':'middle','font-size':15,'font-weight':'bold'});central.textContent='NIKO';n.append(central);
-data.tools.forEach((t,i)=>{const [x,y]=positions[i];const g=svg('g',{role:'button',tabindex:'0','aria-label':t.name+' '+t.state,style:'cursor:pointer'});const active=t.state==='actif';g.append(svg('rect',{x:x-58,y:y-23,width:116,height:46,rx:4,fill:'transparent'}));g.append(svg('rect',{x:x-48,y:y-12,width:96,height:24,rx:3,fill:active?'#29433b':'#1c241e',stroke:t.color,'stroke-opacity':t.direct?'1':'.45','stroke-width':active?2:1}));const txt=svg('text',{x,y:y+4,'text-anchor':'middle','font-size':11,fill:t.color});txt.textContent=t.name;g.append(txt);g.addEventListener('click',()=>choose(t.id));g.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();choose(t.id);}});n.append(g);});}
-function render(){const active=data.tools.filter(t=>t.state==='actif').length;const native=data.mode==='native'; const previousAction=$('action').value;actionNames=native?data.actions:{start:'Démarrer',test:'Tester HTTP',stop:'Arrêter'}; $('action').replaceChildren();for(const [id,label] of Object.entries(actionNames)){const opt=el('option',label);opt.value=id;$('action').append(opt);}if(previousAction in actionNames)$('action').value=previousAction;$('nativeInput').hidden=!native;$('savedActions').hidden=!native;$('connection').className='online';$('connection').replaceChildren(el('i'),document.createTextNode(' PYTHON · LOCAL'));$('total').textContent=data.tools.length;$('running').textContent=(data.ready||data.docker)?active:'—';$('runs').textContent=data.logs.length;$('docker').textContent=native?'PYTHON NATIF':data.docker?'DOCKER ACCESSIBLE':'INDISPONIBLE';$('secure').textContent='PONT NATIF · HORS LIGNE';$('warning').textContent=data.error||(native?'Python local prêt. Les dix moteurs externes ne sont pas adaptés à Android.':'Hôte accessible. Les commandes exigent des images Docker locales.');const list=$('engineList'),sel=$('tool'),previous=sel.value;list.replaceChildren();sel.replaceChildren();for(const t of data.tools){if(t.direct){const opt=el('option',t.name);opt.value=t.id;sel.append(opt);}const row=el('div',undefined,'engine-row'),dot=el('span',undefined,'dot');dot.style.background=t.color;const name=el('span',t.name,'engine-name'),state=el('span',t.state,'engine-state'),btn=el('button',t.direct?'Choisir':'Détails');btn.addEventListener('click',()=>choose(t.id));row.append(dot,name,state,btn);list.append(row);}if([...sel.options].some(o=>o.value===previous))sel.value=previous;drawGraph();if(selected)choose(selected);const log=$('log');log.replaceChildren();if(!data.logs.length)log.textContent='Aucune exécution enregistrée.';for(const entry of data.logs){const a=el('article'),title=el('strong',`${entry.time} · ${entry.tool} / ${entry.action} · ${entry.ok?'OK':'ÉCHEC'}`,entry.ok?'ok':'fail');a.append(title,el('pre',entry.output));log.append(a);}renderSteps();}
+let skills=[];
+function chosenSkill(){return skills.find(s=>s.id===$('skillSelect').value);}
+function skillButtons(){const ready=!!chosenSkill()&&!running&&!skillWorking;$('skillRun').disabled=!ready;$('skillToFlow').disabled=!ready;$('skillExample').disabled=!chosenSkill();$('skillSuggest').disabled=!aiAvailable||aiBusy||!$('aiModel').value||skillWorking;}
+function skillDetail(){const s=chosenSkill();$('skillHelp').textContent=s?s.description:'';skillButtons();}
+function renderSkillCatalog(){
+  const query=$('skillSearch').value.toLowerCase().trim(), list=$('engineList'), select=$('skillSelect'), current=select.value;
+  list.replaceChildren();select.replaceChildren();let matches=skills.filter(s=>(s.label+' '+s.category+' '+s.id+' '+s.description).toLowerCase().includes(query));
+  for(const s of matches){const o=el('option',s.category+' · '+s.label);o.value=s.id;select.append(o);const row=el('div',undefined,'engine-row'),name=el('span',s.label,'engine-name'),category=el('span',s.category,'engine-state'),btn=el('button','Choisir');btn.onclick=()=>{select.value=s.id;skillDetail();$('skillInput').focus();};row.append(name,category,btn);list.append(row);}
+  if(matches.some(s=>s.id===current))select.value=current;skillDetail();
+}
+function render(){const previousAction=$('action').value;actionNames=data.actions;$('action').replaceChildren();for(const [id,label] of Object.entries(actionNames)){const opt=el('option',label);opt.value=id;$('action').append(opt);}if(previousAction in actionNames)$('action').value=previousAction;
+ $('nativeInput').hidden=false;$('savedActions').hidden=false;$('connection').className='online';$('connection').replaceChildren(el('i'),document.createTextNode(' PYTHON · LOCAL'));$('total').textContent=Object.keys(data.actions).length;$('running').textContent=data.ready?'1':'0';$('runs').textContent=data.logs.length;$('docker').textContent='PYTHON NATIF';$('secure').textContent='PONT NATIF · HORS LIGNE';$('warning').textContent=data.error||'Moteur Python local prêt. Les compétences s’exécutent directement.';
+ const sel=$('tool');sel.replaceChildren();const opt=el('option','Niko Python');opt.value='niko-python';sel.append(opt);
+ if(JSON.stringify(skills)!==JSON.stringify(data.skills)){skills=data.skills||[];renderSkillCatalog();}
+ const log=$('log');log.replaceChildren();if(!data.logs.length)log.textContent='Aucune exécution enregistrée.';for(const entry of data.logs){const a=el('article'),title=el('strong',`${entry.time} · ${entry.tool} / ${entry.action} · ${entry.ok?'OK':'ÉCHEC'}`,entry.ok?'ok':'fail');a.append(title,el('pre',entry.output));log.append(a);}renderSteps();skillButtons();}
 function renderSteps(){$('chain').disabled=steps.length===0||running;if(steps.length===0)$('chain').checked=false; $('inputText').disabled=$('chain').checked||running;const flow=$('flow');flow.replaceChildren();if(!steps.length)flow.append(el('div','Ajoute des étapes de pilotage.','flowempty'));steps.forEach((s,i)=>{if(i)flow.append(el('span','↓','arrow'));const row=el('div',undefined,'step'),remove=el('button','×');remove.setAttribute('aria-label','Retirer étape '+(i+1));remove.disabled=running;remove.onclick=()=>{steps.splice(i,1);if(steps.length&&data?.mode==='native'&&!('input' in steps[0]))steps[0].input='';renderSteps();};row.append(el('span',`${String(i+1).padStart(2,'0')} · ${s.tool} / ${actionNames[s.action]||s.action}${'input' in s?' · entrée propre':' · sortie précédente'}`),remove);flow.append(row);});$('run').disabled=!data||!steps.length||running||data.busy||!(data.ready||data.docker);$('add').disabled=!data||running||steps.length>=12;}
 $('add').onclick=()=>{if(data&&steps.length<12){const step={tool:$('tool').value,action:$('action').value};if(data.mode==='native'&&(!steps.length||!$('chain').checked))step.input=$('inputText').value;steps.push(step);if(data.mode==='native')$('chain').checked=true;renderSteps();}};
 $('run').onclick=async()=>{if(!steps.length||running||!(data?.ready||data?.docker))return;running=true;renderSteps();try{const result=await api('/api/run',{steps});if(data.mode==='native'){$('result').hidden=false;$('result').textContent=result.ok?'SORTIE FINALE\n'+result.output:'ÉCHEC — consulter la console';}$('warning').textContent=result.ok?'Exécution terminée.':'Exécution arrêtée au premier échec.';}catch(err){$('warning').textContent=err.message;}finally{running=false;await refresh();}};
 $('chain').onchange=renderSteps;$('save').onclick=async()=>{if(running)return;try{await api('/api/workflow',{steps});$('result').hidden=false;$('result').textContent='Workflow enregistré localement.';}catch(e){$('result').hidden=false;$('result').textContent=e.message;}};$('load').onclick=async()=>{if(running)return;try{steps=(await api('/api/workflow')).steps;renderSteps();$('result').hidden=false;$('result').textContent='Workflow chargé.';}catch(e){$('result').hidden=false;$('result').textContent=e.message;}};
-$('refresh').onclick=refresh;renderSteps();refresh();setInterval(()=>{if(!running)refresh();},15000);
+$('refresh').onclick=refresh;
 
 // Local JNI inference: no network or separate server.
 let aiBusy=false, aiHtml='', aiAvailable=false, aiModels=[], aiTimer=null;
-function aiButtons(){ $('aiBundled').disabled=aiBusy; $('aiSelfTest').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiAlt').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
+function aiButtons(){ $('aiBundled').disabled=aiBusy; $('aiSelfTest').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiAlt').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml;$('aiAdopt').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
 function drawAI(result){
   aiAvailable=result.available; aiBusy=['running','importing'].includes(result.state);
   const select=$('aiModel'), prev=select.value;
   if(JSON.stringify(aiModels)!==JSON.stringify(result.models)){aiModels=result.models;select.replaceChildren();for(const name of aiModels){const opt=el('option',name);opt.value=name;select.append(opt);}if(aiModels.includes(prev))select.value=prev;if(!aiModels.length){const opt=el('option','Aucun modèle importé');opt.value='';select.append(opt);}}
-  if(result.state!=='done'&&aiHtml){aiHtml='';$('aiCode').hidden=true;$('aiCode').textContent='';}
+  if(result.state!=='done'){aiHtml='';$('aiCode').hidden=!result.partial;$('aiCode').textContent=result.partial||'';}
   let msg='';
   if(result.state==='importing')msg='Préparation modèle + SHA-256 · '+Math.floor(result.bytes/1000000)+' Mo';
   else if(result.state==='running'){
@@ -39,13 +45,14 @@ function drawAI(result){
     if(Number.isFinite(result.elapsed))msg+=' · '+result.elapsed+' s';
     if(result.elapsed>=120&&result.tokens===0&&!result.cancelling)msg+=' · Si la progression reste figée, note cette phase puis annule.';
   }
+  else if(result.state==='planned'||result.state==='planned_skill'){msg='Plan Qwen : '+result.testOutput;}
   else if(result.state==='tested'){msg='Test moteur terminé · '+result.tokens+' tokens · '+result.elapsed+' s · '+result.testOutput;}
   else if(result.state==='cancelled')msg=result.error||'Opération annulée.';
   else if(result.state==='error')msg=result.error||'Échec local';
   else if(!result.available)msg=result.error||'Bibliothèque native indisponible';
   else if(result.state==='done'){aiHtml=result.html;$('aiCode').textContent=aiHtml;$('aiCode').hidden=false;msg='Code reçu du modèle local · structure vérifiée, fonctions à tester.';}
   else msg=aiModels.length?'Moteur natif prêt · '+aiModels.length+' modèle(s) vérifié(s)':'Moteur natif chargé. Importe le GGUF Qwen officiel.';
-  $('aiStatus').textContent=msg;aiButtons();
+  $('aiStatus').textContent=msg;aiButtons();teamUpdate(result,msg);skillUpdate(result,msg);
 }
 async function pollAI(){try{drawAI(await api('/api/local-ai/status'));}catch(e){$('aiStatus').textContent=e.message;aiAvailable=false;aiButtons();}finally{aiTimer=setTimeout(pollAI,750);}}
 $('aiConnect').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick'));}catch(e){$('aiStatus').textContent=e.message;}};
@@ -58,4 +65,39 @@ $('aiCancel').onclick=async()=>{try{await api('/api/local-ai/cancel');}catch(e){
 $('aiSelfTest').onclick=async()=>{if(aiBusy||!aiAvailable||!$('aiModel').value)return;try{drawAI(await api('/api/local-ai/self-test',{model:$('aiModel').value}));}catch(e){$('aiStatus').textContent=e.message;}};
 $('aiGenerate').onclick=async()=>{if(aiBusy||!aiAvailable||!$('aiModel').value)return;const prompt=$('aiPrompt').value.trim();if(!prompt){$('aiStatus').textContent='Saisis une demande.';return;}aiBusy=true;aiHtml='';$('aiCode').hidden=true;aiButtons();try{drawAI(await api('/api/local-ai/generate',{model:$('aiModel').value,prompt}));}catch(e){aiBusy=false;$('aiStatus').textContent=e.message;aiButtons();}};
 $('aiPreview').onclick=()=>{if(aiHtml&&window.NikoNative&&typeof window.NikoNative.preview==='function'&&confirm('Exécuter le code IA non vérifié dans un aperçu isolé ?'))window.NikoNative.preview(aiHtml);};
-aiButtons();pollAI();
+let teamPending=null, teamCurrent=null, teamWorking=false;
+const teamKinds={calculator:'Calculatrice',portfolio:'Portfolio',tasks:'Gestionnaire de tâches',budget:'Calculateur de budget',custom:'Code personnalisé'};
+function teamUpdate(state,msg){
+  $('teamRun').disabled=teamWorking||aiBusy;
+  if(!teamPending)return;
+  if(state.state==='running'){$('teamStatus').textContent='Architecte Qwen · '+msg;return;}
+  if(state.state==='planned'&&Object.hasOwn(teamKinds,state.testOutput)){
+    teamPending.kind=state.testOutput;$('teamStatus').textContent='Qwen propose : '+teamKinds[state.testOutput]+'. Vérifie le type puis construis.';$('teamConfirm').disabled=false;return;
+  }
+  if(['error','cancelled'].includes(state.state)){$('teamStatus').textContent=msg;teamPending=null;$('teamConfirm').disabled=true;}
+}
+async function teamHistory(){try{const history=await api('/api/team/history');$('teamHistory').replaceChildren(el('option','Choisir un projet'));$('teamHistory').options[0].value='';for(const item of history){const opt=el('option',item.title+' · '+teamKinds[item.kind]);opt.value=item.id;$('teamHistory').append(opt);}}catch(e){$('teamStatus').textContent=e.message;}}
+async function teamVersions(){const id=teamCurrent?.id;if(!id)return;try{const list=await api('/api/team/versions',{id});if(teamCurrent?.id!==id)return;const sel=$('teamVersions');sel.replaceChildren();for(const item of list){const opt=el('option','Version '+item.revision+' · '+item.characters+' caractères');opt.value=String(item.revision);sel.append(opt);}$('teamLoadVersion').disabled=!list.length;}catch(e){$('teamLoadVersion').disabled=true;}}
+function allowProjectSwitch(){return !teamCurrent||$('teamCode').value===teamCurrent.html||confirm('Des modifications ne sont pas sauvegardées. Les abandonner ?');}
+function teamDisplay(result){teamCurrent=result;$('teamCode').value=result.html;$('teamCode').disabled=false;$('teamSave').disabled=false;teamVersions();$('teamJournal').replaceChildren();for(const item of result.journal){const line=el('p');line.append(el('strong',item.role+' · '),document.createTextNode(item.result));$('teamJournal').append(line);}$('teamStatus').textContent='Projet sauvegardé · version '+(result.revision||1)+'. Contrôles structurels réussis ; teste les fonctions dans l’aperçu.';$('teamPreview').disabled=false;$('teamExport').disabled=false;}
+async function teamBuild(kind,prompt){if(teamWorking)return;teamWorking=true;$('teamRun').disabled=true;$('teamConfirm').disabled=true;teamPending=null;try{teamDisplay(await api('/api/team/run',{kind,prompt}));await teamHistory();}catch(e){$('teamStatus').textContent=e.message;}finally{teamWorking=false;$('teamRun').disabled=aiBusy;}}
+$('teamRun').onclick=async()=>{if(aiBusy||teamWorking||!allowProjectSwitch())return;const prompt=$('teamPrompt').value.trim(),kind=$('teamKind').value;if(!prompt){$('teamStatus').textContent='Saisis une mission.';return;}teamPending=null;skillPending=false;$('teamConfirm').disabled=true;if(kind!=='auto'){await teamBuild(kind,prompt);return;}if(!aiAvailable||!$('aiModel').value){$('teamStatus').textContent='Qwen indisponible : choisis un constructeur local.';return;}teamPending={prompt,kind:null};try{drawAI(await api('/api/local-ai/plan',{model:$('aiModel').value,prompt}));}catch(e){teamPending=null;$('teamStatus').textContent=e.message;}};
+$('teamConfirm').onclick=()=>{if(teamPending?.kind)teamBuild(teamPending.kind,teamPending.prompt);};
+$('teamRestore').onclick=async()=>{const id=$('teamHistory').value;if(id&&allowProjectSwitch())try{teamDisplay(await api('/api/team/get',{id}));}catch(e){$('teamStatus').textContent=e.message;}};
+$('teamPreview').onclick=()=>{if(teamCurrent&&confirm('Ouvrir dans un aperçu isolé ?'))window.NikoNative.preview(teamCurrent.html);};
+$('teamSave').onclick=async()=>{if(!teamCurrent||teamWorking)return;teamWorking=true;$('teamSave').disabled=true;try{teamDisplay(await api('/api/team/save',{id:teamCurrent.id,base_revision:teamCurrent.revision||1,html:$('teamCode').value}));await teamHistory();}catch(e){$('teamStatus').textContent=e.message;}finally{teamWorking=false;$('teamSave').disabled=false;}};
+$('teamLoadVersion').onclick=async()=>{if(!teamCurrent||!$('teamVersions').value||!allowProjectSwitch())return;try{const r=await api('/api/team/version',{id:teamCurrent.id,revision:Number($('teamVersions').value)});$('teamCode').value=r.html;$('teamStatus').textContent='Version chargée dans l’éditeur, non enregistrée.';}catch(e){$('teamStatus').textContent=e.message;}};
+$('aiAdopt').onclick=async()=>{if(!aiHtml||aiBusy||teamWorking||!allowProjectSwitch())return;try{teamDisplay(await api('/api/team/adopt',{prompt:$('aiPrompt').value.slice(0,1200)||'Projet Qwen',html:aiHtml}));await teamHistory();location.hash='team';}catch(e){$('aiStatus').textContent=e.message;}};
+$('teamExport').onclick=()=>{if(teamCurrent&&typeof window.NikoNative.exportHtml==='function')window.NikoNative.exportHtml(teamCurrent.html);};
+function skillUpdate(state,msg){
+ skillButtons();if(!skillPending)return;
+ if(state.state==='running'){$('skillPlan').textContent='Qwen · '+msg;return;}
+ if(state.state==='planned_skill'){const s=skills.find(x=>x.id===state.testOutput);skillPending=false;if(!s){$('skillPlan').textContent='Suggestion non reconnue.';return;}$('skillSearch').value='';renderSkillCatalog();$('skillSelect').value=s.id;skillDetail();$('skillPlan').textContent='Qwen propose : '+s.label+'. Saisis les données puis confirme avec Exécuter.';return;}
+ if(['error','cancelled'].includes(state.state)){skillPending=false;$('skillPlan').textContent=msg;}
+}
+$('skillSearch').oninput=renderSkillCatalog;$('skillSelect').onchange=skillDetail;
+$('skillExample').onclick=()=>{const s=chosenSkill();if(s)$('skillInput').value=s.example;};
+$('skillSuggest').onclick=async()=>{if(aiBusy||!aiAvailable)return;const prompt=$('skillMission').value.trim();if(!prompt){$('skillPlan').textContent='Saisis une mission.';return;}teamPending=null;$('teamConfirm').disabled=true;skillPending=true;try{drawAI(await api('/api/local-ai/plan-skill',{model:$('aiModel').value,prompt}));}catch(e){skillPending=false;$('skillPlan').textContent=e.message;}};
+$('skillRun').onclick=async()=>{const s=chosenSkill();if(!s||running||skillWorking)return;skillWorking=true;skillButtons();try{const result=await api('/api/run',{steps:[{tool:'niko-python',action:s.id,input:$('skillInput').value}]});$('skillResult').hidden=false;$('skillResult').textContent=result.ok?result.output:result.results.at(-1)?.output||'Échec';$('skillStatus').textContent=result.ok?'Exécution terminée · résultat réel':'Échec de la compétence';}catch(e){$('skillStatus').textContent=e.message;}finally{skillWorking=false;await refresh();skillButtons();}};
+$('skillToFlow').onclick=()=>{const s=chosenSkill();if(!s)return;$('action').value=s.id;$('chain').checked=false;renderSteps();$('inputText').value=$('skillInput').value;location.hash='workflow';$('inputText').focus();};
+renderSteps();refresh();setInterval(()=>{if(!running&&!skillWorking)refresh();},15000);aiButtons();pollAI();teamHistory();

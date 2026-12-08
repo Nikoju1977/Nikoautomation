@@ -19,7 +19,7 @@ final class LocalAi {
     private final AtomicBoolean cancel=new AtomicBoolean();
     private final boolean available;
     private volatile String state="idle",message="",html="",model="",testOutput="";
-    private volatile boolean diagnostic=false;
+    private volatile boolean diagnostic=false, showPartial=false;
     private volatile long imported=0, startedAt=0, finishedAt=0;
     LocalAi(File root){dir=new File(root,"models");dir.mkdirs();boolean loaded=false;try{System.loadLibrary("niko_inference");loaded=nativeProbe()==6500;}catch(LinkageError e){message="Bibliothèque llama.cpp indisponible : "+e.getClass().getSimpleName();}available=loaded;}
     static native int nativeProbe();
@@ -27,6 +27,7 @@ final class LocalAi {
     static native void nativeCancel();
     static native int nativeProgress();
     static native int[] nativeMetrics();
+    static native byte[] nativePartial();
     static native byte[] nativeGenerate(byte[] path,byte[] prompt,int threads,int maxTokens);
     private synchronized boolean busy(){return state.equals("running")||state.equals("importing");}
     synchronized JSONObject snapshot() throws JSONException {
@@ -34,13 +35,14 @@ final class LocalAi {
         int[] m=available?nativeMetrics():new int[5];
         long elapsed=startedAt==0?0:Math.max(0,((finishedAt==0?SystemClock.elapsedRealtime():finishedAt)-startedAt)/1000);
         Runtime rt=Runtime.getRuntime();
-        return new JSONObject().put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
+        byte[] partial=available&&showPartial?nativePartial():null;
+        return new JSONObject().put("partial",partial==null?"":new String(partial,StandardCharsets.UTF_8)).put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
     }
     synchronized void prepareBundled(AssetManager assets){
         if(busy())return;
         ModelCatalog.Spec spec=ModelCatalog.MODELS[1];
         if(new File(dir,spec.file).isFile())return;
-        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;imported=0;startedAt=0;finishedAt=0;
+        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;showPartial=false;imported=0;startedAt=0;finishedAt=0;
         worker.execute(()->{try{
             BundledModel.install(dir,spec,()->assets.open("qwen/qwen-0.5b.gguf",AssetManager.ACCESS_STREAMING),cancel::get,n->imported=n);
             synchronized(this){message="Qwen intégré prêt";state="ready";}
@@ -49,7 +51,7 @@ final class LocalAi {
     synchronized void importModel(ContentResolver resolver,Uri uri){
         if(busy())throw new IllegalStateException("Une tâche est déjà active");
         if(uri==null||!"content".equals(uri.getScheme()))throw new IllegalArgumentException("Sélectionner un document Android");
-        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;imported=0;startedAt=0;finishedAt=0;
+        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;showPartial=false;imported=0;startedAt=0;finishedAt=0;
         worker.execute(()->{File temp=new File(dir,"import.partial");try{
             String hash;try(InputStream in=resolver.openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
                 if(in==null)throw new IOException("Fichier inaccessible");
@@ -62,20 +64,33 @@ final class LocalAi {
             else {message=e instanceof SecurityException ? "Accès au fichier refusé. Essaie Import alternatif ou déplace le GGUF dans Documents. " + e.getMessage() : (e.getMessage()==null?"Import impossible":e.getMessage());state="error";}
         }}finally{temp.delete();}});
     }
-    synchronized void start(String id,String prompt) { startJob(id,prompt,false); }
-    synchronized void selfTest(String id) { startJob(id,"Say hello in one short sentence.",true); }
-    private synchronized void startJob(String id,String prompt,boolean test) {
+    synchronized void start(String id,String prompt) { startJob(id,prompt,0); }
+    synchronized void selfTest(String id) { startJob(id,"Say hello in one short sentence.",1); }
+    synchronized void plan(String id,String prompt) { startJob(id,prompt,2); }
+    synchronized void planSkill(String id,String prompt) { startJob(id,prompt,3); }
+    private synchronized void startJob(String id,String prompt,int mode) {
+        final boolean test=mode==1, planning=mode==2, skillPlanning=mode==3;
         if(!available)throw new IllegalStateException("Moteur natif indisponible");
         if(busy())throw new IllegalStateException("Une tâche est déjà active");
         ModelCatalog.Spec s=ModelCatalog.byId(id);if(s==null||!new File(dir,s.file).isFile())throw new IllegalArgumentException("Importer un modèle officiel");
         if(prompt==null||prompt.trim().isEmpty()||prompt.length()>2000||prompt.contains("<|"))throw new IllegalArgumentException("Demande invalide (2000 caractères maximum)");
-        cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";diagnostic=test;
+        if(skillPlanning&&prompt.length()>400)throw new IllegalArgumentException("Mission skill : 400 caractères maximum");
+        cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";diagnostic=test;showPartial=mode==0;
         worker.execute(()->{try{
-            String formatted="<|im_start|>system\n"+(test?"You are a helpful assistant. Answer briefly.":SYSTEM)+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
+            String skillSystem=skillPlanning?Python.getInstance().getModule("native_worker").callAttr("skill_router_prompt").toString():"";
+            String formatted="<|im_start|>system\n"+(skillPlanning?skillSystem:planning?"Classify the request. Reply with exactly one word: calculator, portfolio, tasks, budget, or unsupported. No explanation.":test?"You are a helpful assistant. Answer briefly.":SYSTEM)+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
             int threads=Math.max(1,Math.min(2,Runtime.getRuntime().availableProcessors()-1));
-            byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,test?32:1900);
+            byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,skillPlanning?24:planning?12:test?32:1900);
             if(raw==null||cancel.get())throw new IllegalStateException("Génération annulée ou vide");
             String result=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
+            if(skillPlanning){
+                String choice=Python.getInstance().getModule("native_worker").callAttr("parse_skill_plan",result).toString();
+                synchronized(this){if(cancel.get())throw new IllegalStateException("Annulé");testOutput=choice;finishedAt=SystemClock.elapsedRealtime();state="planned_skill";}return;
+            }
+            if(planning){
+                String choice=Python.getInstance().getModule("agent_team").callAttr("parse_plan",result).toString();
+                synchronized(this){if(cancel.get())throw new IllegalStateException("Annulé");testOutput=choice;finishedAt=SystemClock.elapsedRealtime();state="planned";}return;
+            }
             if(test){synchronized(this){if(cancel.get())throw new IllegalStateException("Génération annulée");testOutput=result;finishedAt=SystemClock.elapsedRealtime();state="tested";}return;}
             String validated=Python.getInstance().getModule("local_document").callAttr("validate_html",result).toString();
             synchronized(this){if(cancel.get())throw new IllegalStateException("Génération annulée");html=validated;finishedAt=SystemClock.elapsedRealtime();state="done";}

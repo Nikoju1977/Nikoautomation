@@ -1,7 +1,7 @@
-name: Android Qwen intégré — APK natif
+name: Code Mode X Pro — validation Android
 on:
   push:
-    branches: [android-qwen-integrated]
+    branches: [android-code-mode-pro]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -13,15 +13,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-qwen-integrated-apk
+  group: android-code-mode-pro-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-qwen-integrated'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-code-mode-pro'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -120,14 +118,3 @@ jobs:
           heap-size: 512M
           disable-animations: true
           script: bash tests/android_boot_smoke.sh
-      - name: Publier préversion de test
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="android-qwen-integrated-test-${GITHUB_RUN_ID}"
-          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-Qwen-integre.apk
-          sha256sum Nikoautomation-Qwen-integre.apk > SHA256SUMS.txt
-          gh release create "$tag" Nikoautomation-Qwen-integre.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'Nikoautomation Qwen intégré — APK de test' --notes "Signature : $SIGNING_MODE. Qwen 0.5B officiel inclus dans cet APK, préparé automatiquement, empreinte vérifiée et inférence testée sur émulateur x86_64. ARM64 physique et calculatrice complète non validés. Identifiant indépendant pour préserver les anciennes applications. Aucun téléchargement de modèle séparé nécessaire. Dix moteurs externes non adaptés."

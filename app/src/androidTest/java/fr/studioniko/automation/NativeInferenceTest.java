@@ -7,12 +7,20 @@ import android.content.Context;
 import android.os.SystemClock;
 import java.io.File;
 import org.json.JSONObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+import com.chaquo.python.PyObject;
 import java.nio.charset.StandardCharsets;
 import static org.junit.Assert.*;
 
 /** Inference uses only the model distributed inside the APK. */
 @RunWith(AndroidJUnit4.class)
 public class NativeInferenceTest {
+    private JSONObject awaitResult(LocalAi engine)throws Exception {
+        long deadline=SystemClock.elapsedRealtime()+240000;JSONObject s=engine.snapshot();
+        while(s.getString("state").equals("running")&&SystemClock.elapsedRealtime()<deadline){SystemClock.sleep(250);s=engine.snapshot();}
+        return s;
+    }
     @Test public void actualModelProducesTokens() throws Exception {
         Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
         LocalAi engine=new LocalAi(ctx.getFilesDir());
@@ -30,7 +38,24 @@ public class NativeInferenceTest {
             byte[] raw=LocalAi.nativeGenerate(model.getAbsolutePath().getBytes(StandardCharsets.UTF_8),prompt.getBytes(StandardCharsets.UTF_8),2,32);
             assertNotNull(raw);assertTrue(raw.length>0);assertTrue(LocalAi.nativeProgress()>0);
             int[] metrics=LocalAi.nativeMetrics();assertEquals(5,metrics.length);assertEquals(8,metrics[0]);assertTrue(metrics[3]>64);assertEquals(metrics[3],metrics[2]);
+            assertTrue(LocalAi.nativePartial().length>0);
             System.out.println("NIKO_BUNDLED_INFERENCE_OK tokens="+LocalAi.nativeProgress());
+            synchronized(Python.class){if(!Python.isStarted())Python.start(new AndroidPlatform(ctx));}
+            PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",ctx.getFilesDir().getAbsolutePath());
+            JSONObject catalog=new JSONObject(bridge.callAttr("request","/api/status","").toString());
+            assertEquals(50,catalog.getJSONObject("value").getJSONArray("skills").length());
+            JSONObject run=new JSONObject(bridge.callAttr("request","/api/run","{\"steps\":[{\"tool\":\"niko-python\",\"action\":\"stats\",\"input\":\"[2,4,6,8]\"}]}").toString());
+            assertTrue(run.getJSONObject("value").getBoolean("ok"));
+            assertEquals(5.0,new JSONObject(run.getJSONObject("value").getString("output")).getDouble("mean"),0.00001);
+            engine.plan(ModelCatalog.MODELS[1].id,"Create a calculator");
+            JSONObject plan=awaitResult(engine);
+            assertEquals(plan.optString("error"),"planned",plan.getString("state"));
+            assertEquals("calculator",plan.getString("testOutput"));
+            engine.planSkill(ModelCatalog.MODELS[1].id,"Compute descriptive statistics: mean, median and standard deviation");
+            JSONObject selected=awaitResult(engine);
+            assertEquals(selected.optString("error"),"planned_skill",selected.getString("state"));
+            assertEquals("stats",selected.getString("testOutput"));
+            System.out.println("NIKO_CODE_MODE_REAL_ROUTING_OK");
         } finally {engine.close();}
     }
 }

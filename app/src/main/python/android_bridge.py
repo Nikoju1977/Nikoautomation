@@ -2,17 +2,33 @@
 import json
 from pathlib import Path
 from native_backend import NativeCockpit
+from agent_team import AgentTeam, parse_plan
 
 class Bridge:
     def __init__(self, private_dir):
         root=Path(private_dir)
         root.mkdir(parents=True,exist_ok=True)
         self.engine=NativeCockpit(root/'native-v3.sqlite3')
+        self.team=AgentTeam(root/'team.sqlite3')
     def request(self, path, body=''):
         try:
             if not isinstance(path,str) or not isinstance(body,str) or len(body)>1200000:
                 raise ValueError('Requête invalide')
-            if path=='/api/status' and not body:
+            if path=='/api/team/history' and not body:
+                result=self.team.history()
+            elif path in ('/api/team/run','/api/team/get','/api/team/versions','/api/team/version','/api/team/save','/api/team/adopt') and body:
+                data=json.loads(body)
+                if not isinstance(data,dict):raise ValueError('Format invalide')
+                if path=='/api/team/run' and set(data)=={'kind','prompt'}:
+                    result=self.team.execute(parse_plan(data['kind']),data['prompt'])
+                elif path=='/api/team/get' and set(data)=={'id'}:
+                    result=self.team.get(data['id'])
+                elif path=='/api/team/versions' and set(data)=={'id'}:result=self.team.versions(data['id'])
+                elif path=='/api/team/version' and set(data)=={'id','revision'}:result={'html':self.team.version(data['id'],data['revision'])}
+                elif path=='/api/team/save' and set(data)=={'id','base_revision','html'}:result=self.team.save_revision(data['id'],data['base_revision'],data['html'])
+                elif path=='/api/team/adopt' and set(data)=={'prompt','html'}:result=self.team.adopt(data['prompt'],data['html'])
+                else:raise ValueError('Format invalide')
+            elif path=='/api/status' and not body:
                 result=self.engine.status()
             elif path=='/api/workflow' and not body:
                 result=self.engine.saved()
