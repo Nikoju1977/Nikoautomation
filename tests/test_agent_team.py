@@ -11,7 +11,22 @@ class TeamTests(unittest.TestCase):
         for kind in KINDS:
             with self.subTest(kind=kind):
                 r=self.request('/api/team/run',{'kind':kind,'prompt':'Studio Niko'})
-                self.assertEqual(r['status'],200);self.assertEqual(len(r['value']['journal']),5);self.assertEqual(len(audit(r['value']['html'])),3)
+                self.assertEqual(r['status'],200);self.assertEqual(len(r['value']['journal']),12);self.assertEqual(len(audit(r['value']['html'])),3)
+    def test_fusion_integrity_and_atomic_rejection(self):
+        import hashlib
+        from unittest.mock import patch
+        r=self.bridge.team.execute('calculator','Niko')
+        self.assertEqual(len({j['role'] for j in r['journal']}),12)
+        self.assertEqual(r['fusion']['sha256'],hashlib.sha256(r['html'].encode()).hexdigest())
+        self.assertEqual(r['fusion']['mode'],'deterministic')
+        before=self.bridge.team.history()
+        original=build('calculator','Niko')
+        for bad in (original.replace('id="b"','id="a"'),original.replace('for="b"','for="missing"'),original.replace('id="compute"','id="absent"'),original.replace('</body>','<img src="https://example.org/a.png"></body>')):
+            with patch('agent_team.build',return_value=bad):
+                with self.assertRaises(ValueError):self.bridge.team.execute('calculator','Niko')
+            self.assertEqual(self.bridge.team.history(),before)
+        edited=self.bridge.team.save_revision(r['id'],1,r['html'].replace('Niko','Niko 2'))
+        self.assertNotIn('fusion',edited)
     def test_router(self):
         self.assertEqual(parse_plan(' calculator\n'),'calculator')
         for x in ('unsupported','calculator portfolio','```calculator```','exec',None):
