@@ -32,6 +32,39 @@ class RepairTests(unittest.TestCase):
         source=self.doc.replace('</script>','const example="<head>";</script>')
         r=propose(source,audit)
         self.assertEqual(r['candidate'],source)
+    def test_rc16_ambiguous_documents(self):
+        for bad in (
+            self.doc.replace('id="b"','id="a"'),
+            self.doc.replace('for="b"','for="missing"'),
+            self.doc.replace('id="a"','id="a" id="other"'),
+            self.doc.replace('<body>','<body><body>'),
+            self.doc.replace('</head>',''),
+            self.doc.replace('<head>','<head></head><head>'),
+            self.doc.replace('</body>','</body></body>'),
+            self.doc.replace('<meta charset="utf-8">','').replace('</body>','<meta charset="utf-8"></body>')):
+            with self.subTest(bad=bad[:100]):
+                r=propose(bad,audit)
+                self.assertEqual(r['status'],'blocked')
+                self.assertIsNone(r['candidate'])
+                self.assertFalse(r['body_preserved'])
+                self.assertFalse(r['saved'])
+    def test_rc16_body_integrity_and_idempotence(self):
+        from unittest.mock import patch
+        source=self.doc.replace('<!doctype html>','').replace('<meta charset="utf-8">','')
+        r=propose(source,audit)
+        self.assertEqual(r['status'],'proposed')
+        self.assertTrue(r['body_preserved'])
+        self.assertEqual(r['verification'],'static-only')
+        self.assertEqual(r['candidate'].split('<body>',1)[1],source.split('<body>',1)[1])
+        self.assertEqual(propose(r['candidate'],audit)['status'],'clean')
+        from local_document import validate_html
+        def tampered(doc):
+            normalized=validate_html(doc)
+            return normalized.replace('value="12"','value="99"') if doc.startswith('<!doctype html>') else normalized
+        with patch('auto_repair.validate_html',side_effect=tampered):
+            blocked=propose(source,audit)
+        self.assertEqual(blocked['status'],'blocked')
+        self.assertIsNone(blocked['candidate'])
     def test_bridge_never_saves(self):
         with tempfile.TemporaryDirectory() as d:
             bridge=Bridge(d);project=bridge.team.execute('calculator','Niko')

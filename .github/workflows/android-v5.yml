@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC15 Knowledge Memory, validation Android 13
+name: Code Mode X Pro — RC16 Deep AutoRepair, validation Android 13
 on:
   push:
-    branches: [android-rc15-knowledge-memory]
+    branches: [android-rc16-deep-autorepair]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc15-knowledge-memory-apk
+  group: android-rc16-deep-autorepair-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc15-knowledge-memory'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc16-deep-autorepair'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
