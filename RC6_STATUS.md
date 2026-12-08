@@ -1,0 +1,5 @@
+# NIKOautomation RC6 — Agent Fusion
+Parent RC5 9c5990a4d02b73148773c4c2f20bcdd1d9c9f3ae. RC3–RC5 host tests passed; emulator gates still running at branch creation.
+Fixed sequential graph: Analyste → Architecte → Développeur → Structure → Sécurité → UX mobile → Accessibilité → Hors ligne → Contrat fonctionnel → Intégrité → Superviseur → Archiviste.
+The first 11 stages share one bounded in-memory mission state; the 12th commits project and initial version atomically in existing SQLite. Any rejected stage prevents persistence. Stored evidence includes unique stage roles, SHA-256 and mode deterministic. Editing a project invalidates the original fusion report. Existing saved projects and snapshot schema remain readable.
+Applies only to four local builders, not custom AI-generated projects or edits. Static tests are not runtime validation or exhaustive security audit. Existing browser functional tests remain. This is not twelve autonomous LLM agents, a general-purpose scheduler, persistent shared agent memory or RAG. No new model, internet permission, release or paid deployment.
