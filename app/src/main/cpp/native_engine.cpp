@@ -85,11 +85,12 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_na
     return result;
 }
 extern "C" JNIEXPORT jint JNICALL Java_fr_studioniko_automation_LocalAi_nativeProbe(JNIEnv *, jclass) { return 6500; }
-extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_nativeGenerate(JNIEnv * env, jclass, jbyteArray path, jbyteArray input, jint threads, jint max_tokens) {
+extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_nativeGenerate(JNIEnv * env, jclass, jbyteArray path, jbyteArray input, jint threads, jint max_tokens, jint route_choices) {
     const char * stage="Initialisation";
     try {
         std::lock_guard<std::mutex> guard(engine);
-        Control control{std::chrono::steady_clock::now()+std::chrono::minutes(10)};
+        if(route_choices<0 || route_choices>6) throw std::runtime_error("Invalid routing choices");
+        Control control{std::chrono::steady_clock::now()+std::chrono::seconds(route_choices?180:600)};
         if(abort_decode(&control)) throw std::runtime_error("Generation cancelled");
         progress.phase=InferenceProgress::backend;
         std::call_once(initialized, []{ llama_log_set(native_log,nullptr); llama_backend_init(); });
@@ -122,8 +123,19 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_na
             decode_checked(ctx.get(),batch,tokens.data()+i,std::min(batch_size,n-i),i,control);
             progress.prompt_done=std::min(i+batch_size,n);
         }
-        std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(),llama_sampler_free);
+        std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(
+            route_choices?llama_sampler_chain_init(llama_sampler_chain_default_params()):llama_sampler_init_greedy(),llama_sampler_free);
         if(!sampler) throw std::runtime_error("Sampler unavailable");
+        if(route_choices) {
+            // Single ASCII digit: 0 declines, 1..N are actual shortlist entries.
+            std::string grammar="root ::= [0-"+std::to_string(route_choices)+"]";
+            auto * constrained=llama_sampler_init_grammar(vocab,grammar.c_str(),"root");
+            if(!constrained) throw std::runtime_error("Routing grammar unavailable");
+            llama_sampler_chain_add(sampler.get(),constrained);
+            auto * greedy=llama_sampler_init_greedy();
+            if(!greedy) throw std::runtime_error("Routing sampler unavailable");
+            llama_sampler_chain_add(sampler.get(),greedy);
+        }
         stage="Generation"; progress.phase=InferenceProgress::decode;
         std::string output;
         const int limit=std::min(std::clamp<int>(max_tokens,1,1900),context_size-n-1);
@@ -134,6 +146,10 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_na
             char piece[4096]; int k=llama_token_to_piece(vocab,token,piece,sizeof(piece),0,false);
             if(k<0 || output.size()+k>80000) throw std::runtime_error("Output size exceeded");
             output.append(piece,k); {std::lock_guard<std::mutex> lock(partial_mutex);partial_output.append(piece,k);} progress.tokens=i+1;
+            if(route_choices) {
+                if(output.size()!=1 || output[0]<'0' || output[0]>'0'+route_choices) throw std::runtime_error("Invalid constrained choice");
+                break; // No extra decode after the sole routing token.
+            }
             // Stop only after the actual model has emitted the end of the document.
             if(output.find("</html>")!=std::string::npos) { output.resize(output.find("</html>")+7); break; }
             decode_checked(ctx.get(),batch,&token,1,n+i,control);

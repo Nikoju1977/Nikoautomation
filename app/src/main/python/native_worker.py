@@ -283,8 +283,40 @@ def parse_skill_plan(raw):
     if key not in SKILLS:raise ValueError('Aucune compétence reconnue. Choisis manuellement.')
     return key
 
-def skill_router_prompt():
-    return 'Choose exactly one skill identifier for the user request, or unsupported. Return ONLY the identifier. No code, no input values. Skills: '+', '.join(SKILLS)
+# A small, deterministic shortlist limits prefill on mobile. No skill is executed here.
+ROUTE_ALIASES = {'stats':'statistics descriptive mean median standard deviation moyenne médiane écart-type',
+    'audio_delay':'tempo delay bpm subdivision', 'budget_balance':'budget expenses balance dépenses solde',
+    'words':'count words compter mots', 'python_syntax':'python syntax parse syntaxe',
+    'secret_scan':'secret credentials password clé mot de passe', 'tolerance':'tolerance dimensional measurement tolérance cote mesure',
+    'shutter_angle':'shutter angle exposure frame rate obturateur', 'video_size':'video file size bitrate débit poids vidéo'}
+ROUTE_STOP = set('a an the to of and or in for from with compute calculate create please de du des le la les un une et ou en pour avec calculer calcule calcul faire fais veux moi'.split())
+def route_words(value):
+    value=unicodedata.normalize('NFKD',value.casefold())
+    value=''.join(c for c in value if not unicodedata.combining(c))
+    return set(re.findall(r'[a-z0-9]+',value))-ROUTE_STOP
+
+def skill_route(request):
+    if not isinstance(request,str) or not 1<=len(request.strip())<=400:raise ValueError('Mission skill invalide')
+    words=route_words(request)
+    scores=[]
+    for key,s in SKILLS.items():
+        primary=route_words(key+' '+s['label']+' '+ROUTE_ALIASES.get(key,''))
+        secondary=route_words(s['description'])
+        score=3*len(words & primary)+len(words & (secondary-primary))
+        if request.strip().casefold()==key:score+=100
+        if score:scores.append((-score,key))
+    choices=[key for _,key in sorted(scores)[:6]]
+    if not choices:raise ValueError('Aucune compétence présélectionnée : choisis manuellement.')
+    system='Select the best skill for the request. Return one digit only. 0=unsupported; '+ '; '.join(str(i)+'='+key for i,key in enumerate(choices,1))
+    return json.dumps({'system':system,'choices':choices})
+
+def parse_route_choice(raw, choices_json):
+    choices=json.loads(choices_json)
+    if not isinstance(choices,list) or not 1<=len(choices)<=6 or any(not isinstance(k,str) or k not in SKILLS for k in choices) or len(set(choices))!=len(choices):raise ValueError('Présélection invalide')
+    if not isinstance(raw,str) or not re.fullmatch(r'[0-6]',raw.strip()):raise ValueError('Réponse Qwen invalide : choix manuel requis')
+    i=int(raw.strip())
+    if not 1<=i<=len(choices):raise ValueError('Aucune compétence reconnue par Qwen : choisis manuellement.')
+    return parse_skill_plan(choices[i-1])
 
 def transform(action,value):
     if not isinstance(action,str) or action not in SKILLS or not isinstance(value,str) or len(value)>LIMIT:raise ValueError('Action ou entrée invalide')

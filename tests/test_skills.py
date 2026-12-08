@@ -2,7 +2,7 @@ import json,pathlib,sys,tempfile,unittest
 from unittest.mock import patch
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'app/src/main/python'))
-from native_worker import transform, catalog, ACTIONS, LIMIT, parse_skill_plan, skill_router_prompt
+from native_worker import transform, catalog, ACTIONS, LIMIT, parse_skill_plan, skill_route, parse_route_choice
 from android_bridge import Bridge
 
 class SkillsTests(unittest.TestCase):
@@ -41,9 +41,25 @@ class SkillsTests(unittest.TestCase):
         self.assertTrue(json.loads(transform('tolerance','{"nominal":20,"lower":-0.02,"upper":0.03,"measured":20.03}'))['within_spec'])
         self.assertFalse(json.loads(transform('tolerance','{"nominal":20,"lower":-0.02,"upper":0.03,"measured":20.031}'))['within_spec'])
     def test_plan_is_strict(self):
-        for s in catalog():self.assertEqual(parse_skill_plan(' '+s['id']+'\n'),s['id']);self.assertIn(s['id'],skill_router_prompt())
+        for s in catalog():
+            self.assertEqual(parse_skill_plan(' '+s['id']+'\n'),s['id'])
+            route=json.loads(skill_route(s['id']))
+            self.assertEqual(route['choices'][0],s['id'])
+            self.assertEqual(parse_route_choice('1',json.dumps(route['choices'])),s['id'])
+            self.assertLessEqual(len(route['choices']),6)
+            self.assertLessEqual(len(route['system']),250)
         for s in ('unsupported','shell','stats\nsha256','```stats```',None):
             with self.assertRaises(ValueError):parse_skill_plan(s)
+    def test_bounded_bilingual_skill_router(self):
+        for prompt,expected in [('Compute descriptive statistics: mean, median and standard deviation','stats'),('Calcule la moyenne et la médiane','stats'),('Tempo BPM delay','audio_delay'),('Contrôle dimensionnel tolérance','tolerance'),('Calcule le solde de mon budget','budget_balance')]:
+            route=json.loads(skill_route(prompt));choices=route['choices']
+            self.assertIn(expected,choices)
+            self.assertEqual(parse_route_choice(str(choices.index(expected)+1),json.dumps(choices)),expected)
+        for raw in ('0','7','11','stats','1\n2',None):
+            with self.assertRaises(ValueError):parse_route_choice(raw,'["stats"]')
+        with self.assertRaises(ValueError):parse_route_choice('2','["stats"]')
+        with self.assertRaises(ValueError):parse_route_choice('1','["shell"]')
+        with self.assertRaises(ValueError):skill_route('xyzzy')
     def test_chain_persistence_and_no_network(self):
         with tempfile.TemporaryDirectory() as d:
             bridge=Bridge(d);steps=[{'tool':'niko-python','action':'csv_to_json','input':'a,b\nx,y'},{'tool':'niko-python','action':'json_minify'},{'tool':'niko-python','action':'sha256'}]
@@ -55,7 +71,7 @@ class SkillsTests(unittest.TestCase):
             restored=Bridge(d);self.assertEqual(json.loads(restored.request('/api/workflow'))['value']['steps'],steps)
             status=json.loads(restored.request('/api/status'))['value'];self.assertEqual(len(status['skills']),50);self.assertEqual(len(status['tools']),1);self.assertEqual(len(status['logs']),3)
     def test_ui_and_java_wiring(self):
-        java=(ROOT/'app/src/main/java/fr/studioniko/automation/LocalAi.java').read_text();self.assertIn('callAttr("parse_skill_plan",result)',java);self.assertIn('skillPlanning?24:',java)
+        java=(ROOT/'app/src/main/java/fr/studioniko/automation/LocalAi.java').read_text();self.assertIn('callAttr("parse_route_choice",result,choices.toString())',java);self.assertIn('skillPlanning?1:',java)
         main=(ROOT/'app/src/main/java/fr/studioniko/automation/MainActivity.java').read_text();self.assertIn('/api/local-ai/plan-skill',main)
         page=(ROOT/'app/src/main/assets/index.html').read_text();self.assertNotIn('CARTE DES MOTEURS',page);self.assertNotIn('10 OUTILS + PYTHON',page)
 if __name__=='__main__':unittest.main()

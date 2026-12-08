@@ -1,11 +1,11 @@
 # NIKOautomation — Code Mode X Pro Mobile · Skills
 
-Version source 5.6.0. Base : Nikoautomation Qwen intégré (commit 9d9108c180c53e3596ca73a48053c1dd3de4357c). L'identifiant Android `fr.studioniko.automation.qwen` et le modèle Qwen2.5-Coder-0.5B Q4_K_M sont conservés. Le code est prévu pour Android et l'exécution hors ligne sans serveur ni API. Ce lot n'inclut ni les poids GGUF ni un APK compilé. La CI récupère et vérifie le modèle officiel pour construire l'APK. Aucun effacement de données ou de dépôt n'a été exécuté.
+Version source 5.6.1. Base : Nikoautomation Qwen intégré (commit 9d9108c180c53e3596ca73a48053c1dd3de4357c). L'identifiant Android `fr.studioniko.automation.qwen` et le modèle Qwen2.5-Coder-0.5B Q4_K_M sont conservés. Le code est prévu pour Android et l'exécution hors ligne sans serveur ni API. Ce lot n'inclut ni les poids GGUF ni un APK compilé. La CI récupère et vérifie le modèle officiel pour construire l'APK. Aucun effacement de données ou de dépôt n'a été exécuté.
 
 ## Architecture et périmètre
 
 - 50 compétences Python natives avec entrées explicites, exemples, bornes de taille et résultats réels, utilisables sans IA. Chaînage de 1 à 12 étapes, arrêt au premier échec, sauvegarde SQLite d'un workflow et 80 entrées de journal. Le registre ne présente plus les dix moteurs serveur non adaptés.
-- Qwen est le seul LLM. Le routage par Qwen suggère un identifiant de compétence (24 tokens maximum) ou un constructeur (12 tokens maximum); le choix doit être confirmé par l'utilisateur. Aucun plan ne donne accès à un shell ou à l'exécution arbitraire. Les rôles architecte, développeur, qualité, superviseur et archiviste sont des modules techniques, pas cinq LLM indépendants.
+- Qwen est le seul LLM. Le routage par Qwen suggère une compétence présélectionnée (un seul token numérique, au plus six choix, délai natif de 180 secondes) ou un constructeur (12 tokens maximum); le choix doit être confirmé par l'utilisateur. Aucun plan ne donne accès à un shell ou à l'exécution arbitraire. Les rôles architecte, développeur, qualité, superviseur et archiviste sont des modules techniques, pas cinq LLM indépendants.
 - Quatre constructeurs d'applications HTML/CSS/JS : calculatrice, budget, tâches et portfolio. Ils construisent des modèles prédéfinis, pas des projets arbitraires. La liste de tâches d'un aperçu n'est pas persistante; les sources des projets le sont.
 - Éditeur de code HTML/CSS/JS monofichier, 50 projets et 30 versions par projet, sauvegarde explicite, conflit de version détecté, restauration non destructive. Les anciens projets de cette structure sont migrés sans effacement; le code Qwen complet peut être adopté dans le studio. Aucun projet ou version automatiquement supprimé à saturation. L'export HTML utilise le sélecteur Android. L'aperçu isolé est hors réseau et ne dispose pas du pont natif.
 - Génération libre : code partiel visible pendant l'inférence ou après un échec, non exécutable. Seul un document complet peut être prévisualisé; le fragment n'est pas automatiquement sauvegardé après fermeture. La limite native de 10 minutes et les limitations de performance du modèle 0.5B restent présentes.
@@ -94,7 +94,7 @@ Version source 5.6.0. Base : Nikoautomation Qwen intégré (commit 9d9108c180c53
 
 ## Vérifications réellement effectuées
 
-Voir `test-results.txt` : 48 tests Python (dont 50 sorties attendues de skills, cas invalides, chaîne réelle, SQLite, versions), 7 vérifications Java ModelCatalog, 5 cas de préparation de modèle avec données de test, test C++ de compteurs/diagnostics, syntaxe JavaScript et shell, YAML, 4 parcours Chromium dont applications construites réellement exécutées. Les ponts Android et le routage Qwen ont été simulés dans les parcours UI. Les tests de syntaxe/structure ne constituent pas un audit complet.
+Voir `test-results.txt` : 49 tests Python (dont 50 sorties attendues de skills, cas invalides, chaîne réelle, SQLite, versions), 7 vérifications Java ModelCatalog, 5 cas de préparation de modèle avec données de test, test C++ de compteurs/diagnostics, syntaxe JavaScript et shell, YAML, 4 parcours Chromium dont applications construites réellement exécutées. Les ponts Android et le routage Qwen ont été simulés dans les parcours UI. Les tests de syntaxe/structure ne constituent pas un audit complet.
 
 La compilation Android/JNI modifiée et l'inférence réelle de routage n'ont pas été réalisées localement. Un test instrumenté exige la préparation du GGUF embarqué, l'inférence, le retour partiel, 50 skills exposées par Python embarqué, un calcul réel, puis les deux propositions Qwen correctes sur émulateur x86_64. Le nouveau moteur complet sur Samsung ARM64 reste à valider.
 
@@ -103,3 +103,7 @@ La compilation Android/JNI modifiée et l'inférence réelle de routage n'ont pa
 La CI de la branche `android-code-mode-pro` est réservée à la validation, sans publication automatique. La clé de signature de l'APK Qwen déjà installé était temporaire; une nouvelle clé ne permet pas de signer une mise à jour compatible avec cette signature. Ne pas désinstaller l'application installée. Une sauvegarde/migration et une signature durable sont indispensables avant toute installation de remplacement. Ne jamais déposer une clé privée dans GitHub en clair. Aucune infrastructure payante ni Vercel.
 
 Référence architecturale : https://github.com/Nikoju1977/AutoCoder-Studio-Niko/blob/main/docs/CODE_MODE_X.md . Implémentation Android indépendante. Qwen Apache-2.0, llama.cpp MIT (révision a7a98e0fffed794396b3fbad4dcdbbc184963645).
+
+## Plan qualité
+
+Voir [PLAN_QUALITE.md](PLAN_QUALITE.md) : portes bloquantes, critères mesurables, preuves et traitement des non-conformités. La validation Android du correctif n’est pas encore acquise.

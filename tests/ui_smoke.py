@@ -1,5 +1,6 @@
 """Chromium with injected bridge and test fixture. No inference claim."""
 import sys,json,tempfile,pathlib
+import shutil
 from playwright.sync_api import sync_playwright
 root=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'app/src/main/python'))
@@ -8,7 +9,7 @@ FIXTURE='<!doctype html><html><body><input id="a" type="number"><input id="b" ty
 with tempfile.TemporaryDirectory() as d:
     status=json.loads(Bridge(d).request('/api/status'))
     with sync_playwright() as p:
-        browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
+        browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
         page=browser.new_page(viewport={'width':360,'height':800},is_mobile=True,has_touch=True)
         errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
         page.evaluate('''window.testStatus={available:true,models:[],state:'idle',tokens:0,bytes:0};window.NikoNative={request(path,body){if(path==='/api/status')return JSON.stringify(STATUS);if(path==='/api/local-ai/pick'||path==='/api/local-ai/pick-alt'){testStatus={...testStatus,models:['Qwen Coder 1.5B Q4_K_M'],state:'ready'};}else if(path==='/api/local-ai/self-test'){testStatus={...testStatus,state:'tested',tokens:4,elapsed:1,testOutput:'Hello!'};}else if(path==='/api/local-ai/generate'){const x=JSON.parse(body);if(x.prompt!=='Génère-moi une calculatrice'||x.model!=='Qwen Coder 1.5B Q4_K_M')throw new Error('Bad prompt');testStatus={...testStatus,state:'done',html:FIXTURE};}else if(path!=='/api/local-ai/status')throw new Error('Unexpected route');return JSON.stringify({status:200,value:testStatus});},preview(html){window.previewResult=html;}};'''.replace('STATUS',json.dumps(status)).replace('FIXTURE',json.dumps(FIXTURE)))

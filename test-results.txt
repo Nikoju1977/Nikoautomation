@@ -63,3 +63,5 @@ PASS: mobile studio UI, manual mission, Qwen routing simulated, approval, histor
 PASS: UI 360px, import simulé, demande, réponse HTML de test, confirmation aperçu, 12+7=19 sur fixture (pas de LLM réel).
 PASS: 50-skill catalog, filtering, real skill result, workflow preparation, simulated Qwen selection, editor revision, non-destructive restoration and partial output display
 PASS: workflow YAML parses
+
+5.6.1 / QP-001: 49 Python tests OK; 50 skills nominal and shortlist by exact id; bilingual routing and invalid choices; 4 Chromium scripts OK (LLM/Android simulated except actual generated HTML); Java 7+5 fixture checks OK; C++ host counters OK; JS/shell/YAML OK. New native constrained grammar and Android build/inference NOT tested locally. CI 47967997848 failed skill routing deadline, NC-001 remains open. Signature/migration unverified, NC-002 open.

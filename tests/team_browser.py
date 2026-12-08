@@ -1,10 +1,11 @@
 """Exercise the actual generated documents in Chromium, not a prewritten output fixture."""
 import pathlib,sys,tempfile
+import shutil
 from playwright.sync_api import sync_playwright
 root=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(root/'app/src/main/python'))
 from agent_team import AgentTeam
 with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
-    team=AgentTeam(pathlib.Path(d)/'team.sqlite');browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage']);page=browser.new_page(viewport={'width':360,'height':800});errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+    team=AgentTeam(pathlib.Path(d)/'team.sqlite');browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage']);page=browser.new_page(viewport={'width':360,'height':800});errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
     def load(kind):
         page.goto('about:blank');page.set_content(team.execute(kind,'Studio Niko')['html']);assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     load('calculator')

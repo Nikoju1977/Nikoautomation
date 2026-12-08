@@ -35,7 +35,7 @@ public class NativeInferenceTest {
             assertTrue(model.isFile());
             LocalAi.nativeReset();
             String prompt="<|im_start|>system\nYou are a web developer. Return only a complete functional HTML document, including inline CSS and JavaScript. No external dependencies or network. Make a compact mobile-first app. For calculators implement all four operations, decimals and division by zero. No eval or Function. Do not output explanations.<|im_end|>\n<|im_start|>user\ngenere une calculatrice<|im_end|>\n<|im_start|>assistant\n";
-            byte[] raw=LocalAi.nativeGenerate(model.getAbsolutePath().getBytes(StandardCharsets.UTF_8),prompt.getBytes(StandardCharsets.UTF_8),2,32);
+            byte[] raw=LocalAi.nativeGenerate(model.getAbsolutePath().getBytes(StandardCharsets.UTF_8),prompt.getBytes(StandardCharsets.UTF_8),2,32,0);
             assertNotNull(raw);assertTrue(raw.length>0);assertTrue(LocalAi.nativeProgress()>0);
             int[] metrics=LocalAi.nativeMetrics();assertEquals(5,metrics.length);assertEquals(8,metrics[0]);assertTrue(metrics[3]>64);assertEquals(metrics[3],metrics[2]);
             assertTrue(LocalAi.nativePartial().length>0);
@@ -53,7 +53,10 @@ public class NativeInferenceTest {
             assertEquals("calculator",plan.getString("testOutput"));
             engine.planSkill(ModelCatalog.MODELS[1].id,"Compute descriptive statistics: mean, median and standard deviation");
             JSONObject selected=awaitResult(engine);
-            assertEquals(selected.optString("error"),"planned_skill",selected.getString("state"));
+            assertEquals(selected.toString(),"planned_skill",selected.getString("state"));
+            assertEquals(1,selected.getInt("tokens"));
+            assertTrue(selected.toString(),selected.getInt("promptTotal")<160);
+            assertTrue(selected.toString(),selected.getLong("elapsed")<=180);
             assertEquals("stats",selected.getString("testOutput"));
             System.out.println("NIKO_CODE_MODE_REAL_ROUTING_OK");
         } finally {engine.close();}

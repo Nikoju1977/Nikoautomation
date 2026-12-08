@@ -28,7 +28,7 @@ final class LocalAi {
     static native int nativeProgress();
     static native int[] nativeMetrics();
     static native byte[] nativePartial();
-    static native byte[] nativeGenerate(byte[] path,byte[] prompt,int threads,int maxTokens);
+    static native byte[] nativeGenerate(byte[] path,byte[] prompt,int threads,int maxTokens,int routeChoices);
     private synchronized boolean busy(){return state.equals("running")||state.equals("importing");}
     synchronized JSONObject snapshot() throws JSONException {
         JSONArray models=new JSONArray();for(ModelCatalog.Spec s:ModelCatalog.MODELS)if(new File(dir,s.file).isFile())models.put(s.id);
@@ -77,14 +77,16 @@ final class LocalAi {
         if(skillPlanning&&prompt.length()>400)throw new IllegalArgumentException("Mission skill : 400 caractères maximum");
         cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";diagnostic=test;showPartial=mode==0;
         worker.execute(()->{try{
-            String skillSystem=skillPlanning?Python.getInstance().getModule("native_worker").callAttr("skill_router_prompt").toString():"";
+            JSONObject route=skillPlanning?new JSONObject(Python.getInstance().getModule("native_worker").callAttr("skill_route",prompt).toString()):null;
+            JSONArray choices=skillPlanning?route.getJSONArray("choices"):null;
+            String skillSystem=skillPlanning?route.getString("system"):"";
             String formatted="<|im_start|>system\n"+(skillPlanning?skillSystem:planning?"Classify the request. Reply with exactly one word: calculator, portfolio, tasks, budget, or unsupported. No explanation.":test?"You are a helpful assistant. Answer briefly.":SYSTEM)+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
             int threads=Math.max(1,Math.min(2,Runtime.getRuntime().availableProcessors()-1));
-            byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,skillPlanning?24:planning?12:test?32:1900);
+            byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,skillPlanning?1:planning?12:test?32:1900,skillPlanning?choices.length():0);
             if(raw==null||cancel.get())throw new IllegalStateException("Génération annulée ou vide");
             String result=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
             if(skillPlanning){
-                String choice=Python.getInstance().getModule("native_worker").callAttr("parse_skill_plan",result).toString();
+                String choice=Python.getInstance().getModule("native_worker").callAttr("parse_route_choice",result,choices.toString()).toString();
                 synchronized(this){if(cancel.get())throw new IllegalStateException("Annulé");testOutput=choice;finishedAt=SystemClock.elapsedRealtime();state="planned_skill";}return;
             }
             if(planning){
