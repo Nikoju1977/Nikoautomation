@@ -16,7 +16,8 @@ class SkillsTests(unittest.TestCase):
             'python_syntax':{'valid':True,'nodes':5,'executed':False},'python_inventory':{'imports':['math'],'functions':['f'],'classes':[],'executed':False},'html_structure':{'structure_valid':True,'functional_test':False},'code_metrics':{'lines':3,'nonblank':3,'characters':32},'project_manifest':None,'secret_scan':{'findings':[],'exhaustive':False},'check_sha256':{'match':True}}
         import hashlib
         expected.update({'hex_encode':'4e696b6f','hex_decode':'Niko','sha512':hashlib.sha512(b'abc').hexdigest(),'json_type':{'type':'array','length':2},'rms':{'rms':3.535533906},'temperature_convert':{'value':0,'unit':'C'},'sample_count':{'samples':96000,'rate':48000},'frequency_midi':{'note':69,'nearest':69},'frame_count':{'frames':250},'pixels_megapixels':{'pixels':12000000,'megapixels':12},'crop_factor':{'equivalent_mm':52.5},'resistance_series':{'ohms':60}})
-        self.assertEqual(set(expected),set(ACTIONS)); self.assertEqual(len(expected),62)
+        expected.update(json.loads("{\"bpm_from_beats\":{\"bpm\":120},\"loop_bars\":{\"bars\":4},\"tempo_ratio\":{\"speed\":1.25,\"duration_ratio\":0.8},\"pitch_shift\":{\"hz\":880},\"audio_pcm_size\":{\"bytes\":1920000},\"nyquist\":{\"hz\":24000},\"cents_offset\":{\"cents\":1200},\"db_from_ratio\":{\"db\":6.020599913},\"video_bitrate\":{\"mbps\":100},\"video_duration\":{\"seconds\":10},\"timelapse\":{\"capture_seconds\":598,\"playback_seconds\":12},\"slow_motion\":{\"duration_factor\":4,\"speed_percent\":25},\"pixel_pitch\":{\"micrometers\":6},\"print_ppi\":{\"ppi\":300},\"fov\":{\"degrees\":90},\"exposure_iso\":{\"seconds\":0.0025},\"power_dc\":{\"watts\":24},\"pressure\":{\"pa\":200},\"density\":{\"kg_m3\":2000},\"circle_area\":{\"area\":12.566370614},\"cylinder_volume\":{\"volume\":6.283185307},\"linear_interp\":{\"y\":30},\"torque\":{\"nm\":10},\"resistance_parallel\":{\"ohms\":2},\"capacitance_series\":{\"capacitance\":2},\"capacitance_parallel\":{\"capacitance\":9},\"json_merge\":{\"a\":1,\"b\":2},\"json_pick\":{\"b\":2},\"csv_column\":[\"2\",\"3\"],\"csv_transpose\":\"a,1\\r\\nb,2\\r\\n\",\"histogram\":{\"min\":0,\"max\":3,\"counts\":[2,2]},\"moving_average\":[2,4,6],\"quantile\":{\"quantile\":7.5},\"pearson\":{\"r\":1},\"linear_fit\":{\"slope\":2,\"intercept\":1},\"weighted_mean\":{\"mean\":17.5},\"date_add\":{\"date\":\"2027-01-01\"},\"date_weekday\":{\"iso\":2,\"day\":\"mardi\"}}"))
+        self.assertEqual(set(expected),set(ACTIONS)); self.assertEqual(len(expected),100)
         for s in catalog():
             with self.subTest(skill=s['id']):
                 self.assertEqual(set(s),{'id','label','category','example','description'})
@@ -36,6 +37,9 @@ class SkillsTests(unittest.TestCase):
     def test_new_skill_rejections(self):
         for k,v in [('hex_decode','zz'),('temperature_convert','{"value":-1,"from":"K","to":"C"}'),('sample_count','{"seconds":-1,"rate":48000}'),('frequency_midi','{"hz":0,"a4":440}'),('frame_count','{"seconds":5,"fps":300}'),('pixels_megapixels','{"width":true,"height":2}'),('crop_factor','{"focal_mm":0,"crop":1.5}'),('resistance_series','[-1,2]')]:
             with self.subTest(skill=k),self.assertRaises(ValueError):transform(k,v)
+    def test_factory_rejects_bad_inputs(self):
+        for key,value in [('json_merge','{"left":{"a":1},"right":{"a":2}}'),('csv_column','{"csv":"a,b\\nx,y","column":"c"}'),('pearson','{"x":[1,1],"y":[2,3]}'),('weighted_mean','{"values":[1,2],"weights":[0,0]}'),('resistance_parallel','[0,3]'),('pitch_shift','{"hz":440,"semitones":121}'),('linear_interp','{"x0":0,"x1":10,"y0":20,"y1":40,"x":11}'),('audio_pcm_size','{"seconds":1,"rate":48000,"bits":7,"channels":2}'),('date_add','{"date":"9999-12-31","days":1}')]:
+            with self.subTest(skill=key),self.assertRaises(ValueError):transform(key,value)
     def test_safety_and_boundaries(self):
         self.assertIn("'=1+1",transform('json_to_csv','[{"a":"=1+1"}]'))
         self.assertFalse(json.loads(transform('python_syntax','def x(:'))['valid'])
@@ -74,7 +78,7 @@ class SkillsTests(unittest.TestCase):
             self.assertTrue(r['value']['ok']);self.assertEqual(r['value']['output'],transform('sha256','[{"a":"x","b":"y"}]'))
             self.assertEqual(json.loads(bridge.request('/api/workflow',body))['status'],200)
             restored=Bridge(d);self.assertEqual(json.loads(restored.request('/api/workflow'))['value']['steps'],steps)
-            status=json.loads(restored.request('/api/status'))['value'];self.assertEqual(len(status['skills']),62);self.assertEqual(len(status['tools']),1);self.assertEqual(len(status['logs']),3)
+            status=json.loads(restored.request('/api/status'))['value'];self.assertEqual(len(status['skills']),100);self.assertEqual(len(status['tools']),1);self.assertEqual(len(status['logs']),3)
     def test_ui_and_java_wiring(self):
         java=(ROOT/'app/src/main/java/fr/studioniko/automation/LocalAi.java').read_text();self.assertIn('callAttr("parse_route_choice",result,choices.toString())',java);self.assertIn('skillPlanning?1:',java)
         main=(ROOT/'app/src/main/java/fr/studioniko/automation/MainActivity.java').read_text();self.assertIn('/api/local-ai/plan-skill',main)
