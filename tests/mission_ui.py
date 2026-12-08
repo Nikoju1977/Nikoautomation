@@ -1,0 +1,16 @@
+"""Chromium with actual Python response fixtures; Android transport mocked."""
+import json,pathlib,shutil,sys,tempfile
+from playwright.sync_api import sync_playwright
+root=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(root/'app/src/main/python'))
+from android_bridge import Bridge
+with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
+    bridge=Bridge(d)
+    def req(path,body=''):return json.loads(bridge.request(path,body))
+    nodes=[{'id':'clean','action':'normalize','input':'  studio   niko  ','expected':'studio niko'},{'id':'title','action':'uppercase','source':'clean','expected':'STUDIO NIKO'},{'id':'hash','action':'sha256','source':'title'}]
+    fixture={route:req(route) for route in ['/api/status','/api/inbox/list','/api/files/formats','/api/mcp/tools','/api/team/history']}
+    fixture['/api/missions/plan']=req('/api/missions/plan',json.dumps({'nodes':nodes}));fixture['/api/missions/run']=req('/api/missions/run',json.dumps({'nodes':nodes}));fixture['/api/missions/memory']=req('/api/missions/memory')
+    browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--disable-dev-shm-usage']);page=browser.new_page(viewport={'width':360,'height':800},is_mobile=True,has_touch=True);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.evaluate('''window.fixtures=DATA;window.calls=[];window.NikoNative={request(path,body){calls.push([path,body]);if(path==='/api/local-ai/status')return JSON.stringify({status:200,value:{available:true,models:['Qwen'],state:'ready',resources:{availableMiB:2000,battery:60,thermal:0,threads:3,reason:'Équilibré'}}});if(path==='/api/inbox/status')return JSON.stringify({status:200,value:{busy:false,message:''}});if(fixtures[path])return JSON.stringify(fixtures[path]);throw Error('Unexpected route '+path);}}'''.replace('DATA',json.dumps(fixture,ensure_ascii=False)))
+    a=root/'app/src/main/assets';doc=(a/'index.html').read_text().replace('<link rel="stylesheet" href="/style.css">','<style>'+(a/'style.css').read_text()+'</style>').replace('<link rel="icon" href="/icon.svg">','').replace('<script src="/app.js" defer></script>','<script>'+(a/'app.js').read_text()+'</script>');page.set_content(doc)
+    page.locator('#missionExample').click();assert page.locator('#missionExecute').is_disabled();page.locator('#missionPlan').click();assert page.locator('#missionExecute').is_enabled();assert 'clean' in page.locator('#missionResult').inner_text();page.locator('#missionGraph').fill('[]');assert page.locator('#missionExecute').is_disabled();page.locator('#missionExample').click();page.locator('#missionPlan').click();page.locator('#missionExecute').click();assert 'STUDIO NIKO' in page.locator('#missionResult').inner_text();assert page.locator('#missionExecute').is_disabled();page.locator('#missionMemory').click();assert 'success' in page.locator('#missionResult').inner_text();calls=page.evaluate('calls');runs=[x for x in calls if x[0]=='/api/missions/run'];assert len(runs)==1 and json.loads(runs[0][1])['nodes']==nodes;assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth+1');assert not errors,errors
+    browser.close();print('PASS: graph mobile UI, plan confirmation, edit invalidation, result and local memory; native bridge mocked')

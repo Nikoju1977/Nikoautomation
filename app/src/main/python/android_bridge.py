@@ -9,6 +9,7 @@ from file_inbox import FileInbox
 from file_factory import catalog as file_catalog, create as make_file
 from smart_core import direct_route
 from snapshot import create_snapshot
+from mission_graph import MissionGraph
 
 class Bridge:
     def __init__(self, private_dir):
@@ -17,6 +18,7 @@ class Bridge:
         self.root=root
         self.lock=RLock()
         self.engine=NativeCockpit(root/'native-v3.sqlite3')
+        self.missions=MissionGraph(root/'native-v3.sqlite3')
         self.team=AgentTeam(root/'team.sqlite3')
         self.mcp=LocalMCPClient()
         self.inbox=FileInbox(root/'inbox')
@@ -34,7 +36,13 @@ class Bridge:
         try:
             if not isinstance(path,str) or not isinstance(body,str) or len(body)>1200000:
                 raise ValueError('Requête invalide')
-            if path=='/api/smart/route' and body:
+            if path=='/api/missions/memory' and not body:
+                result=self.missions.memory()
+            elif path in ('/api/missions/plan','/api/missions/run') and body:
+                data=json.loads(body)
+                if not isinstance(data,dict) or set(data)!={'nodes'}:raise ValueError('Mission invalide')
+                result=self.missions.plan(data['nodes']) if path.endswith('/plan') else self.missions.run(data['nodes'])
+            elif path=='/api/smart/route' and body:
                 data=json.loads(body)
                 if not isinstance(data,dict) or set(data)!={'prompt'}:raise ValueError('Format invalide')
                 result=direct_route(data['prompt'])

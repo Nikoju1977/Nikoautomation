@@ -130,3 +130,12 @@ setInterval(pollFiles,1500);
 $('skillDirect').onclick=async()=>{try{const r=await api('/api/smart/route',{prompt:$('skillMission').value});if(!r.action){$('skillPlan').textContent='Aucun identifiant exact : utilise Qwen ou le catalogue.';return;}$('skillSearch').value='';renderSkillCatalog();$('skillSelect').value=r.action;skillDetail();$('skillPlan').textContent='Compétence sélectionnée sans IA. Vérifie les données puis exécute.';}catch(e){$('skillPlan').textContent=e.message;}};
 
 $('backupExport').onclick=async()=>{if(fileBusy||aiBusy)return;try{await api('/api/backup/export');$('fileStatus').textContent='Sauvegarde demandée';}catch(e){$('fileStatus').textContent=e.message;}};
+
+// Explicit mission graphs. Edits invalidate the checked plan.
+let checkedMission=null,missionBusy=false;
+const missionShow=value=>{$('missionResult').hidden=false;$('missionResult').textContent=typeof value==='string'?value:JSON.stringify(value,null,2);};
+$('missionGraph').oninput=()=>{checkedMission=null;$('missionExecute').disabled=true;};
+$('missionExample').onclick=()=>{if(missionBusy)return;$('missionGraph').value=JSON.stringify([{id:'clean',action:'normalize',input:'  studio   niko  ',expected:'studio niko'},{id:'title',action:'uppercase',source:'clean',expected:'STUDIO NIKO'},{id:'hash',action:'sha256',source:'title'}],null,2);$('missionGraph').oninput();};
+$('missionPlan').onclick=async()=>{if(missionBusy||aiBusy||fileBusy)return;checkedMission=null;$('missionExecute').disabled=true;try{const raw=$('missionGraph').value,nodes=JSON.parse(raw);const r=await api('/api/missions/plan',{nodes});if(raw!==$('missionGraph').value)return;checkedMission=raw;$('missionExecute').disabled=false;missionShow({ordre:r.map(n=>n.id+' · '+n.action),confirmation:'Aucune étape exécutée.'});}catch(e){missionShow(e.message);}};
+$('missionExecute').onclick=async()=>{if(missionBusy||aiBusy||fileBusy||checkedMission===null||checkedMission!==$('missionGraph').value)return;const nodes=JSON.parse(checkedMission);checkedMission=null;missionBusy=true;$('missionExecute').disabled=true;try{missionShow(await api('/api/missions/run',{nodes}));}catch(e){missionShow(e.message);}finally{missionBusy=false;}};
+$('missionMemory').onclick=async()=>{if(missionBusy)return;try{missionShow(await api('/api/missions/memory'));}catch(e){missionShow(e.message);}};
