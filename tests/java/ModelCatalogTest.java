@@ -28,8 +28,10 @@ public class ModelCatalogTest {
             new File(dir,ModelCatalog.PLANNER.file).createNewFile();
             check(ModelCatalog.primary(dir)==ModelCatalog.PLANNER,"prefer instruct");
             check(ModelCatalog.consensus("stats","stats").equals("stats"),"agreement");
-            try{ModelCatalog.consensus("stats","sha256");throw new AssertionError("disagreement accepted");}catch(IllegalStateException expected){}
+            for(String[] pair:new String[][]{{"stats","sha256"},{null,null},{"",""},{"stats",null},{"stats ","stats "},{"stats;exec","stats;exec"}}){
+                try{ModelCatalog.consensus(pair[0],pair[1]);throw new AssertionError("invalid consensus accepted");}catch(IllegalStateException expected){}
+            }
         }finally{for(File f:dir.listFiles())f.delete();dir.delete();}
-        System.out.println("17 Java checks passed: verified imports, multi-model catalog, selection, consensus and disagreement");
+        System.out.println("22 Java checks passed: verified imports, multi-model catalog, selection, consensus and disagreement");
     }
 }
