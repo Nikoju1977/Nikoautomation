@@ -1,0 +1,54 @@
+# RC11 — Skill Master
+
+Base RC10 `a917661896e36800077cce248b98fc48dc7278da`, CI 22 réussie. 50 nouvelles compétences déterministes: 15 texte, 15 données et 20 calcul. Objectif de 200 entrées atteint dans les sources, validation RC11 requise. Aucun accès réseau, shell, dépendance ou LLM supplémentaire; Agent Guard inchangé. Tests d'exemples, rejet d'entrées invalides, tailles bornées, catalogue, MCP, navigateur et instrumentation Android. Aucune publication ou fusion sur main.
+
+- `text_casefold` : Casse Unicode normalisée
+- `text_title` : Capitalisation des mots
+- `text_capitalize` : Capitalisation de phrase
+- `text_trim_lines` : Nettoyer les bords de lignes
+- `text_nonempty_lines` : Lignes non vides
+- `text_line_lengths` : Longueurs de lignes
+- `text_longest_line` : Ligne la plus longue
+- `text_char_frequency` : Fréquence de caractères
+- `text_unique_words` : Mots distincts
+- `text_word_lengths` : Longueurs de mots
+- `text_ascii` : Translittération ASCII simple
+- `text_nfc` : Normalisation NFC
+- `text_nfd` : Normalisation NFD
+- `text_prefix_lines` : Préfixer les lignes
+- `text_find_literal` : Recherche littérale
+- `json_reverse_array` : Inverser tableau JSON
+- `json_slice_array` : Tranche de tableau JSON
+- `json_concat_arrays` : Concaténer tableaux JSON
+- `json_invert_strings` : Inverser dictionnaire de chaînes
+- `json_has_keys` : Présence de clés JSON
+- `json_omit_keys` : Omettre des clés JSON
+- `json_object_entries` : Objet JSON vers paires
+- `json_from_entries` : Paires vers objet JSON
+- `json_array_chunk` : Découper tableau en blocs
+- `json_flatten_one` : Aplatir un niveau JSON
+- `json_array_index` : Valeur par indice JSON
+- `csv_head` : Premières lignes CSV
+- `csv_tail` : Dernières lignes CSV
+- `csv_select_columns` : Sélection de colonnes CSV
+- `csv_filter_equal` : Filtrer lignes CSV
+- `geometric_mean` : Moyenne géométrique
+- `harmonic_mean` : Moyenne harmonique
+- `sample_variance` : Variance échantillonnale
+- `interquartile_range` : Écart interquartile
+- `median_absolute_deviation` : Écart absolu médian
+- `coefficient_variation` : Coefficient de variation
+- `mean_absolute_error` : Erreur absolue moyenne
+- `root_mean_square_error` : Erreur quadratique moyenne racine
+- `vector_dot` : Produit scalaire
+- `vector_distance` : Distance euclidienne
+- `minmax_scale` : Normalisation min-max
+- `zscore_population` : Scores z population
+- `cumulative_sum` : Sommes cumulées
+- `series_difference` : Différences successives
+- `percent_of` : Pourcentage d’une valeur
+- `percentage_points` : Écart en points de pourcentage
+- `gcd_integer` : Plus grand diviseur commun
+- `lcm_integer` : Plus petit multiple commun
+- `quadratic_roots_real` : Racines réelles du trinôme
+- `compound_growth` : Croissance composée

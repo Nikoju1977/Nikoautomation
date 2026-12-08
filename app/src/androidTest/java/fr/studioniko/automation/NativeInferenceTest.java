@@ -44,7 +44,8 @@ public class NativeInferenceTest {
             PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",ctx.getFilesDir().getAbsolutePath());
             JSONObject catalog=new JSONObject(bridge.callAttr("request","/api/status","").toString());
             org.json.JSONArray skills=catalog.getJSONObject("value").getJSONArray("skills");
-            assertEquals(150,skills.length());
+            assertEquals(200,skills.length());
+            assertTrue("RC11 skills absent",skills.toString().contains("json_array_chunk"));
             assertTrue("RC10 skills absent",skills.toString().contains("uncertainty_rss"));
             java.util.Set<String> ids=new java.util.HashSet<>();
             for(int i=0;i<skills.length();i++){

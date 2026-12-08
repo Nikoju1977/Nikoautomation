@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC10 Skill Expansion, validation Android 13
+name: Code Mode X Pro — RC11 Skill Master, validation Android 13
 on:
   push:
-    branches: [android-rc10-skill-expansion]
+    branches: [android-rc11-skill-master]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc10-skill-expansion-apk
+  group: android-rc11-skill-master-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc10-skill-expansion'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc11-skill-master'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:

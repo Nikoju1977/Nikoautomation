@@ -333,6 +333,9 @@ register_factory(skill,obj,number,numbers,dump,rounded,read_json,rows,csv_safe)
 from skill_expansion import register as register_expansion
 register_expansion(skill,obj,number,dump,rounded)
 
+from skill_master import register as register_master
+register_master(skill,obj,number,numbers,dump,rounded,read_json,rows)
+
 ACTIONS={key:item['label'] for key,item in SKILLS.items()}
 def catalog():return [{k:v for k,v in item.items() if k!='fn'} for item in SKILLS.values()]
 def parse_skill_plan(raw):
