@@ -18,6 +18,6 @@ final class ResourceGuard {
         boolean charging=b!=null&&b.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0;
         int thermal=Build.VERSION.SDK_INT>=29?context.getSystemService(PowerManager.class).getCurrentThermalStatus():-1;
         long ram=m.availMem/1048576; ResourcePolicy.Decision d=ResourcePolicy.decide(ram,m.lowMemory,battery,charging,thermal,Runtime.getRuntime().availableProcessors(),modelMiB);
-        return new JSONObject().put("availableMiB",ram).put("battery",battery).put("thermal",thermal).put("charging",charging).put("threads",d.threads).put("reason",d.reason);
+        return new JSONObject().put("availableMiB",ram).put("totalMiB",m.totalMem/1048576).put("lowMemory",m.lowMemory).put("battery",battery).put("thermal",thermal).put("charging",charging).put("threads",d.threads).put("reason",d.reason);
     }catch(Exception e){throw new IllegalStateException("Mesure des ressources indisponible",e);}}
 }
