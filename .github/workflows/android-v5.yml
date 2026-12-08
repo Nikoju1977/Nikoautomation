@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC17 Smart Debug, validation Android 13
+name: Code Mode X Pro — RC18 Functional Test, validation Android 13
 on:
   push:
-    branches: [android-rc17-smart-debug]
+    branches: [android-rc18-functional-test]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc17-smart-debug-apk
+  group: android-rc18-functional-test-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc17-smart-debug'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc18-functional-test'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:

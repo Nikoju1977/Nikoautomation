@@ -22,3 +22,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.FileAndMediaTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-file-media.txt
 grep -Fq 'OK (4 tests)' /tmp/niko-file-media.txt
 echo 'PASS: Android private inbox, actual Python bridge, PDF, AAC/M4A, H.264/MP4.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.FunctionalRunnerTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-functional.txt
+grep -Fq 'OK (1 test)' /tmp/niko-functional.txt
+echo 'PASS: actual Android WebView functional tests for built-in projects.'

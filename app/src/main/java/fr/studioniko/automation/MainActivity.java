@@ -83,6 +83,34 @@ public class MainActivity extends Activity {
         });
         setContentView(web); web.loadUrl(BASE+"/");
     }
+    private AlertDialog functionalDialog;
+    private void functionalTest(PyObject backend,String id){
+        if(destroyed||functionalDialog!=null)return;
+        if(ai.busy()||filesBusy||filePickerOpen){new AlertDialog.Builder(this).setMessage("Opération incompatible en cours").setPositiveButton("OK",null).show();return;}
+        try{
+            JSONObject response=new JSONObject(backend.callAttr("request","/api/team/functional-plan",new JSONObject().put("id",id).toString()).toString());
+            if(response.getInt("status")!=200)throw new IllegalArgumentException(response.getJSONObject("value").getString("error"));
+            JSONObject plan=response.getJSONObject("value");
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Test fonctionnel · version "+plan.getInt("revision")).setMessage("Tests locaux en cours…").setPositiveButton("Fermer",null).create();
+            FunctionalRunner runner=new FunctionalRunner(this);
+            functionalDialog=dialog;
+            dialog.setOnDismissListener(d->{runner.cancel();if(functionalDialog==dialog)functionalDialog=null;});
+            dialog.show();
+            runner.start(plan,report->{
+                if(!dialog.isShowing()||destroyed)return;
+                StringBuilder summary=new StringBuilder();
+                summary.append(report.optBoolean("ok")?"Tests réussis":"Test non validé");
+                summary.append(" — ").append(report.optInt("passed")).append(" / ").append(report.optInt("expected")).append("\n");
+                if(report.has("error"))summary.append(report.optString("error")).append("\n");
+                org.json.JSONArray checks=report.optJSONArray("checks");
+                if(checks!=null)for(int i=0;i<checks.length();i++){
+                    JSONObject check=checks.optJSONObject(i);if(check!=null)summary.append(check.optBoolean("ok")?"✓ ":"✗ ").append(check.optString("name")).append("\n");
+                }
+                summary.append("Document non modifié. Résultat limité aux scénarios intégrés.");
+                dialog.setMessage(summary.toString());
+            });
+        }catch(Exception e){if(functionalDialog!=null)functionalDialog.dismiss();new AlertDialog.Builder(this).setTitle("Test indisponible").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}
+    }
     private void previewHtml(String html) {
         if (destroyed || html == null || html.length() > 80000) return;
         WebView preview = new WebView(this);
@@ -236,6 +264,9 @@ public class MainActivity extends Activity {
                 try{startActivityForResult(i,SAVE_HTML);}catch(android.content.ActivityNotFoundException e){pendingExport=null;android.widget.Toast.makeText(MainActivity.this,"Sélecteur indisponible",android.widget.Toast.LENGTH_SHORT).show();}
             });
         }
+        @JavascriptInterface public void functionalTest(String id){
+            if(id!=null&&id.matches("[a-f0-9]{32}"))runOnUiThread(()->MainActivity.this.functionalTest(backend,id));
+        }
         @JavascriptInterface public void preview(String html){
             if(html!=null && html.length()<=80000) runOnUiThread(()->previewHtml(html));
         }
@@ -294,7 +325,7 @@ public class MainActivity extends Activity {
                 boolean agentWork=path.equals("/api/run")||path.equals("/api/mcp/call")||
                     (path.equals("/api/workflow")&&!body.isEmpty())||
                     path.equals("/api/team/run")||path.equals("/api/team/save")||
-                    path.equals("/api/team/adopt")||path.equals("/api/team/repair");
+                    path.equals("/api/team/adopt")||path.equals("/api/team/repair")||path.equals("/api/team/debug");
                 if(agentWork){
                     synchronized(ai){
                         if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Mission incompatible : une opération IA ou fichier est active")).toString();
@@ -307,6 +338,6 @@ public class MainActivity extends Activity {
         }
     }
     @Override protected void onStart(){super.onStart();resourceHandler.removeCallbacks(resourceTick);resourceHandler.postDelayed(resourceTick,5000);}
-    @Override protected void onStop(){resourceHandler.removeCallbacks(resourceTick);if(ai!=null)ai.stopInference();super.onStop();}
+    @Override protected void onStop(){if(functionalDialog!=null)functionalDialog.dismiss();resourceHandler.removeCallbacks(resourceTick);if(ai!=null)ai.stopInference();super.onStop();}
     @Override public void onDestroy(){destroyed=true;resourceHandler.removeCallbacks(resourceTick);if(ai!=null)ai.close();init.shutdownNow();if(web!=null){web.removeJavascriptInterface("NikoNative");web.destroy();web=null;}super.onDestroy();}
 }

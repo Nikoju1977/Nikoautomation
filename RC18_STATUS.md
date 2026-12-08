@@ -1,0 +1,3 @@
+# RC18 — Functional Test Engine
+
+Base RC17 validée CI 31. Exécution de 17 scénarios fixes (calculatrice 7, budget 4, tâches 4, portfolio 2), dans une WebView jetable Android sans bridge JavaScript ni stockage, fichiers ou réseau. Le plan Python n'accepte que le document sauvegardé identique au constructeur intégré; rejet des documents modifiés et custom. Test à la demande, rapport natif, délai maximum 12 s, annulation à la fermeture ou onStop. Aucun enregistrement automatique ni qualification fonctionnelle générale. Tests de plan Python, Chromium avec le même script et instrumentation WebView Android, incluant une mutation de calcul contrôlée qui doit échouer. Aucun test supprimé. CI obligatoire; pas de publication.

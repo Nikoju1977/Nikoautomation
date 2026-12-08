@@ -7,6 +7,7 @@ from native_backend import NativeCockpit
 from agent_team import AgentTeam, parse_plan, audit
 from auto_repair import propose
 from smart_debug import diagnose
+from functional_test import functional_plan
 from mcp_local import LocalMCPClient, VERSION
 from file_inbox import FileInbox
 from file_factory import catalog as file_catalog, create as make_file
@@ -71,6 +72,10 @@ class Bridge:
                 elif path.endswith('/search') and set(data)=={'query','project_id'}:result=self.knowledge.search(data['query'],data['project_id'])
                 elif path.endswith('/delete') and set(data)=={'id'}:result=self.knowledge.delete(data['id'])
                 else:raise ValueError('Format mémoire invalide')
+            elif path=='/api/team/functional-plan' and body:
+                data=json.loads(body)
+                if not isinstance(data,dict) or set(data)!={'id'}:raise ValueError('Format test invalide')
+                result=functional_plan(self.team.get(data['id']))
             elif path=='/api/team/debug' and body:
                 data=json.loads(body)
                 if not isinstance(data,dict) or set(data)!={'html'}:raise ValueError('Format diagnostic invalide')
