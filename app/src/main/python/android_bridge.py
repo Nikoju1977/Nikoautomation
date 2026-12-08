@@ -4,7 +4,8 @@ import tempfile
 from threading import RLock
 from pathlib import Path
 from native_backend import NativeCockpit
-from agent_team import AgentTeam, parse_plan
+from agent_team import AgentTeam, parse_plan, audit
+from auto_repair import propose
 from mcp_local import LocalMCPClient, VERSION
 from file_inbox import FileInbox
 from file_factory import catalog as file_catalog, create as make_file
@@ -60,6 +61,10 @@ class Bridge:
                 data=json.loads(body)
                 if not isinstance(data,dict) or set(data)!={'name','input'}:raise ValueError('Format MCP invalide')
                 result=self.mcp.call(data['name'],data['input'])
+            elif path=='/api/team/repair' and body:
+                data=json.loads(body)
+                if not isinstance(data,dict) or set(data)!={'html'}:raise ValueError('Format diagnostic invalide')
+                result=propose(data['html'],audit)
             elif path=='/api/team/history' and not body:
                 result=self.team.history()
             elif path in ('/api/team/run','/api/team/get','/api/team/versions','/api/team/version','/api/team/save','/api/team/adopt') and body:
