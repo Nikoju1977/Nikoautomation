@@ -1,7 +1,7 @@
-name: Code Mode X Pro — candidat final, validation Android 13
+name: Code Mode X Pro — laboratoire inference Android 13
 on:
   push:
-    branches: [android-final-candidate]
+    branches: [android-inference-lab]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-final-candidate-apk
+  group: android-inference-lab-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-final-candidate'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-inference-lab'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -87,7 +87,7 @@ jobs:
           if [[ -z "$NIKO_ANDROID_KEYSTORE_B64" && -z "$NIKO_ANDROID_STORE_PASSWORD" && -z "$NIKO_ANDROID_KEY_ALIAS" && -z "$NIKO_ANDROID_KEY_PASSWORD" ]]; then
             if [[ "$NIKO_REQUIRE_STABLE_SIGNING" == 'true' ]]; then echo 'Signature permanente requise'; exit 1; fi
             echo 'signing_mode=debug temporaire' >> "$GITHUB_OUTPUT"
-            gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+            gradle --no-daemon -PnikoDotprod=true :app:assembleDebug :app:assembleDebugAndroidTest
           else
             : "${NIKO_ANDROID_KEYSTORE_B64:?Secret manquant}"
             : "${NIKO_ANDROID_STORE_PASSWORD:?Secret manquant}"
@@ -99,7 +99,7 @@ jobs:
             printf '%s' "$NIKO_ANDROID_KEYSTORE_B64" | base64 --decode > "$keyfile"
             unset NIKO_ANDROID_KEYSTORE_B64
             export NIKO_KEYSTORE_PATH="$keyfile"
-            gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+            gradle --no-daemon -PnikoDotprod=true :app:assembleDebug :app:assembleDebugAndroidTest
             echo 'signing_mode=clé permanente' >> "$GITHUB_OUTPUT"
           fi
       - name: Contrôler APK et bibliothèques
