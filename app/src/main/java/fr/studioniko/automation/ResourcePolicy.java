@@ -5,6 +5,16 @@ final class ResourcePolicy {
         final int threads; final String reason;
         Decision(int threads,String reason){this.threads=threads;this.reason=reason;}
     }
+    /** Round actual GGUF size up; avoid integer overflow. */
+    static long modelMiB(long bytes) {
+        if(bytes<=0)throw new IllegalArgumentException("Modèle vide");
+        return 1+(bytes-1)/1048576L;
+    }
+    /** A later stage can only reduce the initially authorized worker count. */
+    static int stageThreads(int initial,int current) {
+        if(initial<=0||current<=0)return 0;
+        return Math.min(initial,current);
+    }
     static Decision decide(long availableMiB, boolean lowMemory, int battery, boolean charging, int thermal, int cores, long modelMiB) {
         if(lowMemory || availableMiB < Math.max(768,modelMiB+512))return new Decision(0,"RAM insuffisante");
         if(thermal>=4)return new Decision(0,"Température critique");
