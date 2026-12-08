@@ -32,6 +32,18 @@ class RepairTests(unittest.TestCase):
         source=self.doc.replace('</script>','const example="<head>";</script>')
         r=propose(source,audit)
         self.assertEqual(r['candidate'],source)
+    def test_rc16_multiline_source_offsets(self):
+        from auto_repair import inspect
+        source=self.doc.replace('<head>','\n<head>\n').replace('<body>','\n<body>\n')
+        info=inspect(source)
+        self.assertEqual(info.heads,[source.index('<head>')+len('<head>')])
+        self.assertEqual(info.body_start,source.index('<body>'))
+        self.assertEqual(propose(source,audit)['status'],'clean')
+        missing=source.replace('<meta charset="utf-8">','')
+        r=propose(missing,audit)
+        self.assertEqual(r['status'],'proposed',r['findings'])
+        self.assertTrue(r['body_preserved'])
+        self.assertEqual(r['candidate'][r['candidate'].index('<body>'):],source[source.index('<body>'):])
     def test_rc16_ambiguous_documents(self):
         for bad in (
             self.doc.replace('id="b"','id="a"'),

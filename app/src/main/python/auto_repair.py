@@ -11,7 +11,8 @@ class HeadInfo(HTMLParser):
         for m in re.finditer('\n',source):self.offsets.append(m.end())
         self.heads=[];self.in_head=False;self.viewports=[];self.charset=[];self.doctypes=[]
         self.structure=[];self.ids={};self.labels=[];self.body_start=None
-    def offset(self):
+    # HTMLParser inherits an integer attribute named offset.
+    def source_offset(self):
         line,col=self.getpos()
         return self.offsets[line-1]+col
     def verify(self):
@@ -28,8 +29,8 @@ class HeadInfo(HTMLParser):
         if len(a)!=len(attrs):raise ValueError('Attribut HTML dupliqué : '+tag)
         if tag in ('html','head','body'):self.structure.append(('start',tag))
         if tag=='head':
-            self.heads.append(self.offset()+len(self.get_starttag_text()));self.in_head=True
-        if tag=='body':self.in_head=False;self.body_start=self.offset()
+            self.heads.append(self.source_offset()+len(self.get_starttag_text()));self.in_head=True
+        if tag=='body':self.in_head=False;self.body_start=self.source_offset()
         if 'id' in a:
             ident=a['id']
             if not ident or ident in self.ids or any(c.isspace() for c in ident):
