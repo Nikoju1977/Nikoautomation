@@ -25,6 +25,14 @@ public class FileAndMediaTest {
         PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",root.getAbsolutePath());
         JSONObject read=new JSONObject(bridge.callAttr("request","/api/inbox/read",new JSONObject().put("id",id).toString()).toString());
         assertEquals(200,read.getInt("status"));assertEquals("Bonjour Niko",read.getJSONObject("value").getString("text"));
+        File zip=new File(root,"snapshot.zip");
+        try{
+            bridge.callAttr("export_snapshot",zip.getAbsolutePath());
+            assertTrue(zip.length()>0);
+            JSONObject verified=new JSONObject(bridge.callAttr("verify_snapshot",zip.getAbsolutePath()).toString());
+            assertEquals(1,verified.getInt("documents"));assertFalse(verified.getBoolean("activated"));
+            assertEquals("Bonjour Niko",new JSONObject(bridge.callAttr("request","/api/inbox/read",new JSONObject().put("id",id).toString()).toString()).getJSONObject("value").getString("text"));
+        }finally{zip.delete();}
         byte[] raw=bridge.callAttr("create_file","wav","{\"hz\":440,\"seconds\":0.1}").toJava(byte[].class);
         assertEquals("RIFF",new String(raw,0,4,StandardCharsets.US_ASCII));
         JSONObject mcp=new JSONObject(bridge.callAttr("request","/api/mcp/call","{\"name\":\"uppercase\",\"input\":\"Niko\"}").toString());
