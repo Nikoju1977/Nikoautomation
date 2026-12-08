@@ -21,6 +21,7 @@ SKILLS={}
 
 def skill(key, name, category, sample, description):
     def add(fn):
+        if key in SKILLS:raise ValueError('Identifiant de compétence dupliqué : '+key)
         SKILLS[key]={'id':key,'label':name,'category':category,'example':sample,'description':description,'fn':fn}
         return fn
     return add
@@ -325,6 +326,9 @@ def resistance_series(v):
     a=numbers(v)
     if any(x<0 for x in a):raise ValueError('Résistance négative')
     return dump({'ohms':rounded(math.fsum(a))})
+
+from skill_factory import register as register_factory
+register_factory(skill,obj,number,numbers,dump,rounded,read_json,rows,csv_safe)
 
 ACTIONS={key:item['label'] for key,item in SKILLS.items()}
 def catalog():return [{k:v for k,v in item.items() if k!='fn'} for item in SKILLS.values()]
