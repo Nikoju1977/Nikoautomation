@@ -37,3 +37,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.CraftAudioTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft-audio.txt
 grep -Fq 'OK (1 test)' /tmp/niko-craft-audio.txt
 echo 'PASS: actual Craft audio PCM conversion and resampling on Android.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.StreamAudioTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-stream-audio.txt
+grep -Fq 'OK (2 tests)' /tmp/niko-stream-audio.txt
+echo 'PASS: Android streaming audio decode, FLAC PCM16 round trip and compressed fixtures.'
