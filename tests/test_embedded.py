@@ -29,7 +29,7 @@ class EmbeddedTests(unittest.TestCase):
     def test_empty_saved_workflow(self):
         self.assertEqual(self.req('/api/workflow')['value']['steps'],[]);self.assertEqual(self.req('/api/workflow',[])['status'],200)
     def test_catalogue(self):
-        r=self.req('/api/status')['value'];self.assertEqual(len(r['tools']),1);self.assertEqual(len(r['skills']),62);self.assertEqual(sum(t['direct'] for t in r['tools']),1);self.assertFalse(r['docker']);self.assertTrue(r['ready']);self.assertFalse(r['budget']['external_billing_verified'])
+        r=self.req('/api/status')['value'];self.assertEqual(len(r['tools']),1);self.assertEqual(len(r['skills']),100);self.assertEqual(sum(t['direct'] for t in r['tools']),1);self.assertFalse(r['docker']);self.assertTrue(r['ready']);self.assertFalse(r['budget']['external_billing_verified'])
     def test_unknown_route(self):self.assertEqual(self.req('/api/shell')['status'],404)
     def test_unknown_action(self):self.assertEqual(self.req('/api/run',[self.step('exec','print(1)')])['status'],400)
     def test_external_engine(self):self.assertEqual(self.req('/api/run',[{'tool':'flowise','action':'start','input':''}])['status'],400)
