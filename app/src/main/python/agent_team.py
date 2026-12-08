@@ -9,6 +9,7 @@ import time
 import uuid
 from contextlib import closing
 from local_document import validate_html
+from agent_fusion import run_fusion
 
 KINDS = {'calculator':'Calculatrice', 'portfolio':'Portfolio', 'tasks':'Gestionnaire de tâches', 'budget':'Calculateur de budget'}
 MAX_PROMPT=1200
@@ -56,15 +57,8 @@ class AgentTeam:
     def execute(self,kind,prompt):
         if not isinstance(prompt,str) or not 1<=len(prompt.strip())<=MAX_PROMPT:raise ValueError('Mission : 1 à 1200 caractères')
         if kind not in KINDS:raise ValueError('Type non pris en charge')
-        # Title is the first 80 characters of the user's brief, escaped by the builder.
-        title=' '.join(prompt.split())[:80]
-        journal=[{'role':'Architecte','result':KINDS[kind]+' · modèle natif choisi','ok':True}]
-        doc=build(kind,title)
-        journal.append({'role':'Développeur','result':str(len(doc))+' caractères HTML/CSS/JS construits','ok':True})
-        checks=audit(doc)
-        journal.append({'role':'Qualité','result':'; '.join(checks),'ok':True})
-        journal.append({'role':'Superviseur','result':'Aperçu fonctionnel à tester par l’utilisateur','ok':True})
-        result={'id':uuid.uuid4().hex,'kind':kind,'title':title,'html':doc,'journal':journal,'validation':'structurelle; fonctions à tester dans l’aperçu','source':'constructeur local; pas de génération intégrale par IA','revision':1}
+        title,doc,journal,digest=run_fusion(kind,prompt,KINDS,build,audit)
+        result={'id':uuid.uuid4().hex,'kind':kind,'title':title,'html':doc,'journal':journal,'validation':'structurelle; fonctions à tester dans l’aperçu','source':'constructeur local; pas de génération intégrale par IA','revision':1,'fusion':{'version':1,'sha256':digest,'stages':12,'mode':'deterministic'}}
         journal.append({'role':'Archiviste','result':'Projet enregistré dans SQLite','ok':True})
         with closing(sqlite3.connect(self.db,timeout=5)) as c,c:
             c.execute('BEGIN IMMEDIATE')
@@ -108,6 +102,7 @@ class AgentTeam:
             if current['html']==doc:current.setdefault('revision',1);return current
             if rev>=MAX_VERSIONS:raise ValueError('Limite de 30 versions atteinte. Aucune version supprimée.')
             c.execute('INSERT OR IGNORE INTO team_versions VALUES(?,?,?,?)',(id,rev,time.time(),current['html']))
+            current.pop('fusion',None)
             current.update(html=doc,revision=rev+1,validation='structurelle; fonctions à tester dans l’aperçu')
             current['journal']=[{'role':'Développeur','result':'Code modifié explicitement','ok':True},{'role':'Qualité','result':'; '.join(checks),'ok':True},{'role':'Archiviste','result':'Version '+str(rev+1)+' sauvegardée ; précédentes conservées','ok':True}]
             c.execute('INSERT INTO team_versions VALUES(?,?,?,?)',(id,rev+1,time.time(),doc))
