@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC16 Deep AutoRepair, validation Android 13
+name: Code Mode X Pro — RC17 Smart Debug, validation Android 13
 on:
   push:
-    branches: [android-rc16-deep-autorepair]
+    branches: [android-rc17-smart-debug]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc16-deep-autorepair-apk
+  group: android-rc17-smart-debug-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc16-deep-autorepair'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc17-smart-debug'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
