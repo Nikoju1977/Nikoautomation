@@ -2,6 +2,7 @@
 #include <llama.h>
 #include "inference_progress.h"
 #include "decode_status.h"
+#include "inference_budget.h"
 #include <android/log.h>
 #include <atomic>
 #include <chrono>
@@ -103,19 +104,19 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_LocalAi_na
         if(!model) throw std::runtime_error("GGUF load failed or cancelled");
         auto vocab=llama_model_get_vocab(model.get());
         if(!vocab) throw std::runtime_error("Model vocabulary unavailable");
+        stage="Tokenisation"; progress.phase=InferenceProgress::tokenize;
+        std::vector<llama_token> tokens(2048);
+        int n=llama_tokenize(vocab,prompt.data(),prompt.size(),tokens.data(),tokens.size(),false,true);
+        if(n<=0 || n>1024) throw std::runtime_error("Prompt too long or invalid");
+        tokens.resize(n); progress.prompt_total=n;
         stage="Allocation du contexte"; progress.phase=InferenceProgress::context;
-        constexpr int context_size=2048;
+        const int context_size=niko::inference_context(n,max_tokens);
         constexpr int batch_size=64;
         auto cp=llama_context_default_params(); cp.n_ctx=context_size; cp.n_batch=batch_size; cp.n_ubatch=batch_size;
         cp.n_threads=std::clamp<int>(threads,1,4); cp.n_threads_batch=cp.n_threads;
         cp.n_seq_max=1; cp.offload_kqv=false; cp.op_offload=false; cp.abort_callback=abort_decode; cp.abort_callback_data=&control;
         std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(model.get(),cp),llama_free);
         if(!ctx) throw std::runtime_error("Context unavailable (memory)");
-        stage="Tokenisation"; progress.phase=InferenceProgress::tokenize;
-        std::vector<llama_token> tokens(context_size);
-        int n=llama_tokenize(vocab,prompt.data(),prompt.size(),tokens.data(),tokens.size(),false,true);
-        if(n<=0 || n>1024) throw std::runtime_error("Prompt too long or invalid");
-        tokens.resize(n); progress.prompt_total=n;
         stage="Analyse du prompt"; progress.phase=InferenceProgress::prefill;
         OwnedBatch batch(batch_size);
         for(int i=0;i<n;i+=batch_size) {
