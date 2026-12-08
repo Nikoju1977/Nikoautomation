@@ -32,27 +32,57 @@ CONTRACTS={
 OWNERS=MappingProxyType({'title':'Analyste','contract':'Architecte','doc':'Développeur','inventory':'Structure','sha256':'Intégrité'})
 FrozenInventory=namedtuple('FrozenInventory','ids labels nodes scripts')
 
+STAGE_ORDER=('Analyste','Architecte','Développeur','Structure','Sécurité','UX mobile',
+             'Accessibilité','Hors ligne','Contrat fonctionnel','Intégrité','Superviseur')
+
+def freeze_artifact(value):
+    """Recursively copy and freeze supported artifacts; never share mutable state."""
+    if type(value) in (str,int,bool,type(None)):return value
+    if isinstance(value,dict) or isinstance(value,MappingProxyType):
+        if any(not isinstance(k,str) for k in value):raise ValueError('Clé d’artefact invalide')
+        return MappingProxyType({k:freeze_artifact(v) for k,v in value.items()})
+    if isinstance(value,FrozenInventory):return FrozenInventory(*(freeze_artifact(x) for x in value))
+    if isinstance(value,(tuple,list)):return tuple(freeze_artifact(x) for x in value)
+    raise ValueError('Type d’artefact non autorisé')
+
 class StageState:
-    """One writer per artifact; immutable results handed to later stages."""
-    def __init__(self):
-        self._data={};self._role=None
-    def __getitem__(self,key):return self._data[key]
+    """Single writer, transactional stage output and optional strict mission order."""
+    def __init__(self,strict=False):
+        self._data={};self._pending={};self._role=None;self._done=[]
+        self._strict=strict;self._failed=False
+    def __getitem__(self,key):
+        if key in self._pending:return self._pending[key]
+        return self._data[key]
     def __setitem__(self,key,value):
-        if key in self._data or OWNERS.get(key)!=self._role or key not in OWNERS:
+        if key in self._data or key in self._pending or OWNERS.get(key)!=self._role or key not in OWNERS:
             raise ValueError('Conflit agentique : écriture non autorisée')
-        self._data[key]=value
+        self._pending[key]=freeze_artifact(value)
+    @property
+    def completed(self):return tuple(self._done)
     def run(self,role,fn):
         if self._role is not None:raise ValueError('Conflit agentique : étape imbriquée')
+        if self._strict and self._failed:raise ValueError('Mission bloquée après échec')
+        if role not in STAGE_ORDER or role in self._done or (self._strict and (len(self._done)>=len(STAGE_ORDER) or STAGE_ORDER[len(self._done)]!=role)):
+            if self._strict:self._failed=True
+            raise ValueError('Conflit agentique : ordre ou rôle invalide')
         self._role=role
+        self._pending={}
         try:
             result=fn()
-            if any(owner==role and key not in self._data for key,owner in OWNERS.items()):
+            if not isinstance(result,str) or not result.strip():raise ValueError('Résultat agent absent : '+role)
+            if any(owner==role and key not in self._pending for key,owner in OWNERS.items()):
                 raise ValueError('Artefact attendu absent')
+            self._data.update(self._pending)
+            self._done.append(role)
             return result
-        finally:self._role=None
+        except BaseException:
+            if self._strict:self._failed=True
+            raise
+        finally:
+            self._pending={};self._role=None
 
 def run_fusion(kind,prompt,kinds,build,audit):
-    journal=[];state=StageState()
+    journal=[];state=StageState(strict=True)
     def step(role,fn):
         result=state.run(role,fn)
         if not isinstance(result,str) or not result:raise ValueError('Résultat agent absent : '+role)
@@ -101,9 +131,10 @@ def run_fusion(kind,prompt,kinds,build,audit):
         state['sha256']=hashlib.sha256(state['doc'].encode('utf-8')).hexdigest()
         return 'SHA-256 : '+state['sha256']
     def supervisor():
-        if len(journal)!=10 or not all(item['ok'] for item in journal):raise ValueError('Chaîne de contrôle incomplète')
+        if state.completed!=STAGE_ORDER[:-1] or tuple(item['role'] for item in journal)!=STAGE_ORDER[:-1] or not all(item['ok'] for item in journal):raise ValueError('Chaîne de contrôle incomplète')
         if hashlib.sha256(state['doc'].encode('utf-8')).hexdigest()!=state['sha256']:raise ValueError('Document modifié après contrôle')
         return '10 étapes validées; test fonctionnel dans aperçu requis'
     for role,fn in [('Analyste',analyst),('Architecte',architect),('Développeur',developer),('Structure',structure),('Sécurité',security),('UX mobile',responsive),('Accessibilité',accessibility),('Hors ligne',offline),('Contrat fonctionnel',contract),('Intégrité',integrity),('Superviseur',supervisor)]:
         step(role,fn)
+    if state.completed!=STAGE_ORDER:raise ValueError('Mission incomplète')
     return state['title'],state['doc'],journal,state['sha256']

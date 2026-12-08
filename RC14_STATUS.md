@@ -1,0 +1,3 @@
+# RC14 — Agent Intelligence
+
+Base RC13 `992adbbf753431037e8f7989bc2bea92b2a92dbf`, CI 25 réussie. Ordre strict des onze étapes locales, archiviste transactionnel inchangé. Écriture par propriétaire, artefacts copiés et figés récursivement, écritures provisoires isolées jusqu'au succès de l'étape, rejet des étapes dupliquées et de l'ordre incorrect. Une erreur bloque la mission stricte; aucun nouvel essai automatique ni sauvegarde partielle. Le superviseur vérifie l'ordre complet, les validations et l'empreinte. Tests de non-régression et de conflits ajoutés. Les douze rôles sont des étapes déterministes, pas douze LLM; consensus multi-LLM inchangé. Aucun service supplémentaire ni publication. Validation RC14 requise.

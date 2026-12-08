@@ -40,6 +40,52 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(s['doc'],'original')
         with self.assertRaises(ValueError):s.run('Analyste',lambda:'missing artifact')
         with self.assertRaises(ValueError):s.run('Superviseur',lambda:s.run('Intégrité',lambda:'nested'))
+    def test_rc14_transactional_stages_and_order(self):
+        from agent_fusion import StageState, STAGE_ORDER
+        s=StageState(strict=True)
+        def fail():
+            s['title']='provisoire'
+            raise ValueError('failure')
+        with self.assertRaises(ValueError):s.run('Analyste',fail)
+        with self.assertRaises(KeyError):s['title']
+        self.assertEqual(s.completed,())
+        with self.assertRaises(ValueError):s.run('Analyste',lambda:'retry')
+        out_of_order=StageState(strict=True)
+        with self.assertRaises(ValueError):out_of_order.run('Architecte',lambda:'bad order')
+        with self.assertRaises(ValueError):out_of_order.run('Analyste',lambda:'blocked')
+        t=StageState(strict=True)
+        def analyst():
+            t['title']='test'
+            return 'ok'
+        t.run('Analyste',analyst)
+        source={'a':['input']}
+        def architect():
+            t['contract']=source
+            return 'ok'
+        t.run('Architecte',architect)
+        source['a'].append('changed')
+        self.assertEqual(t['contract']['a'],('input',))
+        with self.assertRaises(TypeError):t['contract']['a']='overwrite'
+        self.assertEqual(t.completed,STAGE_ORDER[:2])
+        with self.assertRaises(ValueError):t.run('Architecte',architect)
+        with self.assertRaises(ValueError):t.run('Développeur',lambda:'blocked')
+        r=self.bridge.team.execute('portfolio','RC14')
+        self.assertEqual(tuple(j['role'] for j in r['journal']),STAGE_ORDER+('Archiviste',))
+    def test_rc14_failed_stage_never_commits_partial_artifact(self):
+        from agent_fusion import StageState
+        s=StageState()
+        def invalid():
+            s['doc']='temporary'
+            return ''
+        with self.assertRaises(ValueError):s.run('Développeur',invalid)
+        with self.assertRaises(KeyError):s['doc']
+        def valid():
+            s['doc']='final'
+            return 'ok'
+        s.run('Développeur',valid)
+        self.assertEqual(s['doc'],'final')
+        self.assertEqual(s.completed,('Développeur',))
+        with self.assertRaises(ValueError):s.run('Développeur',valid)
     def test_concurrent_revision_conflict(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
