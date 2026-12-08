@@ -32,3 +32,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.CraftFormatsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft.txt
 grep -Fq 'OK (1 test)' /tmp/niko-craft.txt
 echo 'PASS: actual Craft Rust JNI signature inspection on Android.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.CraftAudioTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft-audio.txt
+grep -Fq 'OK (1 test)' /tmp/niko-craft-audio.txt
+echo 'PASS: actual Craft audio PCM conversion and resampling on Android.'

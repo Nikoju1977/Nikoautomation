@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "craft-audio-resample"
+version = "0.1.0"
+
+[[package]]
 name = "craft-sniff"
 version = "0.1.0"
 
@@ -10,5 +14,6 @@ version = "0.1.0"
 name = "niko-craft-bridge"
 version = "0.1.0"
 dependencies = [
+ "craft-audio-resample",
  "craft-sniff",
 ]

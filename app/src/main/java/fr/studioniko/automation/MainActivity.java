@@ -232,6 +232,19 @@ public class MainActivity extends Activity {
             final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-sauvegarde.zip","application/zip",true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Sauvegarde échouée : "+e.getMessage();filesBusy=false;}});
     }
+    private void convertAudio(java.io.File source,String fmt,int rate,boolean normalize){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        try{if(new ResourceGuard(this).snapshot(0).getInt("threads")<1){filesMessage="Ressources insuffisantes pour la conversion";return;}}
+        catch(Exception e){filesMessage="Mesure des ressources indisponible";return;}
+        filesBusy=true;filesMessage="Conversion Craft PCM en cours";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-audio-","."+fmt,getCacheDir());
+            CraftAudio.convert(source,f,fmt,rate,normalize);
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Conversion annulée");
+            final java.io.File result=f;filesMessage="Conversion terminée ; choisir la destination";
+            runOnUiThread(()->chooseDestination(result,"niko-audio."+fmt,"wav".equals(fmt)?"audio/wav":"audio/aiff",true));
+        }catch(Exception e){if(f!=null)f.delete();filesMessage="Conversion échouée : "+e.getMessage();filesBusy=false;}});
+    }
     private void createFile(PyObject backend,String fmt,String text,String mime){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         if(!fmt.matches("[a-z0-9.]{1,10}")||text.length()>80000)return;
@@ -273,6 +286,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/convert-audio")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);
+                    if(args.length()!=4||!(args.opt("normalize") instanceof Boolean)||!(args.opt("rate") instanceof Number))throw new IllegalArgumentException("Paramètres audio invalides");
+                    String fmt=args.getString("format");int rate=args.getInt("rate");boolean normalize=args.getBoolean("normalize");
+                    if(!("wav".equals(fmt)||"aiff".equals(fmt))||!(rate==44100||rate==48000)||args.getDouble("rate")!=rate)throw new IllegalArgumentException("Format ou fréquence invalide");
+                    java.io.File source=inbox.payload(args.getString("id"));
+                    runOnUiThread(()->convertAudio(source,fmt,rate,normalize));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/inspect")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();

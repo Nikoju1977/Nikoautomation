@@ -14,3 +14,22 @@ Java_fr_studioniko_automation_CraftFormats_identifyNative(JNIEnv* env,jclass,jby
     if(len<0||len>=static_cast<int32_t>(sizeof(result)))return nullptr;
     return env->NewStringUTF(reinterpret_cast<const char*>(result));
 }
+
+#include <vector>
+extern "C" int32_t niko_craft_audio(const uint8_t*,size_t,uint8_t*,size_t,uint32_t,uint32_t,uint32_t);
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_fr_studioniko_automation_CraftAudio_convertNative(JNIEnv* env,jclass,jbyteArray input,jint format,jint rate,jboolean normalize){
+    if(!input)return nullptr;
+    jsize n=env->GetArrayLength(input);
+    if(n<12||n>12000000)return nullptr;
+    try{
+        std::vector<uint8_t> in(static_cast<size_t>(n)),out(6000000);
+        env->GetByteArrayRegion(input,0,n,reinterpret_cast<jbyte*>(in.data()));
+        if(env->ExceptionCheck())return nullptr;
+        int32_t len=niko_craft_audio(in.data(),in.size(),out.data(),out.size(),format,rate,normalize?1:0);
+        if(len<=0||static_cast<size_t>(len)>out.size())return nullptr;
+        jbyteArray result=env->NewByteArray(len);
+        if(result)env->SetByteArrayRegion(result,0,len,reinterpret_cast<const jbyte*>(out.data()));
+        return result;
+    }catch(...){return nullptr;}
+}

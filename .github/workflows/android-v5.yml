@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC20 Craft Media, validation Android 13
+name: Code Mode X Pro — RC21 Craft Audio, validation Android 13
 on:
   push:
-    branches: [android-rc20-craft-media]
+    branches: [android-rc21-craft-audio]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc20-craft-media-apk
+  group: android-rc21-craft-audio-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc20-craft-media'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc21-craft-audio'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -37,7 +37,9 @@ jobs:
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
           rustup target add aarch64-linux-android x86_64-linux-android
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/niko-rust-host"
           cargo test --offline --manifest-path app/src/main/rust/craft-sniff/Cargo.toml
+          cargo test --offline --manifest-path app/src/main/rust/craft-audio-resample/Cargo.toml
           cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
       - name: Tests Python, Java et JS
         run: |

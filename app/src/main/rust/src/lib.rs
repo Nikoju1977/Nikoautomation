@@ -31,3 +31,5 @@ mod tests{
         assert_eq!(unsafe{niko_craft_identify(b.as_ptr(),b.len(),out.as_mut_ptr(),2)},-1);
     }
 }
+
+mod audio;

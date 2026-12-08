@@ -41,7 +41,7 @@ set(CRAFT_ARCHIVE "${CRAFT_BUILD}/${CRAFT_TARGET}/release/libniko_craft_bridge.a
 file(GLOB_RECURSE CRAFT_INPUTS CONFIGURE_DEPENDS "${CRAFT_SOURCE}/*.rs")
 add_custom_command(OUTPUT "${CRAFT_ARCHIVE}"
     COMMAND "${CARGO_EXECUTABLE}" build --offline --locked --release --manifest-path "${CRAFT_SOURCE}/Cargo.toml" --target "${CRAFT_TARGET}" --target-dir "${CRAFT_BUILD}"
-    DEPENDS ${CRAFT_INPUTS} "${CRAFT_SOURCE}/Cargo.toml" "${CRAFT_SOURCE}/Cargo.lock" "${CRAFT_SOURCE}/craft-sniff/Cargo.toml"
+    DEPENDS ${CRAFT_INPUTS} "${CRAFT_SOURCE}/Cargo.toml" "${CRAFT_SOURCE}/Cargo.lock" "${CRAFT_SOURCE}/craft-sniff/Cargo.toml" "${CRAFT_SOURCE}/craft-audio-resample/Cargo.toml"
     VERBATIM)
 add_custom_target(craft_rust_build DEPENDS "${CRAFT_ARCHIVE}")
 add_library(craft_rust STATIC IMPORTED)
