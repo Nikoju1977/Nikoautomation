@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC18 Functional Test, validation Android 13
+name: Code Mode X Pro — RC19 MultiStudio, validation Android 13
 on:
   push:
-    branches: [android-rc18-functional-test]
+    branches: [android-rc19-multistudio]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc18-functional-test-apk
+  group: android-rc19-multistudio-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc18-functional-test'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc19-multistudio'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:

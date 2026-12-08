@@ -33,8 +33,8 @@ public class FunctionalRunnerTest {
         Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
         synchronized(Python.class){if(!Python.isStarted())Python.start(new AndroidPlatform(ctx));}
         PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",ctx.getFilesDir().getAbsolutePath());
-        int[] counts={7,4,4,2};
-        String[] kinds={"calculator","budget","tasks","portfolio"};
+        int[] counts={7,4,4,2,3,3,3,3,3,3,3,3};
+        String[] kinds={"calculator","budget","tasks","portfolio","text","units","contrast","rhythm","exposure","video","statistics","geometry"};
         for(int i=0;i<kinds.length;i++){
             JSONObject project=new JSONObject(bridge.callAttr("request","/api/team/run",new JSONObject().put("kind",kinds[i]).put("prompt","RC18 Android test").toString()).toString()).getJSONObject("value");
             JSONObject plan=new JSONObject(bridge.callAttr("request","/api/team/functional-plan",new JSONObject().put("id",project.getString("id")).toString()).toString()).getJSONObject("value");

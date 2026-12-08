@@ -7,6 +7,7 @@ from types import MappingProxyType
 from collections import namedtuple
 from html.parser import HTMLParser
 from local_document import validate_html
+from studio_builders import CONTRACTS as STUDIO_CONTRACTS
 
 class Inventory(HTMLParser):
     def __init__(self):
@@ -28,6 +29,8 @@ CONTRACTS={
  'tasks':{'task':'input','add':'button','tasks':'ul','result':'output'},
  'portfolio':{'projects':'section'},
 }
+
+CONTRACTS.update(STUDIO_CONTRACTS)
 
 OWNERS=MappingProxyType({'title':'Analyste','contract':'Architecte','doc':'Développeur','inventory':'Structure','sha256':'Intégrité'})
 FrozenInventory=namedtuple('FrozenInventory','ids labels nodes scripts')

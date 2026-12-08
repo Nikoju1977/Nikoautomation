@@ -10,8 +10,10 @@ import uuid
 from contextlib import closing
 from local_document import validate_html
 from agent_fusion import run_fusion
+from studio_builders import KINDS as STUDIO_KINDS, build_studio
 
 KINDS = {'calculator':'Calculatrice', 'portfolio':'Portfolio', 'tasks':'Gestionnaire de tâches', 'budget':'Calculateur de budget'}
+KINDS.update(STUDIO_KINDS)
 MAX_PROMPT=1200
 MAX_HISTORY=50
 MAX_VERSIONS=30
@@ -23,7 +25,9 @@ TASK_JS='''const $=id=>document.getElementById(id);let count=0;function addTask(
 def build(kind,title):
     if kind not in KINDS: raise ValueError('Type de projet non pris en charge')
     name=html.escape(title,quote=True)
-    if kind=='calculator':
+    if kind in STUDIO_KINDS:
+        body,script=build_studio(kind)
+    elif kind=='calculator':
         body='<section><label for="a">Premier nombre</label><input id="a" type="number" step="any" value="12"><label for="b">Second nombre</label><input id="b" type="number" step="any" value="7"><label for="op">Opération</label><select id="op"><option>+</option><option>-</option><option>*</option><option>/</option></select><button id="compute">Calculer</button><output id="result" aria-live="polite"></output></section>'; script=CALC_JS
     elif kind=='budget':
         body='<section><label for="income">Revenus (€)</label><input id="income" type="number" min="0" step=".01" value="0"><label for="expense">Dépenses (€)</label><input id="expense" type="number" min="0" step=".01" value="0"><button id="compute">Calculer le solde</button><output id="result" aria-live="polite"></output></section>';script=BUDGET_JS

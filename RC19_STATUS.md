@@ -1,0 +1,3 @@
+# RC19 — MultiStudio
+
+Base RC18 validée CI 32. Douze constructeurs interactifs locaux au total : quatre historiques inchangés, huit nouveaux (texte, longueurs, contraste, délais rythmiques, EV100 photo, stockage vidéo, statistiques, géométrie). Ce sont des outils HTML spécialisés et non des DAW ou éditeurs multimédia complets. Contrats Agent Fusion et tests fonctionnels étendus à 41 scénarios dans Chromium et WebView Android. Aucun moteur de calcul externe ni dépendance ajoutée. Qwen conserve le routage des quatre types historiques; les huit nouveaux sont sélectionnés manuellement. Aucun changement de la signature APK, ni publication. CI requise.

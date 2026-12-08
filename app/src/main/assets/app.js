@@ -70,7 +70,7 @@ $('aiSelfTest').onclick=async()=>{if(aiBusy||!aiAvailable||!$('aiModel').value)r
 $('aiGenerate').onclick=async()=>{if(aiBusy||!aiAvailable||!$('aiModel').value)return;const prompt=$('aiPrompt').value.trim();if(!prompt){$('aiStatus').textContent='Saisis une demande.';return;}aiBusy=true;aiHtml='';$('aiCode').hidden=true;aiButtons();try{drawAI(await api('/api/local-ai/generate',{model:$('aiModel').value,prompt}));}catch(e){aiBusy=false;$('aiStatus').textContent=e.message;aiButtons();}};
 $('aiPreview').onclick=()=>{if(aiHtml&&window.NikoNative&&typeof window.NikoNative.preview==='function'&&confirm('Exécuter le code IA non vérifié dans un aperçu isolé ?'))window.NikoNative.preview(aiHtml);};
 let teamPending=null, teamCurrent=null, teamWorking=false;
-const teamKinds={calculator:'Calculatrice',portfolio:'Portfolio',tasks:'Gestionnaire de tâches',budget:'Calculateur de budget',custom:'Code personnalisé'};
+const teamKinds={calculator:'Calculatrice',portfolio:'Portfolio',tasks:'Gestionnaire de tâches',budget:'Calculateur de budget',custom:'Code personnalisé',text:"Analyse de texte",units:"Conversion de longueurs",contrast:"Contraste et couleurs WCAG",rhythm:"Audio · délais rythmiques",exposure:"Photo · indice de lumination",video:"Vidéo · estimation du stockage",statistics:"Sciences · statistiques descriptives",geometry:"Ingénierie · géométrie"};
 function teamUpdate(state,msg){
   $('teamRun').disabled=teamWorking||aiBusy;
   $('teamRepair').disabled=!teamCurrent||teamWorking||aiBusy;
