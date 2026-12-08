@@ -39,7 +39,7 @@ final class LocalAi {
     private final AtomicBoolean cancel=new AtomicBoolean();
     private final boolean available;
     private volatile String state="idle",message="",html="",model="",testOutput="",teamEvidence="";
-    private volatile boolean diagnostic=false, showPartial=false;
+    private volatile boolean diagnostic=false, showPartial=false, exactRoute=false;
     private volatile long imported=0, startedAt=0, finishedAt=0;
     LocalAi(File root){dir=new File(root,"models");dir.mkdirs();boolean loaded=false;try{System.loadLibrary("niko_inference");loaded=nativeProbe()==6500;}catch(LinkageError e){message="Bibliothèque llama.cpp indisponible : "+e.getClass().getSimpleName();}available=loaded;}
     static native int nativeProbe();
@@ -56,7 +56,7 @@ final class LocalAi {
         long elapsed=startedAt==0?0:Math.max(0,((finishedAt==0?SystemClock.elapsedRealtime():finishedAt)-startedAt)/1000);
         Runtime rt=Runtime.getRuntime();
         byte[] partial=available&&showPartial?nativePartial():null;
-        return new JSONObject().put("resources",resources==null?new JSONObject():resources.snapshot(0)).put("activeModelMiB",state.equals("running")?activeModelMiB:0).put("activeThreads",state.equals("running")?activeThreads:0).put("teamReady",ModelCatalog.teamReady(dir)).put("teamEvidence",teamEvidence).put("partial",partial==null?"":new String(partial,StandardCharsets.UTF_8)).put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
+        return new JSONObject().put("resources",resources==null?new JSONObject():resources.snapshot(0)).put("activeModelMiB",state.equals("running")?activeModelMiB:0).put("activeThreads",state.equals("running")?activeThreads:0).put("teamReady",ModelCatalog.teamReady(dir)).put("teamEvidence",teamEvidence).put("routeMode",exactRoute?"exact":"model").put("partial",partial==null?"":new String(partial,StandardCharsets.UTF_8)).put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
     }
     synchronized void prepareBundled(AssetManager assets){prepareBundled(assets,ModelCatalog.CODER.id);}
     synchronized void prepareBundled(AssetManager assets,String id){
@@ -64,7 +64,7 @@ final class LocalAi {
         ModelCatalog.Spec spec=ModelCatalog.byId(id);
         if(spec==null||spec.asset==null)throw new IllegalArgumentException("Modèle intégré inconnu");
         if(new File(dir,spec.file).isFile())return;
-        cancel.set(false);state="importing";model=spec.id;message="";html="";testOutput="";teamEvidence="";diagnostic=false;showPartial=false;imported=0;startedAt=0;finishedAt=0;
+        cancel.set(false);state="importing";model=spec.id;message="";html="";testOutput="";teamEvidence="";diagnostic=false;showPartial=false;exactRoute=false;imported=0;startedAt=0;finishedAt=0;
         worker.execute(()->{try{
             BundledModel.install(dir,spec,()->assets.open(spec.asset,AssetManager.ACCESS_STREAMING),cancel::get,n->imported=n);
             synchronized(this){message=spec.id+" prêt";state="ready";}
@@ -73,7 +73,7 @@ final class LocalAi {
     synchronized void importModel(ContentResolver resolver,Uri uri){
         if(busy())throw new IllegalStateException("Une tâche est déjà active");
         if(uri==null||!"content".equals(uri.getScheme()))throw new IllegalArgumentException("Sélectionner un document Android");
-        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;showPartial=false;imported=0;startedAt=0;finishedAt=0;
+        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;showPartial=false;exactRoute=false;imported=0;startedAt=0;finishedAt=0;
         worker.execute(()->{File temp=new File(dir,"import.partial");try{
             String hash;try(InputStream in=resolver.openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
                 if(in==null)throw new IOException("Fichier inaccessible");
@@ -104,10 +104,17 @@ final class LocalAi {
         activeModelMiB=ResourcePolicy.modelMiB(new File(dir,s.file).length());
         final int threadBudget;
         if(resources!=null){JSONObject r=resources.snapshot(activeModelMiB);threadBudget=r.optInt("threads",0);if(threadBudget==0)throw new IllegalStateException(r.optString("reason"));}else threadBudget=2;
-        activeThreads=0;resourceStop="";cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";teamEvidence="";diagnostic=test;showPartial=mode==0;
+        activeThreads=0;resourceStop="";cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";teamEvidence="";diagnostic=test;showPartial=mode==0;exactRoute=false;
         worker.execute(()->{try{
             JSONObject route=skillPlanning?new JSONObject(Python.getInstance().getModule("native_worker").callAttr("skill_route",prompt).toString()):null;
             JSONArray choices=skillPlanning?route.getJSONArray("choices"):null;
+            // Exact allowlisted ID: a proposal, never an execution. Team missions
+            // always retain their two real model passes and consensus gate.
+            if(mode==3&&route.optBoolean("exact",false)){
+                if(choices.length()!=1)throw new IllegalStateException("Routage exact incohérent");
+                String choice=Python.getInstance().getModule("native_worker").callAttr("parse_route_choice","1",choices.toString()).toString();
+                synchronized(this){if(cancel.get())throw new IllegalStateException("Annulé");exactRoute=true;testOutput=choice;finishedAt=SystemClock.elapsedRealtime();state="planned_skill";}return;
+            }
             String skillSystem=skillPlanning?route.getString("system"):"";
             String formatted="<|im_start|>system\n"+(skillPlanning?skillSystem:planning?"Classify the request. Reply with exactly one word: calculator, portfolio, tasks, budget, or unsupported. No explanation.":test?"You are a helpful assistant. Answer briefly.":SYSTEM)+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
             int threads=admitStage(s,threadBudget);

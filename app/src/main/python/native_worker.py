@@ -357,21 +357,28 @@ def route_words(value):
     value=''.join(c for c in value if not unicodedata.combining(c))
     return set(re.findall(r'[a-z0-9]+',value))-ROUTE_STOP
 
+# Static catalog: normalize each skill once, rather than 400 strings per mission.
+# Immutable token sets are shared by all requests; no user prompt is cached.
+ROUTE_INDEX=tuple((key,frozenset(route_words(key+' '+s['label']+' '+ROUTE_ALIASES.get(key,''))),
+                   frozenset(route_words(s['description']))) for key,s in SKILLS.items())
+
+def route_payload(choices,exact=False):
+    system='Select the best skill for the request. Return one digit only. 0=unsupported; '+ '; '.join(str(i)+'='+key for i,key in enumerate(choices,1))
+    return json.dumps({'system':system,'choices':choices,'exact':exact})
+
 def skill_route(request):
     if not isinstance(request,str) or not 1<=len(request.strip())<=400:raise ValueError('Mission skill invalide')
+    exact=request.strip().casefold()
+    if exact in SKILLS:return route_payload([exact],True)
     words=route_words(request)
     scores=[]
-    for key,s in SKILLS.items():
-        primary=route_words(key+' '+s['label']+' '+ROUTE_ALIASES.get(key,''))
-        secondary=route_words(s['description'])
+    for key,primary,secondary in ROUTE_INDEX:
         score=3*len(words & primary)+len(words & (secondary-primary))
-        if request.strip().casefold()==key:score+=100
         if score:scores.append((-score,key))
     choices=[key for _,key in sorted(scores)[:6]]
     # Restrict only explicit, unambiguous intents. A broad lexical overlap such
     # as "mean" must not offer a weighted mean for a descriptive-statistics task.
     # Mixed intents retain the shortlist; the model may reject with 0.
-    exact=request.strip().casefold()
     weighted=bool(words & {'weighted','weight','weights','pondere','ponderee','ponderes','ponderees','poids','ponderation'})
     descriptive=({'descriptive','statistics'}<=words or
                  {'statistiques','descriptives'}<=words or
@@ -379,15 +386,12 @@ def skill_route(request):
                  bool(words & {'mean','moyenne','deviation','ecart'}))
     # Do not constrain a multi-operation prompt to one statistical operation.
     competing=bool(words & {'pearson','correlation','regression','histogram','histogramme','quantile','rms','moving','mobile','variance','covariance','compare','versus','comparaison','comparer'})
-    if exact in SKILLS:
-        choices=[exact]
-    elif not competing and descriptive and not weighted:
+    if not competing and descriptive and not weighted:
         choices=['stats']
     elif not competing and weighted and not descriptive and bool(words & {'mean','average','moyenne'}):
         choices=['weighted_mean']
     if not choices:raise ValueError('Aucune compétence présélectionnée : choisis manuellement.')
-    system='Select the best skill for the request. Return one digit only. 0=unsupported; '+ '; '.join(str(i)+'='+key for i,key in enumerate(choices,1))
-    return json.dumps({'system':system,'choices':choices})
+    return route_payload(choices)
 
 def parse_route_choice(raw, choices_json):
     choices=json.loads(choices_json)

@@ -113,6 +113,20 @@ class SkillsTests(unittest.TestCase):
         self.assertEqual(len(json.loads(transform('text_find_literal',json.dumps({'text':'a'*120,'needle':'a'})))['positions']),100)
         self.assertEqual(json.loads(transform('csv_tail',json.dumps({'csv':'a\\n1','count':0})))['rows'],[])
         self.assertEqual(json.loads(transform('quadratic_roots_real','{"a":1,"b":0,"c":1}'))['roots'],[])
+    def test_rc12_static_index_and_exact_routes(self):
+        import native_worker as nw
+        self.assertEqual(len(nw.ROUTE_INDEX),200)
+        for skill in catalog():
+            with patch('native_worker.route_words',side_effect=AssertionError('normalisation inutile')):
+                route=json.loads(skill_route(' '+skill['id'].upper()+' '))
+            self.assertTrue(route['exact'])
+            self.assertEqual(route['choices'],[skill['id']])
+        for prompt in ('Calcule la moyenne et la médiane','Compute descriptive statistics: mean, median and standard deviation','Tempo BPM delay','mean','Comparer moyenne pondérée et médiane'):
+            with patch('native_worker.route_words',wraps=nw.route_words) as tokenize:
+                route=json.loads(skill_route(prompt))
+                self.assertEqual(tokenize.call_count,1)
+            self.assertFalse(route['exact'])
+        with self.assertRaises(ValueError):skill_route('shell')
     def test_chain_persistence_and_no_network(self):
         with tempfile.TemporaryDirectory() as d:
             bridge=Bridge(d);steps=[{'tool':'niko-python','action':'csv_to_json','input':'a,b\nx,y'},{'tool':'niko-python','action':'json_minify'},{'tool':'niko-python','action':'sha256'}]

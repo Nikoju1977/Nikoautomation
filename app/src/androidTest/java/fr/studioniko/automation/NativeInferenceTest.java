@@ -63,6 +63,14 @@ public class NativeInferenceTest {
             JSONObject run=new JSONObject(bridge.callAttr("request","/api/run","{\"steps\":[{\"tool\":\"niko-python\",\"action\":\"stats\",\"input\":\"[2,4,6,8]\"}]}").toString());
             assertTrue(run.getJSONObject("value").getBoolean("ok"));
             assertEquals(5.0,new JSONObject(run.getJSONObject("value").getString("output")).getDouble("mean"),0.00001);
+            engine.planSkill(ModelCatalog.MODELS[1].id,"json_array_chunk");
+            JSONObject direct=awaitResult(engine);
+            assertEquals(direct.toString(),"planned_skill",direct.getString("state"));
+            assertEquals("json_array_chunk",direct.getString("testOutput"));
+            assertEquals("exact",direct.getString("routeMode"));
+            assertEquals(0,direct.getInt("tokens"));
+            assertEquals(0,direct.getInt("promptTotal"));
+            assertEquals("",direct.getString("teamEvidence"));
             engine.plan(ModelCatalog.MODELS[1].id,"Create a calculator");
             JSONObject plan=awaitResult(engine);
             assertEquals(plan.optString("error"),"planned",plan.getString("state"));
@@ -71,6 +79,7 @@ public class NativeInferenceTest {
             JSONObject selected=awaitResult(engine);
             assertEquals(selected.toString(),"planned_skill",selected.getString("state"));
             assertEquals(1,selected.getInt("tokens"));
+            assertEquals("model",selected.getString("routeMode"));
             assertTrue(selected.toString(),selected.getInt("promptTotal")<160);
             assertTrue(selected.toString(),selected.getLong("elapsed")<=180);
             assertEquals("stats",selected.getString("testOutput"));

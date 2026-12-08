@@ -46,7 +46,7 @@ function drawAI(result){
     if(result.model)msg+=' · '+result.model;if(Number.isFinite(result.elapsed))msg+=' · '+result.elapsed+' s';
     if(result.elapsed>=120&&result.tokens===0&&!result.cancelling)msg+=' · Si la progression reste figée, note cette phase puis annule.';
   }
-  else if(result.state==='planned'||result.state==='planned_skill'){msg='Plan IA : '+result.testOutput+(result.teamEvidence?' · '+result.teamEvidence:'');}
+  else if(result.state==='planned'||result.state==='planned_skill'){msg=(result.routeMode==='exact'?'Sélection directe : ':'Plan IA : ')+result.testOutput+(result.teamEvidence?' · '+result.teamEvidence:'');}
   else if(result.state==='tested'){msg='Test moteur terminé · '+result.tokens+' tokens · '+result.elapsed+' s · '+result.testOutput;}
   else if(result.state==='cancelled')msg=result.error||'Opération annulée.';
   else if(result.state==='error')msg=result.error||'Échec local';
@@ -98,7 +98,7 @@ $('teamExport').onclick=()=>{if(teamCurrent&&typeof window.NikoNative.exportHtml
 function skillUpdate(state,msg){
  skillButtons();if(!skillPending)return;
  if(state.state==='running'){$('skillPlan').textContent='Qwen · '+msg;return;}
- if(state.state==='planned_skill'){const s=skills.find(x=>x.id===state.testOutput);skillPending=false;if(!s){$('skillPlan').textContent='Suggestion non reconnue.';return;}$('skillSearch').value='';renderSkillCatalog();$('skillSelect').value=s.id;skillDetail();$('skillPlan').textContent=(state.teamEvidence?'Accord des deux modèles : ':'Qwen propose : ')+s.label+'. Saisis les données puis confirme avec Exécuter.'+(state.teamEvidence?' · '+state.teamEvidence:'');return;}
+ if(state.state==='planned_skill'){const s=skills.find(x=>x.id===state.testOutput);skillPending=false;if(!s){$('skillPlan').textContent='Suggestion non reconnue.';return;}$('skillSearch').value='';renderSkillCatalog();$('skillSelect').value=s.id;skillDetail();$('skillPlan').textContent=(state.teamEvidence?'Accord des deux modèles : ':state.routeMode==='exact'?'Sélection directe (sans inférence) : ':'Qwen propose : ')+s.label+'. Saisis les données puis confirme avec Exécuter.'+(state.teamEvidence?' · '+state.teamEvidence:'');return;}
  if(['error','cancelled'].includes(state.state)){skillPending=false;$('skillPlan').textContent=msg;}
 }
 $('skillSearch').oninput=renderSkillCatalog;$('skillSelect').onchange=skillDetail;
