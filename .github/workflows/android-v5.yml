@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC3, validation Android 13
+name: Code Mode X Pro — RC4, validation Android 13
 on:
   push:
-    branches: [android-rc3-backup-verification]
+    branches: [android-rc4-hyperinference]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc3-backup-verification-apk
+  group: android-rc4-hyperinference-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc3-backup-verification'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc4-hyperinference'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
