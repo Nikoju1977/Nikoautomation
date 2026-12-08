@@ -17,11 +17,24 @@ final class LocalAi {
     private final File dir;
     private ResourceGuard resources;
     private volatile long activeModelMiB=0;
+    private volatile int activeThreads=0;
     private volatile String resourceStop="";
     synchronized void setResourceGuard(ResourceGuard guard){resources=guard;}
     synchronized boolean isBusy(){return busy();}
     synchronized void checkResources(){if(resources!=null&&state.equals("running")){try{JSONObject r=resources.snapshot(0);if(r.getInt("threads")==0){resourceStop=r.getString("reason");stop();}}catch(Exception e){resourceStop="Mesure des ressources indisponible";stop();}}}
     synchronized void stopInference(){if(state.equals("running"))stop();}
+    private synchronized int admitStage(ModelCatalog.Spec spec,int initial) throws JSONException {
+        if(cancel.get())throw new IllegalStateException("Annulé");
+        long size=ResourcePolicy.modelMiB(new File(dir,spec.file).length());
+        int permitted=initial;
+        if(resources!=null){
+            JSONObject fresh=resources.snapshot(size);
+            permitted=ResourcePolicy.stageThreads(initial,fresh.getInt("threads"));
+            if(permitted==0)throw new IllegalStateException(fresh.getString("reason"));
+        }
+        activeModelMiB=size;activeThreads=permitted;
+        return permitted;
+    }
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final AtomicBoolean cancel=new AtomicBoolean();
     private final boolean available;
@@ -43,7 +56,7 @@ final class LocalAi {
         long elapsed=startedAt==0?0:Math.max(0,((finishedAt==0?SystemClock.elapsedRealtime():finishedAt)-startedAt)/1000);
         Runtime rt=Runtime.getRuntime();
         byte[] partial=available&&showPartial?nativePartial():null;
-        return new JSONObject().put("resources",resources==null?new JSONObject():resources.snapshot(0)).put("teamReady",ModelCatalog.teamReady(dir)).put("teamEvidence",teamEvidence).put("partial",partial==null?"":new String(partial,StandardCharsets.UTF_8)).put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
+        return new JSONObject().put("resources",resources==null?new JSONObject():resources.snapshot(0)).put("activeModelMiB",state.equals("running")?activeModelMiB:0).put("activeThreads",state.equals("running")?activeThreads:0).put("teamReady",ModelCatalog.teamReady(dir)).put("teamEvidence",teamEvidence).put("partial",partial==null?"":new String(partial,StandardCharsets.UTF_8)).put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
     }
     synchronized void prepareBundled(AssetManager assets){prepareBundled(assets,ModelCatalog.CODER.id);}
     synchronized void prepareBundled(AssetManager assets,String id){
@@ -88,24 +101,26 @@ final class LocalAi {
         ModelCatalog.Spec s=ModelCatalog.byId(id);if(s==null||!new File(dir,s.file).isFile())throw new IllegalArgumentException("Importer un modèle officiel");
         if(prompt==null||prompt.trim().isEmpty()||prompt.length()>2000||prompt.contains("<|"))throw new IllegalArgumentException("Demande invalide (2000 caractères maximum)");
         if(skillPlanning&&prompt.length()>400)throw new IllegalArgumentException("Mission skill : 400 caractères maximum");
-        activeModelMiB=(new File(dir,s.file).length()+1048575)/1048576;
+        activeModelMiB=ResourcePolicy.modelMiB(new File(dir,s.file).length());
         final int threadBudget;
         if(resources!=null){JSONObject r=resources.snapshot(activeModelMiB);threadBudget=r.optInt("threads",0);if(threadBudget==0)throw new IllegalStateException(r.optString("reason"));}else threadBudget=2;
-        resourceStop="";cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";teamEvidence="";diagnostic=test;showPartial=mode==0;
+        activeThreads=0;resourceStop="";cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";teamEvidence="";diagnostic=test;showPartial=mode==0;
         worker.execute(()->{try{
             JSONObject route=skillPlanning?new JSONObject(Python.getInstance().getModule("native_worker").callAttr("skill_route",prompt).toString()):null;
             JSONArray choices=skillPlanning?route.getJSONArray("choices"):null;
             String skillSystem=skillPlanning?route.getString("system"):"";
             String formatted="<|im_start|>system\n"+(skillPlanning?skillSystem:planning?"Classify the request. Reply with exactly one word: calculator, portfolio, tasks, budget, or unsupported. No explanation.":test?"You are a helpful assistant. Answer briefly.":SYSTEM)+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
-            int threads=threadBudget;
+            int threads=admitStage(s,threadBudget);
             byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,skillPlanning?1:planning?12:test?32:1900,skillPlanning?choices.length():0);
             if(raw==null||cancel.get())throw new IllegalStateException("Génération annulée ou vide");
             String result=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
             if(skillPlanning){
                 String choice=Python.getInstance().getModule("native_worker").callAttr("parse_route_choice",result,choices.toString()).toString();
                 if(team){
+                    // nativeGenerate has returned: the first native model and context are freed.
+                    int reviewThreads=admitStage(ModelCatalog.REVIEWER,threads);
                     synchronized(this){if(cancel.get())throw new IllegalStateException("Annulé");teamEvidence=s.id+" : "+choice;model=ModelCatalog.REVIEWER.id;nativeReset();}
-                    byte[] review=nativeGenerate(new File(dir,ModelCatalog.REVIEWER.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,1,choices.length());
+                    byte[] review=nativeGenerate(new File(dir,ModelCatalog.REVIEWER.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),reviewThreads,1,choices.length());
                     if(review==null||cancel.get())throw new IllegalStateException("Validation annulée ou vide");
                     String second=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(review)).toString();
                     String reviewed=Python.getInstance().getModule("native_worker").callAttr("parse_route_choice",second,choices.toString()).toString();
