@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC4, validation Android 13
+name: Code Mode X Pro — RC5, validation Android 13
 on:
   push:
-    branches: [android-rc4-hyperinference]
+    branches: [android-rc5-smartram]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc4-hyperinference-apk
+  group: android-rc5-smartram-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc4-hyperinference'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc5-smartram'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
