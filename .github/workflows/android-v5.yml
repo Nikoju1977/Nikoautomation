@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC7, validation Android 13
+name: Code Mode X Pro — RC8 Agent Guard, validation Android 13
 on:
   push:
-    branches: [android-rc7-autorepair]
+    branches: [android-rc8-agent-guard]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc7-autorepair-apk
+  group: android-rc8-agent-guard-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc7-autorepair'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc8-agent-guard'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
