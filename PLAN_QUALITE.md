@@ -39,3 +39,9 @@ L'APK installé a été signé par une clé de débogage éphémère. Une nouvel
 
 ## Extension RC1 (Q8–Q12)
 Voir [cahier des charges final](CAHIER_DES_CHARGES_FINAL.md). La validation Android 13 et physique, la signature et la migration, les nouveaux modèles, le MCP et les nouveaux exports sont des portes bloquantes. Aucun APK candidat ne doit être publié.
+
+## NC-003 — Mémoire de compilation RC1 (ouverte)
+- Preuve : [CI 47976239724](https://github.com/Nikoju1977/Nikoautomation/actions/runs/47976239724), job 147174178968. `:app:compressDebugAssets` / `CompressAssetsWorkAction` : `Java heap space`.
+- Les tests Python/Java/JS, les parcours navigateur et les téléchargements vérifiés des trois modèles ont réussi. L'assemblage APK et les tests instrumentés Android 13 n'ont pas abouti.
+- Correction : heap Gradle de 1536 à 4096 Mio, un worker Gradle maximum, parallélisme désactivé. Ces paramètres ne concernent que la compilation et ne modifient pas la mémoire utilisée par Android. Les trois poids GGUF restent intégrés sans compression et leurs contrôles SHA-256 sont conservés.
+- Vérification d'efficacité : compilation complète sur runner standard public, contrôles APK et bibliothèques, puis tests instrumentés Android 13 inchangés. Aucun APK publié. NC-003 reste ouverte jusqu'à une compilation réussie ; toutes les autres portes qualité restent obligatoires.
