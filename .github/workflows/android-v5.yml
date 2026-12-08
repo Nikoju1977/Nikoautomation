@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC6, validation Android 13
+name: Code Mode X Pro — RC7, validation Android 13
 on:
   push:
-    branches: [android-rc6-agent-fusion]
+    branches: [android-rc7-autorepair]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc6-agent-fusion-apk
+  group: android-rc7-autorepair-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc6-agent-fusion'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc7-autorepair'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
