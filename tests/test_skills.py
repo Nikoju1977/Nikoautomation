@@ -14,7 +14,9 @@ class SkillsTests(unittest.TestCase):
             'stats':{'count':4,'sum':20,'mean':5,'median':5,'min':2,'max':8,'stddev_population':5**.5},'sort_numbers':[1,2,3],'percent_change':{'percent':25},'vat':{'tax':'20.00','total':'120.00'},'budget_balance':{'expenses':'88','balance':'612'},'date_diff':{'days':29},'unit_length':{'value':1,'unit':'in'},'tolerance':{'min':'19.98','max':'20.03','deviation':'0.02','within_spec':True},'ohm':{'ampere':2,'watt':24},
             'audio_delay':{'quarter_ms':413.793103448,'eighth_ms':206.896551724,'sixteenth_ms':103.448275862,'dotted_eighth_ms':310.344827586,'triplet_eighth_ms':137.931034483},'midi_pitch':{'hz':440},'db_gain':{'amplitude_ratio':10**(-6/20),'power_ratio':10**(-6/10)},'track_duration':{'seconds':423.724137931,'minutes':7.062068966},'shutter_angle':{'seconds':.02,'reciprocal':50},'video_size':{'MB':5250,'GB':5.25},'aspect_ratio':{'ratio':'16:9','decimal':1.777777778},'exposure_ev':{'ev100':9.614709844},
             'python_syntax':{'valid':True,'nodes':5,'executed':False},'python_inventory':{'imports':['math'],'functions':['f'],'classes':[],'executed':False},'html_structure':{'structure_valid':True,'functional_test':False},'code_metrics':{'lines':3,'nonblank':3,'characters':32},'project_manifest':None,'secret_scan':{'findings':[],'exhaustive':False},'check_sha256':{'match':True}}
-        self.assertEqual(set(expected),set(ACTIONS)); self.assertEqual(len(expected),50)
+        import hashlib
+        expected.update({'hex_encode':'4e696b6f','hex_decode':'Niko','sha512':hashlib.sha512(b'abc').hexdigest(),'json_type':{'type':'array','length':2},'rms':{'rms':3.535533906},'temperature_convert':{'value':0,'unit':'C'},'sample_count':{'samples':96000,'rate':48000},'frequency_midi':{'note':69,'nearest':69},'frame_count':{'frames':250},'pixels_megapixels':{'pixels':12000000,'megapixels':12},'crop_factor':{'equivalent_mm':52.5},'resistance_series':{'ohms':60}})
+        self.assertEqual(set(expected),set(ACTIONS)); self.assertEqual(len(expected),62)
         for s in catalog():
             with self.subTest(skill=s['id']):
                 self.assertEqual(set(s),{'id','label','category','example','description'})
@@ -31,6 +33,9 @@ class SkillsTests(unittest.TestCase):
         with self.assertRaises(ValueError):transform('uppercase','x'*(LIMIT+1))
         with self.assertRaises(ValueError):transform('base64_encode','a'*LIMIT)
         with self.assertRaises(ValueError):transform('exec','print(1)')
+    def test_new_skill_rejections(self):
+        for k,v in [('hex_decode','zz'),('temperature_convert','{"value":-1,"from":"K","to":"C"}'),('sample_count','{"seconds":-1,"rate":48000}'),('frequency_midi','{"hz":0,"a4":440}'),('frame_count','{"seconds":5,"fps":300}'),('pixels_megapixels','{"width":true,"height":2}'),('crop_factor','{"focal_mm":0,"crop":1.5}'),('resistance_series','[-1,2]')]:
+            with self.subTest(skill=k),self.assertRaises(ValueError):transform(k,v)
     def test_safety_and_boundaries(self):
         self.assertIn("'=1+1",transform('json_to_csv','[{"a":"=1+1"}]'))
         self.assertFalse(json.loads(transform('python_syntax','def x(:'))['valid'])
@@ -69,7 +74,7 @@ class SkillsTests(unittest.TestCase):
             self.assertTrue(r['value']['ok']);self.assertEqual(r['value']['output'],transform('sha256','[{"a":"x","b":"y"}]'))
             self.assertEqual(json.loads(bridge.request('/api/workflow',body))['status'],200)
             restored=Bridge(d);self.assertEqual(json.loads(restored.request('/api/workflow'))['value']['steps'],steps)
-            status=json.loads(restored.request('/api/status'))['value'];self.assertEqual(len(status['skills']),50);self.assertEqual(len(status['tools']),1);self.assertEqual(len(status['logs']),3)
+            status=json.loads(restored.request('/api/status'))['value'];self.assertEqual(len(status['skills']),62);self.assertEqual(len(status['tools']),1);self.assertEqual(len(status['logs']),3)
     def test_ui_and_java_wiring(self):
         java=(ROOT/'app/src/main/java/fr/studioniko/automation/LocalAi.java').read_text();self.assertIn('callAttr("parse_route_choice",result,choices.toString())',java);self.assertIn('skillPlanning?1:',java)
         main=(ROOT/'app/src/main/java/fr/studioniko/automation/MainActivity.java').read_text();self.assertIn('/api/local-ai/plan-skill',main)

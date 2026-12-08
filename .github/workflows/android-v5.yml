@@ -1,7 +1,7 @@
-name: Code Mode X Pro — candidat final, validation Android 13
+name: Code Mode X Pro — RC2, validation Android 13
 on:
   push:
-    branches: [android-final-candidate]
+    branches: [android-rc2-integration]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-final-candidate-apk
+  group: android-rc2-integration-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-final-candidate'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc2-integration'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:

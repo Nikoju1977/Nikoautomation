@@ -1,27 +1,44 @@
 """Private WebView bridge. No network, shell or arbitrary Python execution."""
 import json
+from threading import RLock
 from pathlib import Path
 from native_backend import NativeCockpit
 from agent_team import AgentTeam, parse_plan
 from mcp_local import LocalMCPClient, VERSION
 from file_inbox import FileInbox
 from file_factory import catalog as file_catalog, create as make_file
+from smart_core import direct_route
+from snapshot import create_snapshot
 
 class Bridge:
     def __init__(self, private_dir):
         root=Path(private_dir)
         root.mkdir(parents=True,exist_ok=True)
+        self.root=root
+        self.lock=RLock()
         self.engine=NativeCockpit(root/'native-v3.sqlite3')
         self.team=AgentTeam(root/'team.sqlite3')
         self.mcp=LocalMCPClient()
         self.inbox=FileInbox(root/'inbox')
+    def export_snapshot(self, dest):
+        with self.lock:return create_snapshot(self.root,dest)
     def create_file(self, fmt, text):
         return make_file(fmt,text)
     def request(self, path, body=''):
+        # Do not block the WebView while the snapshot worker is streaming.
+        if not self.lock.acquire(blocking=False):
+            return json.dumps({'status':409,'value':{'error':'Sauvegarde ou opération locale en cours'}})
+        try:return self._request(path,body)
+        finally:self.lock.release()
+    def _request(self, path, body):
         try:
             if not isinstance(path,str) or not isinstance(body,str) or len(body)>1200000:
                 raise ValueError('Requête invalide')
-            if path=='/api/inbox/list' and not body:
+            if path=='/api/smart/route' and body:
+                data=json.loads(body)
+                if not isinstance(data,dict) or set(data)!={'prompt'}:raise ValueError('Format invalide')
+                result=direct_route(data['prompt'])
+            elif path=='/api/inbox/list' and not body:
                 result=self.inbox.list()
             elif path in ('/api/inbox/read','/api/inbox/search') and body:
                 data=json.loads(body)

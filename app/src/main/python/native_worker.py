@@ -275,6 +275,57 @@ def check_sha256(v):
     if not isinstance(text,str) or not isinstance(expected,str) or not re.fullmatch('[a-fA-F0-9]{64}',expected):raise ValueError('Texte et empreinte hexadécimale requis')
     return dump({'match':hashlib.sha256(text.encode()).hexdigest()==expected.lower()})
 
+@skill('hex_encode','Encoder hexadécimal','Encodage','Niko','Encode le texte UTF-8 en hexadécimal.')
+def hex_encode(v):return v.encode('utf-8').hex()
+@skill('hex_decode','Décoder hexadécimal','Encodage','4e696b6f','Décode strictement un texte hexadécimal UTF-8.')
+def hex_decode(v):
+    if not re.fullmatch(r'(?:[a-fA-F0-9]{2})*',v):raise ValueError('Hexadécimal invalide')
+    return bytes.fromhex(v).decode('utf-8')
+@skill('sha512','Empreinte SHA-512','Encodage','abc','Calcule SHA-512 sur UTF-8.')
+def sha512(v):return hashlib.sha512(v.encode()).hexdigest()
+@skill('json_type','Type JSON','Données','[1,2]','Identifie la nature et la taille d’une valeur JSON.')
+def json_type(v):
+    x=read_json(v);kind={dict:'object',list:'array',str:'string',int:'number',float:'number',bool:'boolean',type(None):'null'}[type(x)]
+    return dump({'type':kind,'length':len(x) if isinstance(x,(dict,list,str)) else None})
+@skill('rms','Valeur efficace RMS','Ingénierie','[3,4]','Calcule la racine de la moyenne des carrés.')
+def rms(v):
+    a=numbers(v);return dump({'rms':rounded(math.sqrt(math.fsum(x*x for x in a)/len(a)))})
+@skill('temperature_convert','Conversion de température','Ingénierie','{"value":32,"from":"F","to":"C"}','Convertit Celsius, Fahrenheit, Kelvin ; refuse le sous-zéro absolu.')
+def temperature_convert(v):
+    a=obj(v,['value','from','to']);x=number(a['value']);src=a['from'];dst=a['to']
+    if src not in ('C','F','K') or dst not in ('C','F','K'):raise ValueError('Unité C, F ou K requise')
+    k=x+273.15 if src=='C' else (x-32)*5/9+273.15 if src=='F' else x
+    if k<0:raise ValueError('Température sous le zéro absolu')
+    return dump({'value':rounded(k-273.15 if dst=='C' else (k-273.15)*9/5+32 if dst=='F' else k),'unit':dst})
+@skill('sample_count','Échantillons audio','Musique','{"seconds":2,"rate":48000}','Calcule le nombre d’échantillons mono par canal.')
+def sample_count(v):
+    a=obj(v,['seconds','rate']);s=number(a['seconds']);r=number(a['rate'],True)
+    if not 0<=s<=86400 or not 1<=r<=384000 or not r.is_integer():raise ValueError('Durée ou taux invalide')
+    return dump({'samples':round(s*r),'rate':int(r)})
+@skill('frequency_midi','Fréquence vers note MIDI','Musique','{"hz":440,"a4":440}','Calcule la note MIDI réelle et la note entière la plus proche.')
+def frequency_midi(v):
+    a=obj(v,['hz','a4']);hz=number(a['hz'],True);ref=number(a['a4'],True);m=69+12*(math.log2(hz)-math.log2(ref))
+    if not 0<=m<=127:raise ValueError('Fréquence hors plage MIDI')
+    return dump({'note':rounded(m),'nearest':round(m)})
+@skill('frame_count','Nombre d’images vidéo','Cinéma','{"seconds":10,"fps":25}','Calcule les images correspondant à une durée au taux constant.')
+def frame_count(v):
+    a=obj(v,['seconds','fps']);s=number(a['seconds']);f=number(a['fps'],True)
+    if not 0<=s<=86400 or f>240:raise ValueError('Durée ou cadence hors limites')
+    return dump({'frames':round(s*f)})
+@skill('pixels_megapixels','Résolution mégapixels','Cinéma','{"width":4000,"height":3000}','Calcule pixels et mégapixels.')
+def pixels_megapixels(v):
+    a=obj(v,['width','height']);w=a['width'];h=a['height']
+    if type(w) is not int or type(h) is not int or not 1<=w<=100000 or not 1<=h<=100000:raise ValueError('Dimensions entières positives requises')
+    return dump({'pixels':w*h,'megapixels':rounded(w*h/1e6)})
+@skill('crop_factor','Focale équivalente','Cinéma','{"focal_mm":35,"crop":1.5}','Calcule la focale équivalente plein format.')
+def crop_factor(v):
+    a=obj(v,['focal_mm','crop']);return dump({'equivalent_mm':rounded(number(a['focal_mm'],True)*number(a['crop'],True))})
+@skill('resistance_series','Résistances en série','Ingénierie','[10,20,30]','Somme les résistances non négatives en série.')
+def resistance_series(v):
+    a=numbers(v)
+    if any(x<0 for x in a):raise ValueError('Résistance négative')
+    return dump({'ohms':rounded(math.fsum(a))})
+
 ACTIONS={key:item['label'] for key,item in SKILLS.items()}
 def catalog():return [{k:v for k,v in item.items() if k!='fn'} for item in SKILLS.values()]
 def parse_skill_plan(raw):

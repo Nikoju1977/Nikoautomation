@@ -6,6 +6,7 @@ import threading
 import time
 from pathlib import Path
 from native_worker import ACTIONS, LIMIT, transform, catalog
+from smart_core import SmartCore
 
 NATIVE='niko-python'
 
@@ -28,7 +29,7 @@ class NativeCockpit:
         if db is None:
             folder=Path.home()/'.nikoautomation'; folder.mkdir(mode=0o700,parents=True,exist_ok=True)
             db=folder/'native-v3.sqlite3'
-        self.db=str(db); self.lock=threading.Lock(); self.busy=False
+        self.db=str(db); self.lock=threading.Lock(); self.busy=False; self.smart=SmartCore()
         with self.connect() as c:
             c.execute('CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS workflow(id INTEGER PRIMARY KEY CHECK(id=1), steps TEXT NOT NULL)')
@@ -52,7 +53,7 @@ class NativeCockpit:
             logs=[json.loads(r[0]) for r in c.execute('SELECT payload FROM logs ORDER BY id DESC LIMIT 80')]
         with self.lock: busy=self.busy
         tools=[{'id':NATIVE,'name':'Niko Python','repo':'Moteur natif hors ligne','guide':None,'direct':True,'state':'actif' if busy else 'prêt','color':'#70d4c8','last':logs[0] if logs else None}]
-        return {'mode':'native','ready':True,'docker':False,'error':None,'busy':busy,'tools':tools,'logs':logs,'actions':ACTIONS,'skills':catalog(),'budget':{'limit':0,'external_billing_verified':False}}
+        return {'mode':'native','ready':True,'docker':False,'error':None,'busy':busy,'tools':tools,'logs':logs,'actions':ACTIONS,'skills':catalog(),'smart':self.smart.stats(),'budget':{'limit':0,'external_billing_verified':False}}
 
     def log(self,step,ok,output):
         item={'time':time.strftime('%H:%M:%S'),'tool':NATIVE,'action':step['action'],'ok':ok,'output':output[:3000]}
@@ -70,7 +71,7 @@ class NativeCockpit:
             for s in steps:
                 value=s.get('input',value)
                 try:
-                    value=transform(s['action'],value)
+                    value=self.smart.run(s['action'],value)
                     results.append(self.log(s,True,value))
                 except (OSError,ValueError,KeyError,TypeError,RecursionError,UnicodeError) as e:
                     results.append(self.log(s,False,str(e)));break

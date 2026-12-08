@@ -170,6 +170,16 @@ public class MainActivity extends Activity {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);
         try{filePickerOpen=true;startActivityForResult(i,SAVE_FILE);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;pendingFile=null;if(temporary)file.delete();filesBusy=false;filesMessage="Sélecteur indisponible";}
     }
+    private void exportSnapshot(PyObject backend){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        filesBusy=true;filesMessage="Sauvegarde des données locales en cours";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-snapshot-",".zip",getCacheDir());
+            backend.callAttr("export_snapshot",f.getAbsolutePath());
+            if(f.length()==0)throw new IOException("Sauvegarde vide");
+            final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-sauvegarde.zip","application/zip",true));
+        }catch(Exception e){if(f!=null)f.delete();filesMessage="Sauvegarde échouée : "+e.getMessage();filesBusy=false;}});
+    }
     private void createFile(PyObject backend,String fmt,String text,String mime){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         if(!fmt.matches("[a-z0-9.]{1,10}")||text.length()>80000)return;
@@ -208,8 +218,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
-                if(path.equals("/api/inbox/pick")||path.equals("/api/inbox/status")||path.equals("/api/inbox/export")||path.equals("/api/files/create")){
+                if(path.equals("/api/backup/export")||path.equals("/api/inbox/pick")||path.equals("/api/inbox/status")||path.equals("/api/inbox/export")||path.equals("/api/files/create")){
                     if(path.equals("/api/inbox/pick"))runOnUiThread(()->chooseFiles());
+                    if(path.equals("/api/backup/export"))runOnUiThread(()->exportSnapshot(backend));
                     if(path.equals("/api/inbox/export")){
                         if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                         String id=new JSONObject(body).getString("id");java.io.File source=inbox.payload(id);

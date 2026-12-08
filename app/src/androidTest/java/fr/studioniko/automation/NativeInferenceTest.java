@@ -43,7 +43,7 @@ public class NativeInferenceTest {
             synchronized(Python.class){if(!Python.isStarted())Python.start(new AndroidPlatform(ctx));}
             PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",ctx.getFilesDir().getAbsolutePath());
             JSONObject catalog=new JSONObject(bridge.callAttr("request","/api/status","").toString());
-            assertEquals(50,catalog.getJSONObject("value").getJSONArray("skills").length());
+            assertEquals(62,catalog.getJSONObject("value").getJSONArray("skills").length());
             JSONObject run=new JSONObject(bridge.callAttr("request","/api/run","{\"steps\":[{\"tool\":\"niko-python\",\"action\":\"stats\",\"input\":\"[2,4,6,8]\"}]}").toString());
             assertTrue(run.getJSONObject("value").getBoolean("ok"));
             assertEquals(5.0,new JSONObject(run.getJSONObject("value").getString("output")).getDouble("mean"),0.00001);
