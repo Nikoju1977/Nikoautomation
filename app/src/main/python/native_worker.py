@@ -330,6 +330,9 @@ def resistance_series(v):
 from skill_factory import register as register_factory
 register_factory(skill,obj,number,numbers,dump,rounded,read_json,rows,csv_safe)
 
+from skill_expansion import register as register_expansion
+register_expansion(skill,obj,number,dump,rounded)
+
 ACTIONS={key:item['label'] for key,item in SKILLS.items()}
 def catalog():return [{k:v for k,v in item.items() if k!='fn'} for item in SKILLS.values()]
 def parse_skill_plan(raw):

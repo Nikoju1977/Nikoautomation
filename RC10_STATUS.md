@@ -1,0 +1,54 @@
+# RC10 — Skill Expansion
+
+Base RC9 `8173b15e363b2b1d8659e8a7e4aad268c689cf49`, CI 21 réussie. Ajout de 50 calculs locaux (150 au total), sans dépendance supplémentaire, réseau ni exécution arbitraire. Les tests de valeurs attendues et de rejet des entrées invalides couvrent les nouvelles compétences; catalogue, MCP, navigateur et instrumentation Android mis à jour. Validation RC10 en attente; aucune publication. Les calculs techniques sont indicatifs et ne remplacent pas une mesure ou une qualification métrologique.
+
+- `beat_period` : Période d’un temps
+- `beats_elapsed` : Temps musicaux écoulés
+- `bar_duration` : Durée d’une mesure
+- `period_frequency` : Fréquence par période
+- `frequency_period` : Période par fréquence
+- `filter_rc_cutoff` : Coupure filtre RC
+- `filter_q` : Facteur de qualité filtre
+- `sample_time` : Position temporelle audio
+- `pcm_bitrate` : Débit PCM brut
+- `db_power` : Rapport de puissance en dB
+- `aperture_area` : Surface ouverture idéale
+- `exposure_stops` : Écart de pose en stops
+- `aperture_stops` : Écart de diaphragme
+- `hyperfocal` : Distance hyperfocale
+- `print_width` : Largeur de tirage
+- `image_resize` : Hauteur proportionnelle
+- `raw_image_bytes` : Taille image brute
+- `sensor_diagonal` : Diagonale capteur
+- `frame_period` : Période image
+- `frame_timestamp` : Position image
+- `video_pixel_rate` : Débit de pixels vidéo
+- `video_storage_hours` : Autonomie de stockage vidéo
+- `video_speed_percent` : Vitesse de lecture vidéo
+- `screen_diagonal` : Diagonale écran en pouces
+- `battery_energy` : Énergie nominale batterie
+- `battery_runtime` : Autonomie idéale batterie
+- `electrical_energy` : Énergie électrique
+- `energy_cost` : Coût énergie estimé
+- `resistive_power` : Puissance résistive
+- `voltage_divider` : Pont diviseur idéal
+- `rc_time_constant` : Constante de temps RC
+- `inductive_reactance` : Réactance inductive
+- `capacitive_reactance` : Réactance capacitive
+- `kinetic_energy` : Énergie cinétique
+- `potential_energy` : Énergie potentielle gravitationnelle
+- `mechanical_power` : Puissance mécanique
+- `linear_speed` : Vitesse linéaire
+- `angular_velocity` : Vitesse angulaire
+- `rectangle_area` : Surface rectangulaire
+- `box_volume` : Volume parallélépipède
+- `triangle_area` : Surface triangulaire
+- `sphere_volume` : Volume sphérique
+- `measurement_error` : Erreur de mesure signée
+- `relative_error` : Erreur relative signée
+- `tolerance_width` : Largeur de tolérance
+- `uncertainty_rss` : Incertitude combinée indépendante
+- `expanded_uncertainty` : Incertitude élargie
+- `discount_total` : Prix après remise
+- `margin_percent` : Taux de marge sur vente
+- `proportional_share` : Part proportionnelle
