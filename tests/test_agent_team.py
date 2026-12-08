@@ -27,6 +27,37 @@ class TeamTests(unittest.TestCase):
             self.assertEqual(self.bridge.team.history(),before)
         edited=self.bridge.team.save_revision(r['id'],1,r['html'].replace('Niko','Niko 2'))
         self.assertNotIn('fusion',edited)
+    def test_stage_ownership_and_no_overwrite(self):
+        from agent_fusion import StageState
+        s=StageState()
+        def write(key,value):
+            s[key]=value
+            return 'ok'
+        with self.assertRaises(ValueError):s.run('Sécurité',lambda:write('doc','bad'))
+        s.run('Développeur',lambda:write('doc','original'))
+        with self.assertRaises(ValueError):s.run('Développeur',lambda:write('doc','overwrite'))
+        with self.assertRaises(ValueError):s.run('Structure',lambda:write('doc','overwrite'))
+        self.assertEqual(s['doc'],'original')
+        with self.assertRaises(ValueError):s.run('Analyste',lambda:'missing artifact')
+        with self.assertRaises(ValueError):s.run('Superviseur',lambda:s.run('Intégrité',lambda:'nested'))
+    def test_concurrent_revision_conflict(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        project=self.bridge.team.execute('portfolio','Niko')
+        barrier=Barrier(2)
+        def edit(suffix):
+            team=AgentTeam(self.bridge.team.db)
+            candidate=project['html'].replace('Niko','Niko '+suffix)
+            barrier.wait(timeout=5)
+            try:return ('ok',team.save_revision(project['id'],1,candidate)['html'])
+            except ValueError:return ('conflict',None)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes=list(pool.map(edit,['A','B']))
+        self.assertEqual(sorted(x[0] for x in outcomes),['conflict','ok'])
+        winner=next(x[1] for x in outcomes if x[0]=='ok')
+        self.assertEqual(self.bridge.team.get(project['id'])['html'],winner)
+        self.assertEqual(self.bridge.team.version(project['id'],1),project['html'])
+        self.assertEqual([x['revision'] for x in self.bridge.team.versions(project['id'])],[2,1])
     def test_router(self):
         self.assertEqual(parse_plan(' calculator\n'),'calculator')
         for x in ('unsupported','calculator portfolio','```calculator```','exec',None):
