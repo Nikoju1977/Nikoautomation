@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC19 MultiStudio, validation Android 13
+name: Code Mode X Pro — RC20 Craft Media, validation Android 13
 on:
   push:
-    branches: [android-rc19-multistudio]
+    branches: [android-rc20-craft-media]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc19-multistudio-apk
+  group: android-rc20-craft-media-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc19-multistudio'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc20-craft-media'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -32,6 +32,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Rust Craft — tests upstream et adaptateur
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo test --offline --manifest-path app/src/main/rust/craft-sniff/Cargo.toml
+          cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
       - name: Tests Python, Java et JS
         run: |
           python -m pip install -r requirements-toolbox.txt Pillow==12.3.0
@@ -120,6 +127,7 @@ jobs:
           unzip -p "$apk" assets/qwen/smollm2-360m.gguf | sha256sum | grep -F '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2'
           for abi in arm64-v8a x86_64; do
             grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libniko_craft.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libpython3.11.so" /tmp/niko-apk-files.txt
           done
       - name: KVM pour émulateur

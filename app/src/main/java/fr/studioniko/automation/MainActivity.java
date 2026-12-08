@@ -273,6 +273,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/inspect")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);
+                    if(args.length()!=1||!args.has("id"))throw new IllegalArgumentException("Format analyse invalide");
+                    JSONObject report=CraftFormats.inspect(inbox.payload(args.getString("id")));
+                    return new JSONObject().put("status",200).put("value",report).toString();
+                }
                 if(path.equals("/api/backup/verify")||path.equals("/api/backup/export")||path.equals("/api/inbox/pick")||path.equals("/api/inbox/status")||path.equals("/api/inbox/export")||path.equals("/api/files/create")){
                     if(path.equals("/api/inbox/pick"))runOnUiThread(()->chooseFiles());
                     if(path.equals("/api/backup/export"))runOnUiThread(()->exportSnapshot(backend));

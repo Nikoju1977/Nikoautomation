@@ -27,3 +27,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.FunctionalRunnerTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-functional.txt
 grep -Fq 'OK (1 test)' /tmp/niko-functional.txt
 echo 'PASS: actual Android WebView functional tests for built-in projects.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.CraftFormatsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft.txt
+grep -Fq 'OK (1 test)' /tmp/niko-craft.txt
+echo 'PASS: actual Craft Rust JNI signature inspection on Android.'
