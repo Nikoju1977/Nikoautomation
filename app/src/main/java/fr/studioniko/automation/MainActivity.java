@@ -32,7 +32,8 @@ public class MainActivity extends Activity {
     private LocalAi ai;
     private static final int PICK_MODEL=501;
     private static final int PICK_ALTERNATIVE=502;
-    private static final int SAVE_HTML=503, PICK_FILES=504, SAVE_FILE=505;
+    private static final int SAVE_HTML=503, PICK_FILES=504, SAVE_FILE=505, VERIFY_BACKUP=506;
+    private PyObject pendingVerificationBridge;
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
     private volatile String filesMessage="";
@@ -132,6 +133,23 @@ public class MainActivity extends Activity {
             }}catch(Exception e){filesMessage=done+" fichier(s) déposé(s). Import interrompu : "+e.getMessage();}finally{filesBusy=false;}});
             return;
         }
+        if(requestCode==VERIFY_BACKUP){
+            filePickerOpen=false;PyObject backend=pendingVerificationBridge;pendingVerificationBridge=null;
+            if(resultCode!=RESULT_OK||data==null||data.getData()==null||backend==null){filesBusy=false;filesMessage="Vérification annulée";return;}
+            Uri uri=data.getData();filesMessage="Vérification privée en cours";
+            init.execute(()->{java.io.File f=null;try{
+                if(!"content".equals(uri.getScheme()))throw new IOException("Document Android requis");
+                f=java.io.File.createTempFile("niko-verify-",".zip",getCacheDir());
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.OutputStream out=new java.io.FileOutputStream(f)){
+                    if(in==null)throw new IOException("Archive inaccessible");
+                    long total=0;byte[] b=new byte[65536];int n;
+                    while((n=in.read(b))!=-1){if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Vérification interrompue");total+=n;if(total>513L*1024*1024)throw new IOException("Archive trop volumineuse");out.write(b,0,n);}
+                }
+                JSONObject report=new JSONObject(backend.callAttr("verify_snapshot",f.getAbsolutePath()).toString());
+                filesMessage="ZIP vérifié : "+report.getInt("documents")+" document(s). Aucune donnée active modifiée.";
+            }catch(Exception e){filesMessage="Vérification échouée : archive invalide ou espace insuffisant";}finally{if(f!=null)f.delete();filesBusy=false;}});
+            return;
+        }
         if(requestCode==SAVE_FILE){
             filePickerOpen=false;java.io.File file=pendingFile;boolean temporary=pendingTemporary;pendingFile=null;pendingTemporary=false;
             if(file==null)return;
@@ -169,6 +187,12 @@ public class MainActivity extends Activity {
         pendingFile=file;pendingTemporary=temporary;
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);
         try{filePickerOpen=true;startActivityForResult(i,SAVE_FILE);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;pendingFile=null;if(temporary)file.delete();filesBusy=false;filesMessage="Sélecteur indisponible";}
+    }
+    private void verifyBackup(PyObject backend){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        filesBusy=true;pendingVerificationBridge=backend;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/zip");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{filePickerOpen=true;startActivityForResult(i,VERIFY_BACKUP);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;pendingVerificationBridge=null;filesBusy=false;filesMessage="Sélecteur indisponible";}
     }
     private void exportSnapshot(PyObject backend){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
@@ -218,9 +242,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
-                if(path.equals("/api/backup/export")||path.equals("/api/inbox/pick")||path.equals("/api/inbox/status")||path.equals("/api/inbox/export")||path.equals("/api/files/create")){
+                if(path.equals("/api/backup/verify")||path.equals("/api/backup/export")||path.equals("/api/inbox/pick")||path.equals("/api/inbox/status")||path.equals("/api/inbox/export")||path.equals("/api/files/create")){
                     if(path.equals("/api/inbox/pick"))runOnUiThread(()->chooseFiles());
                     if(path.equals("/api/backup/export"))runOnUiThread(()->exportSnapshot(backend));
+                    if(path.equals("/api/backup/verify"))runOnUiThread(()->verifyBackup(backend));
                     if(path.equals("/api/inbox/export")){
                         if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                         String id=new JSONObject(body).getString("id");java.io.File source=inbox.payload(id);
