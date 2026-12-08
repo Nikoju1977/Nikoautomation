@@ -22,7 +22,7 @@ $('refresh').onclick=refresh;renderSteps();refresh();setInterval(()=>{if(!runnin
 
 // Local JNI inference: no network or separate server.
 let aiBusy=false, aiHtml='', aiAvailable=false, aiModels=[], aiTimer=null;
-function aiButtons(){ $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
+function aiButtons(){ $('aiSelfTest').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiAlt').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
 function drawAI(result){
   aiAvailable=result.available; aiBusy=['running','importing'].includes(result.state);
   const select=$('aiModel'), prev=select.value;
@@ -30,7 +30,17 @@ function drawAI(result){
   if(result.state!=='done'&&aiHtml){aiHtml='';$('aiCode').hidden=true;$('aiCode').textContent='';}
   let msg='';
   if(result.state==='importing')msg='Import + SHA-256 · '+Math.floor(result.bytes/1000000)+' Mo';
-  else if(result.state==='running')msg='Inférence sur CPU · '+result.tokens+' tokens générés';
+  else if(result.state==='running'){
+    const phases=['En attente','En attente du moteur','Initialisation CPU','Chargement du GGUF','Allocation mémoire du contexte','Tokenisation du prompt','Analyse du prompt','Génération','Validation du HTML'];
+    msg=(result.cancelling?'Annulation demandée · ': '')+(phases[result.phase]||'Inférence sur CPU');
+    if(result.phase===3)msg+=' · '+result.loadPercent+' % (chargement)';
+    if(result.phase===6)msg+=' · '+result.promptDone+'/'+result.promptTotal+' tokens analysés';
+    if(result.phase===7)msg+=' · '+result.tokens+' tokens générés';
+    if(Number.isFinite(result.elapsed))msg+=' · '+result.elapsed+' s';
+    if(result.elapsed>=120&&result.tokens===0&&!result.cancelling)msg+=' · Si la progression reste figée, note cette phase puis annule.';
+  }
+  else if(result.state==='tested'){msg='Test moteur terminé · '+result.tokens+' tokens · '+result.elapsed+' s · '+result.testOutput;}
+  else if(result.state==='cancelled')msg=result.error||'Opération annulée.';
   else if(result.state==='error')msg=result.error||'Échec local';
   else if(!result.available)msg=result.error||'Bibliothèque native indisponible';
   else if(result.state==='done'){aiHtml=result.html;$('aiCode').textContent=aiHtml;$('aiCode').hidden=false;msg='Code reçu du modèle local · structure vérifiée, fonctions à tester.';}
@@ -39,10 +49,12 @@ function drawAI(result){
 }
 async function pollAI(){try{drawAI(await api('/api/local-ai/status'));}catch(e){$('aiStatus').textContent=e.message;aiAvailable=false;aiButtons();}finally{aiTimer=setTimeout(pollAI,750);}}
 $('aiConnect').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick'));}catch(e){$('aiStatus').textContent=e.message;}};
+$('aiAlt').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick-alt'));}catch(e){$('aiStatus').textContent=e.message;}};
 $('aiDownload15').onclick=()=>api('/api/local-ai/download15').catch(e=>$('aiStatus').textContent=e.message);
 $('aiDownload05').onclick=()=>api('/api/local-ai/download05').catch(e=>$('aiStatus').textContent=e.message);
 $('aiModel').onchange=aiButtons;
 $('aiCancel').onclick=async()=>{try{await api('/api/local-ai/cancel');}catch(e){$('aiStatus').textContent=e.message;}};
+$('aiSelfTest').onclick=async()=>{if(aiBusy||!aiAvailable||!$('aiModel').value)return;try{drawAI(await api('/api/local-ai/self-test',{model:$('aiModel').value}));}catch(e){$('aiStatus').textContent=e.message;}};
 $('aiGenerate').onclick=async()=>{if(aiBusy||!aiAvailable||!$('aiModel').value)return;const prompt=$('aiPrompt').value.trim();if(!prompt){$('aiStatus').textContent='Saisis une demande.';return;}aiBusy=true;aiHtml='';$('aiCode').hidden=true;aiButtons();try{drawAI(await api('/api/local-ai/generate',{model:$('aiModel').value,prompt}));}catch(e){aiBusy=false;$('aiStatus').textContent=e.message;aiButtons();}};
 $('aiPreview').onclick=()=>{if(aiHtml&&window.NikoNative&&typeof window.NikoNative.preview==='function'&&confirm('Exécuter le code IA non vérifié dans un aperçu isolé ?'))window.NikoNative.preview(aiHtml);};
 aiButtons();pollAI();

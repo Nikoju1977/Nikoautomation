@@ -1,7 +1,7 @@
 name: Android V5 Local — APK natif
 on:
   push:
-    branches: [android-v5]
+    branches: [android-v5-repair]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -13,11 +13,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-v5-apk
+  group: android-v5-repair-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-v5'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-v5-repair'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -38,6 +38,7 @@ jobs:
           python -m unittest discover -s tests -v
           node --check app/src/main/assets/app.js
           bash tests/check_java.sh
+          bash tests/check_progress.sh
           bash -n tests/android_boot_smoke.sh
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -87,7 +88,7 @@ jobs:
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.local'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.local.repair'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
@@ -121,7 +122,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="android-v5-local-test-${GITHUB_RUN_ID}"
-          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-v5-local-test.apk
-          sha256sum Nikoautomation-v5-local-test.apk > SHA256SUMS.txt
-          gh release create "$tag" Nikoautomation-v5-local-test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'Nikoautomation V5 Local — APK de test' --notes "Signature : $SIGNING_MODE. Compilation, démarrage et génération de tokens avec Qwen 0.5B sur émulateur x86_64 validés. Modèle à télécharger et importer séparément. ARM64 sur Samsung et calculatrice générée : à tester. Dix moteurs externes non adaptés."
+          tag="android-v5.3-repair-test-${GITHUB_RUN_ID}"
+          cp app/build/outputs/apk/debug/app-debug.apk Nikoautomation-v5.3-repair-test.apk
+          sha256sum Nikoautomation-v5.3-repair-test.apk > SHA256SUMS.txt
+          gh release create "$tag" Nikoautomation-v5.3-repair-test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'Nikoautomation V5.3 Repair — APK de test' --notes "Signature : $SIGNING_MODE. Compilation, démarrage et génération de tokens avec Qwen 0.5B sur émulateur x86_64 validés. Modèle à télécharger et importer séparément. Import réel via MediaStore/ContentResolver, traitement de plusieurs lots du prompt et compteurs natifs testés sur émulateur. Fournisseur Samsung et ARM64 non testés sur appareil physique. ARM64 sur Samsung et calculatrice générée : à tester. Identifiant séparé : conserver V5 et réutiliser les GGUF déjà téléchargés. Signature permanente non configurée si secrets absents. Dix moteurs externes non adaptés."

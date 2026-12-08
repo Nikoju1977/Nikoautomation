@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private LocalAi ai;
     private static final int PICK_MODEL=501;
+    private static final int PICK_ALTERNATIVE=502;
     private boolean destroyed=false;
     private static final String CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
     private static final Map<String,String> ASSETS=new HashMap<>();
@@ -99,7 +100,22 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==PICK_MODEL && resultCode==RESULT_OK && data!=null && data.getData()!=null) ai.importModel(getContentResolver(),data.getData());
+        if((requestCode==PICK_MODEL || requestCode==PICK_ALTERNATIVE) && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            Uri uri=data.getData();
+            if((data.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0 && (data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0) {
+                try { getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                catch(SecurityException ignored) { /* Temporary grant may still work. */ }
+            }
+            ai.importModel(getContentResolver(),uri);
+        }
+    }
+    private void pickModel(boolean alternative) {
+        Intent i=new Intent(alternative?Intent.ACTION_GET_CONTENT:Intent.ACTION_OPEN_DOCUMENT);
+        i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if(!alternative)i.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(alternative?Intent.createChooser(i,"Choisir un fichier GGUF"):i,alternative?PICK_ALTERNATIVE:PICK_MODEL); }
+        catch(android.content.ActivityNotFoundException e) { new AlertDialog.Builder(this).setMessage("Aucun sélecteur de fichiers disponible").setPositiveButton("OK",null).show(); }
     }
     public final class LocalBridge {
         private final PyObject backend;
@@ -118,8 +134,11 @@ public class MainActivity extends Activity {
                             String url="https://huggingface.co/Qwen/Qwen2.5-Coder-"+size+"B-Instruct-GGUF/resolve/main/qwen2.5-coder-"+size+"b-instruct-q4_k_m.gguf?download=true";
                             runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(android.content.ActivityNotFoundException e){new AlertDialog.Builder(MainActivity.this).setMessage("Aucun navigateur disponible").setPositiveButton("OK",null).show();}});break;
                         case "/api/local-ai/pick":
-                            runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_MODEL);});break;
+                            runOnUiThread(()->pickModel(false));break;
+                        case "/api/local-ai/pick-alt":
+                            runOnUiThread(()->pickModel(true));break;
                         case "/api/local-ai/generate": JSONObject args=new JSONObject(body);ai.start(args.getString("model"),args.getString("prompt"));break;
+                        case "/api/local-ai/self-test": ai.selfTest(new JSONObject(body).getString("model"));break;
                         case "/api/local-ai/cancel": ai.stop();break;
                         case "/api/local-ai/status": break;
                         default: throw new IllegalArgumentException("Route IA inconnue");

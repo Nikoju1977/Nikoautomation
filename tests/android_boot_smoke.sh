@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-pkg=fr.studioniko.automation.local
+pkg=fr.studioniko.automation.local.repair
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n "$pkg/fr.studioniko.automation.MainActivity"
 ready=0

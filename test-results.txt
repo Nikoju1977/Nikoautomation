@@ -15,8 +15,10 @@ test_stop_on_failure (test_embedded.EmbeddedTests.test_stop_on_failure) ... ok
 test_unicode (test_embedded.EmbeddedTests.test_unicode) ... ok
 test_unknown_action (test_embedded.EmbeddedTests.test_unknown_action) ... ok
 test_unknown_route (test_embedded.EmbeddedTests.test_unknown_route) ... ok
+test_alternate_import_and_read_grant (test_local_ai.LocalAITests.test_alternate_import_and_read_grant) ... ok
 test_closed_fence (test_local_ai.LocalAITests.test_closed_fence) ... ok
 test_document (test_local_ai.LocalAITests.test_document) ... ok
+test_explicit_prefill_batch (test_local_ai.LocalAITests.test_explicit_prefill_batch) ... ok
 test_fence (test_local_ai.LocalAITests.test_fence) ... ok
 test_incomplete (test_local_ai.LocalAITests.test_incomplete) ... ok
 test_independent_package (test_local_ai.LocalAITests.test_independent_package) ... ok
@@ -25,19 +27,16 @@ test_no_server (test_local_ai.LocalAITests.test_no_server) ... ok
 test_oversized (test_local_ai.LocalAITests.test_oversized) ... ok
 test_pinned_native_dependency (test_local_ai.LocalAITests.test_pinned_native_dependency) ... ok
 test_preview_isolated (test_local_ai.LocalAITests.test_preview_isolated) ... ok
+test_real_import_instrumentation (test_local_ai.LocalAITests.test_real_import_instrumentation) ... ok
 
 ----------------------------------------------------------------------
-Ran 27 tests in 0.089s
+Ran 30 tests in 0.087s
 
 OK
-JS syntax: OK
 warning: [options] source value 8 is obsolete and will be removed in a future release
 warning: [options] target value 8 is obsolete and will be removed in a future release
 warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
 3 warnings
 7 Java checks passed: hash, copy/progress, unknown digest, 2 catalogue checks, size bound, cancellation
-Shell syntax: OK
+PASS: C++ atomic progress, bounds, cancellation and reset
 PASS: UI 360px, import simulé, demande, réponse HTML de test, confirmation aperçu, 12+7=19 sur fixture (pas de LLM réel).
-Workflow YAML syntax: OK (not executed)
-
-Not tested: NDK/JNI compilation, Android instrumentation, physical Samsung, actual model inference. Local network DNS blocked and no SDK/NDK/Gradle.

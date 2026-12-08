@@ -1,6 +1,7 @@
 package fr.studioniko.automation;
 
 import android.content.ContentResolver;
+import android.os.SystemClock;
 import android.net.Uri;
 import org.json.*;
 import java.io.*;
@@ -16,21 +17,28 @@ final class LocalAi {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final AtomicBoolean cancel=new AtomicBoolean();
     private final boolean available;
-    private volatile String state="idle",message="",html="",model="";
-    private volatile long imported=0;
+    private volatile String state="idle",message="",html="",model="",testOutput="";
+    private volatile boolean diagnostic=false;
+    private volatile long imported=0, startedAt=0, finishedAt=0;
     LocalAi(File root){dir=new File(root,"models");dir.mkdirs();boolean loaded=false;try{System.loadLibrary("niko_inference");loaded=nativeProbe()==6500;}catch(LinkageError e){message="Bibliothèque llama.cpp indisponible : "+e.getClass().getSimpleName();}available=loaded;}
     static native int nativeProbe();
     static native void nativeReset();
     static native void nativeCancel();
     static native int nativeProgress();
+    static native int[] nativeMetrics();
     static native byte[] nativeGenerate(byte[] path,byte[] prompt,int threads,int maxTokens);
     private synchronized boolean busy(){return state.equals("running")||state.equals("importing");}
     synchronized JSONObject snapshot() throws JSONException {
         JSONArray models=new JSONArray();for(ModelCatalog.Spec s:ModelCatalog.MODELS)if(new File(dir,s.file).isFile())models.put(s.id);
-        return new JSONObject().put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",available&&state.equals("running")?nativeProgress():0);
+        int[] m=available?nativeMetrics():new int[5];
+        long elapsed=startedAt==0?0:Math.max(0,((finishedAt==0?SystemClock.elapsedRealtime():finishedAt)-startedAt)/1000);
+        Runtime rt=Runtime.getRuntime();
+        return new JSONObject().put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
     }
     synchronized void importModel(ContentResolver resolver,Uri uri){
-        if(busy())return;cancel.set(false);state="importing";message="";html="";imported=0;
+        if(busy())throw new IllegalStateException("Une tâche est déjà active");
+        if(uri==null||!"content".equals(uri.getScheme()))throw new IllegalArgumentException("Sélectionner un document Android");
+        cancel.set(false);state="importing";message="";html="";testOutput="";diagnostic=false;imported=0;startedAt=0;finishedAt=0;
         worker.execute(()->{File temp=new File(dir,"import.partial");try{
             String hash;try(InputStream in=resolver.openInputStream(uri);FileOutputStream out=new FileOutputStream(temp)){
                 if(in==null)throw new IOException("Fichier inaccessible");
@@ -38,23 +46,29 @@ final class LocalAi {
             }
             ModelCatalog.Spec spec=ModelCatalog.byHash(hash);if(spec==null)throw new IOException("Empreinte SHA-256 inconnue : choisir un modèle Qwen officiel proposé");
             synchronized(this){if(cancel.get())throw new IOException("Import annulé");File target=new File(dir,spec.file);if(!temp.renameTo(target))throw new IOException("Impossible de sauvegarder le modèle");message="Modèle vérifié et importé";state="ready";}
-        }catch(Exception e){synchronized(this){message=e.getMessage()==null?"Import impossible":e.getMessage();state="error";}}finally{temp.delete();}});
+        }catch(Exception e){synchronized(this){
+            if(cancel.get()){message="Import annulé";state="cancelled";}
+            else {message=e instanceof SecurityException ? "Accès au fichier refusé. Essaie Import alternatif ou déplace le GGUF dans Documents. " + e.getMessage() : (e.getMessage()==null?"Import impossible":e.getMessage());state="error";}
+        }}finally{temp.delete();}});
     }
-    synchronized void start(String id,String prompt) {
+    synchronized void start(String id,String prompt) { startJob(id,prompt,false); }
+    synchronized void selfTest(String id) { startJob(id,"Say hello in one short sentence.",true); }
+    private synchronized void startJob(String id,String prompt,boolean test) {
         if(!available)throw new IllegalStateException("Moteur natif indisponible");
         if(busy())throw new IllegalStateException("Une tâche est déjà active");
         ModelCatalog.Spec s=ModelCatalog.byId(id);if(s==null||!new File(dir,s.file).isFile())throw new IllegalArgumentException("Importer un modèle officiel");
         if(prompt==null||prompt.trim().isEmpty()||prompt.length()>2000||prompt.contains("<|"))throw new IllegalArgumentException("Demande invalide (2000 caractères maximum)");
-        cancel.set(false);nativeReset();state="running";model=id;html="";message="";
+        cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";diagnostic=test;
         worker.execute(()->{try{
-            String formatted="<|im_start|>system\n"+SYSTEM+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
-            int threads=Math.max(1,Math.min(4,Runtime.getRuntime().availableProcessors()-1));
-            byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,1900);
+            String formatted="<|im_start|>system\n"+(test?"You are a helpful assistant. Answer briefly.":SYSTEM)+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
+            int threads=Math.max(1,Math.min(2,Runtime.getRuntime().availableProcessors()-1));
+            byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,test?32:1900);
             if(raw==null||cancel.get())throw new IllegalStateException("Génération annulée ou vide");
             String result=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
+            if(test){synchronized(this){if(cancel.get())throw new IllegalStateException("Génération annulée");testOutput=result;finishedAt=SystemClock.elapsedRealtime();state="tested";}return;}
             String validated=Python.getInstance().getModule("local_document").callAttr("validate_html",result).toString();
-            synchronized(this){if(cancel.get())throw new IllegalStateException("Génération annulée");html=validated;state="done";}
-        }catch(Exception|LinkageError e){synchronized(this){html="";message=e.getMessage()==null?"Inférence échouée":e.getMessage();state="error";}}});
+            synchronized(this){if(cancel.get())throw new IllegalStateException("Génération annulée");html=validated;finishedAt=SystemClock.elapsedRealtime();state="done";}
+        }catch(Exception|LinkageError e){synchronized(this){html="";finishedAt=SystemClock.elapsedRealtime();message=cancel.get()?"Génération annulée":(e.getMessage()==null?"Inférence échouée":e.getMessage());state=cancel.get()?"cancelled":"error";}}});
     }
     synchronized void stop(){if(!busy())return;cancel.set(true);if(available&&state.equals("running"))nativeCancel();}
     synchronized void close(){stop();worker.shutdown();}
