@@ -3,6 +3,8 @@ No model calls, shell, network, arbitrary execution or autonomous actions.
 Shared mission state exists only for the duration of a run.
 """
 import hashlib
+from types import MappingProxyType
+from collections import namedtuple
 from html.parser import HTMLParser
 from local_document import validate_html
 
@@ -27,10 +29,32 @@ CONTRACTS={
  'portfolio':{'projects':'section'},
 }
 
+OWNERS=MappingProxyType({'title':'Analyste','contract':'Architecte','doc':'Développeur','inventory':'Structure','sha256':'Intégrité'})
+FrozenInventory=namedtuple('FrozenInventory','ids labels nodes scripts')
+
+class StageState:
+    """One writer per artifact; immutable results handed to later stages."""
+    def __init__(self):
+        self._data={};self._role=None
+    def __getitem__(self,key):return self._data[key]
+    def __setitem__(self,key,value):
+        if key in self._data or OWNERS.get(key)!=self._role or key not in OWNERS:
+            raise ValueError('Conflit agentique : écriture non autorisée')
+        self._data[key]=value
+    def run(self,role,fn):
+        if self._role is not None:raise ValueError('Conflit agentique : étape imbriquée')
+        self._role=role
+        try:
+            result=fn()
+            if any(owner==role and key not in self._data for key,owner in OWNERS.items()):
+                raise ValueError('Artefact attendu absent')
+            return result
+        finally:self._role=None
+
 def run_fusion(kind,prompt,kinds,build,audit):
-    journal=[];state={}
+    journal=[];state=StageState()
     def step(role,fn):
-        result=fn()
+        result=state.run(role,fn)
         if not isinstance(result,str) or not result:raise ValueError('Résultat agent absent : '+role)
         journal.append({'role':role,'result':result,'ok':True})
     def analyst():
@@ -39,14 +63,15 @@ def run_fusion(kind,prompt,kinds,build,audit):
         return 'Mission bornée, titre normalisé ('+str(len(state['title']))+' caractères)'
     def architect():
         if kind not in kinds or kind not in CONTRACTS:raise ValueError('Type non pris en charge')
-        state['contract']=CONTRACTS[kind]
+        state['contract']=MappingProxyType(dict(CONTRACTS[kind]))
         return kinds[kind]+' · constructeur local autorisé'
     def developer():
         state['doc']=build(kind,state['title'])
         return str(len(state['doc']))+' caractères construits'
     def structure():
-        state['doc']=validate_html(state['doc'])
-        p=Inventory();p.feed(state['doc']);p.close();state['inventory']=p
+        if validate_html(state['doc'])!=state['doc']:raise ValueError('Document non canonique : correction explicite requise')
+        p=Inventory();p.feed(state['doc']);p.close()
+        state['inventory']=FrozenInventory(MappingProxyType(dict(p.ids)),tuple(p.labels),tuple((t,MappingProxyType(dict(a))) for t,a in p.nodes),p.scripts)
         return 'Document complet, '+str(len(p.ids))+' identifiants uniques'
     def security():
         return '; '.join(audit(state['doc']))
