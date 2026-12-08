@@ -14,19 +14,23 @@ final class MediaFiles {
     static void pdf(File file,String text) throws IOException {
         if(text==null||text.isEmpty()||text.length()>12000)throw new IllegalArgumentException("PDF : 1 à 12000 caractères");
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setTextSize(13);paint.setColor(Color.BLACK);
-        try(PdfDocument doc=new PdfDocument();FileOutputStream out=new FileOutputStream(file)){
-            int pageNumber=1,y=45;PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNumber).create());
+        PdfDocument doc=new PdfDocument();
+        PdfDocument.Page page=null;
+        try(FileOutputStream out=new FileOutputStream(file)){
+            int pageNumber=1,y=45;page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,pageNumber).create());
             for(String line:text.split("\n",-1)) {
                 String rest=line;
                 do {
-                    if(y>795){doc.finishPage(page);page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,++pageNumber).create());y=45;}
+                    if(y>795){doc.finishPage(page);page=null;page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,++pageNumber).create());y=45;}
                     int count=rest.isEmpty()?0:paint.breakText(rest,true,515,null);
                     if(count==0&&!rest.isEmpty())count=Character.charCount(rest.codePointAt(0));
                     if(count<rest.length()&&count>0&&Character.isHighSurrogate(rest.charAt(count-1)))count++;
                     page.getCanvas().drawText(rest.substring(0,count),40,y,paint);rest=rest.substring(count);y+=19;
                 }while(!rest.isEmpty());
             }
-            doc.finishPage(page);doc.writeTo(out);
+            doc.finishPage(page);page=null;doc.writeTo(out);
+        }finally{
+            try{if(page!=null)doc.finishPage(page);}finally{doc.close();}
         }
     }
     private interface Source { byte[] frame(int i); long pts(int i); }

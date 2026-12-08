@@ -45,3 +45,8 @@ Voir [cahier des charges final](CAHIER_DES_CHARGES_FINAL.md). La validation Andr
 - Les tests Python/Java/JS, les parcours navigateur et les téléchargements vérifiés des trois modèles ont réussi. L'assemblage APK et les tests instrumentés Android 13 n'ont pas abouti.
 - Correction : heap Gradle de 1536 à 4096 Mio, un worker Gradle maximum, parallélisme désactivé. Ces paramètres ne concernent que la compilation et ne modifient pas la mémoire utilisée par Android. Les trois poids GGUF restent intégrés sans compression et leurs contrôles SHA-256 sont conservés.
 - Vérification d'efficacité : compilation complète sur runner standard public, contrôles APK et bibliothèques, puis tests instrumentés Android 13 inchangés. Aucun APK publié. NC-003 reste ouverte jusqu'à une compilation réussie ; toutes les autres portes qualité restent obligatoires.
+
+## NC-004 — Compilation de l'export PDF (ouverte)
+- Preuve : [CI 47976875369](https://github.com/Nikoju1977/Nikoautomation/actions/runs/47976875369), job 147176306387. `:app:compileDebugJavaWithJavac` : `PdfDocument cannot be converted to AutoCloseable` dans MediaFiles.java.
+- Correction : gérer PdfDocument explicitement, terminer la page en cours et fermer le document dans des blocs finally ; conserver try-with-resources uniquement pour FileOutputStream. Aucun changement de fonctionnalité ni de limite des exports.
+- Contrôle : compilation avec le SDK Android réel et test instrumenté PDF conservés. Les tests JVM sur classes indépendantes du SDK ne couvrent pas ce défaut. NC-003 reste également ouverte : cette exécution n'a pas atteint la compression des assets.
