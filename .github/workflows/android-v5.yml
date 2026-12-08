@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC8 Agent Guard, validation Android 13
+name: Code Mode X Pro — RC9 Skill Factory, validation Android 13
 on:
   push:
-    branches: [android-rc8-agent-guard]
+    branches: [android-rc9-skill-factory]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc8-agent-guard-apk
+  group: android-rc9-skill-factory-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc8-agent-guard'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc9-skill-factory'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
