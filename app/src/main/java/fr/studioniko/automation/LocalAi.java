@@ -19,9 +19,22 @@ final class LocalAi {
     private volatile long activeModelMiB=0;
     private volatile int activeThreads=0;
     private volatile String resourceStop="";
+    private final ResourcePolicy.RuntimeGuard runtimeGuard=new ResourcePolicy.RuntimeGuard();
     synchronized void setResourceGuard(ResourceGuard guard){resources=guard;}
     synchronized boolean isBusy(){return busy();}
-    synchronized void checkResources(){if(resources!=null&&state.equals("running")){try{JSONObject r=resources.snapshot(0);if(r.getInt("threads")==0){resourceStop=r.getString("reason");stop();}}catch(Exception e){resourceStop="Mesure des ressources indisponible";stop();}}}
+    synchronized void checkResources(){
+        if(resources==null||!state.equals("running")||cancel.get())return;
+        try{
+            // The model is already mapped: do not reserve its full size a second time.
+            JSONObject r=resources.snapshot(0);
+            int permitted=r.getInt("threads");
+            if(runtimeGuard.shouldStop(activeThreads,permitted)){
+                resourceStop=permitted==0?r.getString("reason"):
+                    "Budget CPU réduit durablement ("+r.getString("reason")+") : relancer en mode adapté";
+                stop();
+            }
+        }catch(Exception e){resourceStop="Mesure des ressources indisponible";stop();}
+    }
     synchronized void stopInference(){if(state.equals("running"))stop();}
     private synchronized int admitStage(ModelCatalog.Spec spec,int initial) throws JSONException {
         if(cancel.get())throw new IllegalStateException("Annulé");
@@ -32,7 +45,7 @@ final class LocalAi {
             permitted=ResourcePolicy.stageThreads(initial,fresh.getInt("threads"));
             if(permitted==0)throw new IllegalStateException(fresh.getString("reason"));
         }
-        activeModelMiB=size;activeThreads=permitted;
+        runtimeGuard.reset();activeModelMiB=size;activeThreads=permitted;
         return permitted;
     }
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -53,10 +66,11 @@ final class LocalAi {
     synchronized JSONObject snapshot() throws JSONException {
         JSONArray models=new JSONArray();for(ModelCatalog.Spec s:ModelCatalog.MODELS)if(new File(dir,s.file).isFile())models.put(s.id);
         int[] m=available?nativeMetrics():new int[5];
-        long elapsed=startedAt==0?0:Math.max(0,((finishedAt==0?SystemClock.elapsedRealtime():finishedAt)-startedAt)/1000);
+        long elapsedMs=startedAt==0?0:Math.max(0,(finishedAt==0?SystemClock.elapsedRealtime():finishedAt)-startedAt);
+        long elapsed=elapsedMs/1000;
         Runtime rt=Runtime.getRuntime();
         byte[] partial=available&&showPartial?nativePartial():null;
-        return new JSONObject().put("resources",resources==null?new JSONObject():resources.snapshot(0)).put("activeModelMiB",state.equals("running")?activeModelMiB:0).put("activeThreads",state.equals("running")?activeThreads:0).put("teamReady",ModelCatalog.teamReady(dir)).put("teamEvidence",teamEvidence).put("routeMode",exactRoute?"exact":"model").put("partial",partial==null?"":new String(partial,StandardCharsets.UTF_8)).put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
+        return new JSONObject().put("resources",resources==null?new JSONObject():resources.snapshot(0)).put("activeModelMiB",state.equals("running")?activeModelMiB:0).put("activeThreads",state.equals("running")?activeThreads:0).put("teamReady",ModelCatalog.teamReady(dir)).put("teamEvidence",teamEvidence).put("routeMode",exactRoute?"exact":"model").put("partial",partial==null?"":new String(partial,StandardCharsets.UTF_8)).put("diagnostic",diagnostic).put("testOutput",testOutput).put("cancelling",state.equals("running")&&cancel.get()).put("phase",m[0]).put("loadPercent",m[1]).put("promptDone",m[2]).put("promptTotal",m[3]).put("elapsed",elapsed).put("elapsedMs",elapsedMs).put("javaHeapUsedMiB",(rt.totalMemory()-rt.freeMemory())/1048576).put("available",available).put("models",models).put("state",state).put("error",message).put("html",html).put("model",model).put("bytes",imported).put("tokens",m[4]);
     }
     synchronized void prepareBundled(AssetManager assets){prepareBundled(assets,ModelCatalog.CODER.id);}
     synchronized void prepareBundled(AssetManager assets,String id){
@@ -104,7 +118,7 @@ final class LocalAi {
         activeModelMiB=ResourcePolicy.modelMiB(new File(dir,s.file).length());
         final int threadBudget;
         if(resources!=null){JSONObject r=resources.snapshot(activeModelMiB);threadBudget=r.optInt("threads",0);if(threadBudget==0)throw new IllegalStateException(r.optString("reason"));}else threadBudget=2;
-        activeThreads=0;resourceStop="";cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";teamEvidence="";diagnostic=test;showPartial=mode==0;exactRoute=false;
+        runtimeGuard.reset();activeThreads=0;resourceStop="";cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";teamEvidence="";diagnostic=test;showPartial=mode==0;exactRoute=false;
         worker.execute(()->{try{
             JSONObject route=skillPlanning?new JSONObject(Python.getInstance().getModule("native_worker").callAttr("skill_route",prompt).toString()):null;
             JSONArray choices=skillPlanning?route.getJSONArray("choices"):null;

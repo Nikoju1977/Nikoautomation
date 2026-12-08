@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC12 HyperInference, validation Android 13
+name: Code Mode X Pro — RC13 Smart Resources, validation Android 13
 on:
   push:
-    branches: [android-rc12-hyperinference]
+    branches: [android-rc13-smart-resources]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc12-hyperinference-apk
+  group: android-rc13-smart-resources-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc12-hyperinference'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc13-smart-resources'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:

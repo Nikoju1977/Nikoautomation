@@ -70,6 +70,8 @@ public class NativeInferenceTest {
             assertEquals("exact",direct.getString("routeMode"));
             assertEquals(0,direct.getInt("tokens"));
             assertEquals(0,direct.getInt("promptTotal"));
+            assertTrue(direct.getLong("elapsedMs")>=0);
+            assertEquals(direct.getLong("elapsedMs")/1000,direct.getLong("elapsed"));
             assertEquals("",direct.getString("teamEvidence"));
             engine.plan(ModelCatalog.MODELS[1].id,"Create a calculator");
             JSONObject plan=awaitResult(engine);
