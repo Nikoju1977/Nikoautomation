@@ -32,15 +32,25 @@ public class MainActivity extends Activity {
     private LocalAi ai;
     private static final int PICK_MODEL=501;
     private static final int PICK_ALTERNATIVE=502;
-    private static final int SAVE_HTML=503;
+    private static final int SAVE_HTML=503, PICK_FILES=504, SAVE_FILE=505;
+    private FileInbox inbox;
+    private volatile boolean filesBusy=false;
+    private volatile String filesMessage="";
+    private java.io.File pendingFile;
+    private boolean pendingTemporary=false;
+    private boolean filePickerOpen=false;
+    private final android.os.Handler resourceHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable resourceTick=new Runnable(){public void run(){if(destroyed)return;if(ai!=null)ai.checkResources();resourceHandler.postDelayed(this,5000);}};
     private String pendingExport=null;
-    private boolean destroyed=false;
+    private volatile boolean destroyed=false;
     private static final String CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
     private static final Map<String,String> ASSETS=new HashMap<>();
     static { ASSETS.put("/","index.html"); ASSETS.put("/app.js","app.js"); ASSETS.put("/style.css","style.css"); ASSETS.put("/icon.svg","icon.svg"); ASSETS.put("/icon-192.png","icon-192.png"); ASSETS.put("/icon-512.png","icon-512.png"); }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         ai=new LocalAi(getFilesDir());
+        ai.setResourceGuard(new ResourceGuard(this));
+        try{inbox=new FileInbox(new java.io.File(getFilesDir(),"inbox"));}catch(IOException e){filesMessage=e.getMessage();}
         ai.prepareBundled(getAssets());
         TextView loading=new TextView(this); loading.setText("NIKOautomation — Initialisation Python locale…"); loading.setTextColor(Color.WHITE); loading.setBackgroundColor(Color.rgb(16,18,16)); loading.setPadding(24,48,24,24); setContentView(loading);
         init.execute(()->{
@@ -103,6 +113,33 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_FILES){
+            filePickerOpen=false;
+            if(resultCode!=RESULT_OK||data==null||inbox==null)return;
+            java.util.LinkedHashSet<Uri> uris=new java.util.LinkedHashSet<>();
+            if(data.getClipData()!=null)for(int n=0;n<Math.min(12,data.getClipData().getItemCount());n++)uris.add(data.getClipData().getItemAt(n).getUri());
+            else if(data.getData()!=null)uris.add(data.getData());
+            if(uris.isEmpty())return;
+            filesBusy=true;filesMessage="Import en cours";
+            init.execute(()->{int done=0;try{for(Uri uri:uris){
+                if(uri==null||!"content".equals(uri.getScheme()))throw new IOException("Document Android requis");
+                String name="document";
+                try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+                    if(c!=null&&c.moveToFirst())name=c.getString(0);
+                }
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){inbox.deposit(in,name,getContentResolver().getType(uri),()->destroyed);}
+                done++;filesMessage=done+" / "+uris.size()+" fichier(s) déposé(s)";
+            }}catch(Exception e){filesMessage=done+" fichier(s) déposé(s). Import interrompu : "+e.getMessage();}finally{filesBusy=false;}});
+            return;
+        }
+        if(requestCode==SAVE_FILE){
+            filePickerOpen=false;java.io.File file=pendingFile;boolean temporary=pendingTemporary;pendingFile=null;pendingTemporary=false;
+            if(file==null)return;
+            if(resultCode!=RESULT_OK||data==null||data.getData()==null){if(temporary)file.delete();filesBusy=false;filesMessage="Export annulé";return;}
+            Uri uri=data.getData();init.execute(()->{try(java.io.InputStream in=new java.io.FileInputStream(file);java.io.OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                if(out==null)throw new IOException("Destination inaccessible");byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);filesMessage="Fichier exporté";
+            }catch(Exception e){filesMessage="Export échoué : "+e.getMessage();}finally{if(temporary)file.delete();filesBusy=false;}});return;
+        }
         if(requestCode==SAVE_HTML){
             String content=pendingExport;pendingExport=null;
             if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null&&content!=null){
@@ -121,6 +158,31 @@ public class MainActivity extends Activity {
             }
             ai.importModel(getContentResolver(),uri);
         }
+    }
+    private void chooseFiles(){
+        if(destroyed||filesBusy||filePickerOpen||inbox==null||ai.busy()){filesMessage="Une opération est déjà active ou le dépôt est indisponible";return;}
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{filePickerOpen=true;startActivityForResult(i,PICK_FILES);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;filesMessage="Sélecteur indisponible";}
+    }
+    private void chooseDestination(java.io.File file,String name,String mime,boolean temporary){
+        if(destroyed){if(temporary)file.delete();filesBusy=false;return;}
+        pendingFile=file;pendingTemporary=temporary;
+        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);
+        try{filePickerOpen=true;startActivityForResult(i,SAVE_FILE);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;pendingFile=null;if(temporary)file.delete();filesBusy=false;filesMessage="Sélecteur indisponible";}
+    }
+    private void createFile(PyObject backend,String fmt,String text,String mime){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        if(!fmt.matches("[a-z0-9.]{1,10}")||text.length()>80000)return;
+        filesBusy=true;filesMessage="Création en cours";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-export-","."+fmt,getCacheDir());
+            if("pdf".equals(fmt))MediaFiles.pdf(f,text);
+            else if("mp4".equals(fmt))MediaFiles.video(f,text);
+            else if("m4a".equals(fmt))MediaFiles.audio(f,text);
+            else {byte[] bytes=backend.callAttr("create_file",fmt,text).toJava(byte[].class);try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){out.write(bytes);}}
+            if(f.length()==0)throw new IOException("Fichier vide");
+            final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-document."+fmt,mime,true));
+        }catch(Exception e){if(f!=null)f.delete();filesMessage="Création échouée : "+e.getMessage();filesBusy=false;}});
     }
     private void pickModel(boolean alternative) {
         Intent i=new Intent(alternative?Intent.ACTION_GET_CONTENT:Intent.ACTION_OPEN_DOCUMENT);
@@ -146,7 +208,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/pick")||path.equals("/api/inbox/status")||path.equals("/api/inbox/export")||path.equals("/api/files/create")){
+                    if(path.equals("/api/inbox/pick"))runOnUiThread(()->chooseFiles());
+                    if(path.equals("/api/inbox/export")){
+                        if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                        String id=new JSONObject(body).getString("id");java.io.File source=inbox.payload(id);
+                        JSONObject doc=new JSONObject(backend.callAttr("request","/api/inbox/list","").toString());org.json.JSONArray all=doc.getJSONArray("value");JSONObject selected=null;
+                        for(int n=0;n<all.length();n++)if(id.equals(all.getJSONObject(n).getString("id")))selected=all.getJSONObject(n);
+                        if(selected==null)throw new IllegalArgumentException("Document introuvable");
+                        final String name=selected.getString("name").replace('/','_').replace('\\','_'),mime=selected.getString("mime");
+                        runOnUiThread(()->{if(!filesBusy&&!filePickerOpen&&!destroyed&&!ai.busy()){filesBusy=true;chooseDestination(source,name,mime,false);}});
+                    }
+                    if(path.equals("/api/files/create")){
+                        JSONObject args=new JSONObject(body);String fmt=args.getString("format"),text=args.getString("text");
+                        org.json.JSONArray all=new JSONObject(backend.callAttr("request","/api/files/formats","").toString()).getJSONArray("value");String mime=null;
+                        for(int n=0;n<all.length();n++)if(fmt.equals(all.getJSONObject(n).getString("id")))mime=all.getJSONObject(n).getString("mime");
+                        if(mime==null)throw new IllegalArgumentException("Format inconnu");final String type=mime;
+                        runOnUiThread(()->createFile(backend,fmt,text,type));
+                    }
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("busy",filesBusy).put("message",filesMessage)).toString();
+                }
                 if(path.startsWith("/api/local-ai/")){
+                    if(filesBusy&&!path.endsWith("/status")&&!path.endsWith("/cancel"))throw new IllegalStateException("Traitement de fichier actif");
                     switch(path){
                         case "/api/local-ai/download15":
                         case "/api/local-ai/download05":
@@ -163,6 +246,8 @@ public class MainActivity extends Activity {
                         case "/api/local-ai/self-test": ai.selfTest(new JSONObject(body).getString("model"));break;
                         case "/api/local-ai/cancel": ai.stop();break;
                         case "/api/local-ai/prepare-bundled": ai.prepareBundled(getAssets());break;
+                        case "/api/local-ai/prepare-model": ai.prepareBundled(getAssets(),new JSONObject(body).getString("model"));break;
+                        case "/api/local-ai/plan-team": ai.planTeam(new JSONObject(body).getString("prompt"));break;
                         case "/api/local-ai/status": break;
                         default: throw new IllegalArgumentException("Route IA inconnue");
                     }
@@ -173,5 +258,7 @@ public class MainActivity extends Activity {
             catch(Exception e){return "{\"status\":500,\"value\":{\"error\":\"Erreur Python locale\"}}";}
         }
     }
-    @Override public void onDestroy(){destroyed=true;if(ai!=null)ai.close();init.shutdownNow();if(web!=null){web.removeJavascriptInterface("NikoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onStart(){super.onStart();resourceHandler.removeCallbacks(resourceTick);resourceHandler.postDelayed(resourceTick,5000);}
+    @Override protected void onStop(){resourceHandler.removeCallbacks(resourceTick);if(ai!=null)ai.stopInference();super.onStop();}
+    @Override public void onDestroy(){destroyed=true;resourceHandler.removeCallbacks(resourceTick);if(ai!=null)ai.close();init.shutdownNow();if(web!=null){web.removeJavascriptInterface("NikoNative");web.destroy();web=null;}super.onDestroy();}
 }

@@ -17,3 +17,8 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w -r -e class fr.studioniko.automation.NativeInferenceTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-inference.txt
 grep -Fq 'OK (1 test)' /tmp/niko-inference.txt
 echo 'PASS: Android startup and actual model token generation on x86_64 emulator.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.FileAndMediaTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-file-media.txt
+grep -Fq 'OK (4 tests)' /tmp/niko-file-media.txt
+echo 'PASS: Android private inbox, actual Python bridge, PDF, AAC/M4A, H.264/MP4.'

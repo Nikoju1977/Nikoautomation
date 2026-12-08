@@ -35,3 +35,7 @@ L'APK installé a été signé par une clé de débogage éphémère. Une nouvel
 - Qualité : résultats attendus, tests de régression et négatifs, logs CI associés au commit exact, mesures réelles ; aucun contrôle simulé compté comme physique.
 - Propriétaire (Niko) : essai du téléphone et approbation de la migration/livraison. Le rôle qualité n'est pas une certification indépendante.
 - Pour chaque anomalie : identifiant, exigence, version, preuve, impact, hypothèse, correction, test de non-régression, décision de clôture. Un test rouge bloque la livraison ; reprise du dernier commit connu uniquement si explicitement autorisée et sans perte de données.
+
+
+## Extension RC1 (Q8–Q12)
+Voir [cahier des charges final](CAHIER_DES_CHARGES_FINAL.md). La validation Android 13 et physique, la signature et la migration, les nouveaux modèles, le MCP et les nouveaux exports sont des portes bloquantes. Aucun APK candidat ne doit être publié.

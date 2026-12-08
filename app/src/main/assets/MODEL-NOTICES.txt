@@ -1,0 +1,12 @@
+NIKOautomation — third-party model notices
+All three packaged models are distributed under Apache License 2.0; see qwen/LICENSE (license text). Model weights remain subject to the original terms. No claim of ownership of third-party models.
+
+Qwen2.5-Coder-0.5B-Instruct-GGUF — Qwen Team, Q4_K_M.
+https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
+
+Qwen2.5-0.5B-Instruct-GGUF — Qwen Team, Q4_K_M.
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+
+SmolLM2-360M-Instruct — Hugging Face Smol Models Research; third-party GGUF quantization by bartowski, Q4_K_M.
+https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF

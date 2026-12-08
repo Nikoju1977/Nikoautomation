@@ -59,6 +59,29 @@ public class NativeInferenceTest {
             assertTrue(selected.toString(),selected.getLong("elapsed")<=180);
             assertEquals("stats",selected.getString("testOutput"));
             System.out.println("NIKO_CODE_MODE_REAL_ROUTING_OK");
+            for(ModelCatalog.Spec specialist:new ModelCatalog.Spec[]{ModelCatalog.PLANNER,ModelCatalog.REVIEWER}){
+                engine.prepareBundled(ctx.getAssets(),specialist.id);
+                long until=SystemClock.elapsedRealtime()+180000;
+                JSONObject prepared=engine.snapshot();
+                while(prepared.getString("state").equals("importing")&&SystemClock.elapsedRealtime()<until){SystemClock.sleep(250);prepared=engine.snapshot();}
+                assertTrue(prepared.toString(),prepared.getJSONArray("models").toString().contains(specialist.id));
+                engine.planSkill(specialist.id,"Compute descriptive statistics: mean, median and standard deviation");
+                JSONObject proposed=awaitResult(engine);
+                assertEquals(proposed.toString(),"planned_skill",proposed.getString("state"));
+                assertEquals("stats",proposed.getString("testOutput"));
+                assertEquals(1,proposed.getInt("tokens"));
+                assertTrue(proposed.toString(),proposed.getLong("elapsed")<=180);
+            }
+            assertTrue(engine.snapshot().getBoolean("teamReady"));
+            engine.planTeam("Compute descriptive statistics: mean, median and standard deviation");
+            long teamDeadline=SystemClock.elapsedRealtime()+370000;
+            JSONObject combined=engine.snapshot();
+            while(combined.getString("state").equals("running")&&SystemClock.elapsedRealtime()<teamDeadline){SystemClock.sleep(250);combined=engine.snapshot();}
+            assertEquals(combined.toString(),"planned_skill",combined.getString("state"));
+            assertEquals("stats",combined.getString("testOutput"));
+            assertTrue(combined.getString("teamEvidence").contains(ModelCatalog.PLANNER.id+" : stats"));
+            assertTrue(combined.getString("teamEvidence").contains(ModelCatalog.REVIEWER.id+" : stats"));
+            System.out.println("NIKO_MULTILLM_CONSENSUS_OK");
         } finally {engine.close();}
     }
 }

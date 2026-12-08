@@ -7,7 +7,7 @@ async function api(path,body){if(!window.NikoNative)throw new Error('Application
 async function refresh(){try{data=await api('/api/status');render();return true;}catch(error){data=null;renderSteps();$('warning').textContent=error.message;return false;}}
 let skills=[];
 function chosenSkill(){return skills.find(s=>s.id===$('skillSelect').value);}
-function skillButtons(){const ready=!!chosenSkill()&&!running&&!skillWorking;$('skillRun').disabled=!ready;$('skillToFlow').disabled=!ready;$('skillExample').disabled=!chosenSkill();$('skillSuggest').disabled=!aiAvailable||aiBusy||!$('aiModel').value||skillWorking;}
+function skillButtons(){const ready=!!chosenSkill()&&!running&&!skillWorking;$('skillRun').disabled=!ready;$('skillToFlow').disabled=!ready;$('skillExample').disabled=!chosenSkill();$('skillSuggest').disabled=!aiAvailable||aiBusy||!$('aiModel').value||skillWorking;$('skillTeam').disabled=!aiAvailable||aiBusy||!aiTeamReady||skillWorking;}
 function skillDetail(){const s=chosenSkill();$('skillHelp').textContent=s?s.description:'';skillButtons();}
 function renderSkillCatalog(){
   const query=$('skillSearch').value.toLowerCase().trim(), list=$('engineList'), select=$('skillSelect'), current=select.value;
@@ -27,36 +27,40 @@ $('chain').onchange=renderSteps;$('save').onclick=async()=>{if(running)return;tr
 $('refresh').onclick=refresh;
 
 // Local JNI inference: no network or separate server.
-let aiBusy=false, aiHtml='', aiAvailable=false, aiModels=[], aiTimer=null;
-function aiButtons(){ $('aiBundled').disabled=aiBusy; $('aiSelfTest').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiAlt').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml;$('aiAdopt').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
+let aiBusy=false, aiHtml='', aiAvailable=false, aiModels=[], aiTimer=null, aiTeamReady=false;
+function aiButtons(){ $('aiInstruct').disabled=aiBusy||aiModels.includes('Qwen Instruct 0.5B Q4_K_M');$('aiSmol').disabled=aiBusy||aiModels.includes('SmolLM2 360M Q4_K_M');$('aiBundled').disabled=aiBusy; $('aiSelfTest').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiGenerate').disabled=aiBusy||!aiAvailable||!$('aiModel').value; $('aiConnect').disabled=aiBusy; $('aiAlt').disabled=aiBusy; $('aiPreview').disabled=aiBusy||!aiHtml;$('aiAdopt').disabled=aiBusy||!aiHtml; $('aiCancel').disabled=!aiBusy; $('aiDownload15').disabled=aiBusy; $('aiDownload05').disabled=aiBusy; $('aiModel').disabled=aiBusy||!aiModels.length; }
 function drawAI(result){
-  aiAvailable=result.available; aiBusy=['running','importing'].includes(result.state);
+  const rs=result.resources;if(rs&&Number.isFinite(rs.availableMiB))$('resourceStatus').textContent=`RAM libre : ${rs.availableMiB} Mio · Batterie : ${rs.battery<0?'?':rs.battery+' %'} · Thermique : ${rs.thermal} · ${rs.reason} (${rs.threads} threads)`;
+  aiTeamReady=result.teamReady===true;aiAvailable=result.available; aiBusy=['running','importing'].includes(result.state);
   const select=$('aiModel'), prev=select.value;
   if(JSON.stringify(aiModels)!==JSON.stringify(result.models)){aiModels=result.models;select.replaceChildren();for(const name of aiModels){const opt=el('option',name);opt.value=name;select.append(opt);}if(aiModels.includes(prev))select.value=prev;if(!aiModels.length){const opt=el('option','Aucun modèle importé');opt.value='';select.append(opt);}}
   if(result.state!=='done'){aiHtml='';$('aiCode').hidden=!result.partial;$('aiCode').textContent=result.partial||'';}
   let msg='';
-  if(result.state==='importing')msg='Préparation modèle + SHA-256 · '+Math.floor(result.bytes/1000000)+' Mo';
+  if(result.state==='importing')msg='Préparation modèle + SHA-256 · '+(result.model||'')+' · '+Math.floor(result.bytes/1000000)+' Mo';
   else if(result.state==='running'){
     const phases=['En attente','En attente du moteur','Initialisation CPU','Chargement du GGUF','Allocation mémoire du contexte','Tokenisation du prompt','Analyse du prompt','Génération','Validation du HTML'];
     msg=(result.cancelling?'Annulation demandée · ': '')+(phases[result.phase]||'Inférence sur CPU');
     if(result.phase===3)msg+=' · '+result.loadPercent+' % (chargement)';
     if(result.phase===6)msg+=' · '+result.promptDone+'/'+result.promptTotal+' tokens analysés';
     if(result.phase===7)msg+=' · '+result.tokens+' tokens générés';
-    if(Number.isFinite(result.elapsed))msg+=' · '+result.elapsed+' s';
+    if(result.model)msg+=' · '+result.model;if(Number.isFinite(result.elapsed))msg+=' · '+result.elapsed+' s';
     if(result.elapsed>=120&&result.tokens===0&&!result.cancelling)msg+=' · Si la progression reste figée, note cette phase puis annule.';
   }
-  else if(result.state==='planned'||result.state==='planned_skill'){msg='Plan Qwen : '+result.testOutput;}
+  else if(result.state==='planned'||result.state==='planned_skill'){msg='Plan IA : '+result.testOutput+(result.teamEvidence?' · '+result.teamEvidence:'');}
   else if(result.state==='tested'){msg='Test moteur terminé · '+result.tokens+' tokens · '+result.elapsed+' s · '+result.testOutput;}
   else if(result.state==='cancelled')msg=result.error||'Opération annulée.';
   else if(result.state==='error')msg=result.error||'Échec local';
   else if(!result.available)msg=result.error||'Bibliothèque native indisponible';
   else if(result.state==='done'){aiHtml=result.html;$('aiCode').textContent=aiHtml;$('aiCode').hidden=false;msg='Code reçu du modèle local · structure vérifiée, fonctions à tester.';}
   else msg=aiModels.length?'Moteur natif prêt · '+aiModels.length+' modèle(s) vérifié(s)':'Moteur natif chargé. Importe le GGUF Qwen officiel.';
-  $('aiStatus').textContent=msg;aiButtons();teamUpdate(result,msg);skillUpdate(result,msg);
+  $('aiStatus').textContent=msg;aiButtons();teamUpdate(result,msg);skillUpdate(result,msg);skillButtons();
 }
 async function pollAI(){try{drawAI(await api('/api/local-ai/status'));}catch(e){$('aiStatus').textContent=e.message;aiAvailable=false;aiButtons();}finally{aiTimer=setTimeout(pollAI,750);}}
 $('aiConnect').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick'));}catch(e){$('aiStatus').textContent=e.message;}};
 $('aiBundled').onclick=async()=>{try{drawAI(await api('/api/local-ai/prepare-bundled'));}catch(e){$('aiStatus').textContent=e.message;}};
+async function prepareSpecialist(model){try{drawAI(await api('/api/local-ai/prepare-model',{model}));}catch(e){$('aiStatus').textContent=e.message;}}
+$('aiInstruct').onclick=()=>prepareSpecialist('Qwen Instruct 0.5B Q4_K_M');
+$('aiSmol').onclick=()=>prepareSpecialist('SmolLM2 360M Q4_K_M');
 $('aiAlt').onclick=async()=>{try{drawAI(await api('/api/local-ai/pick-alt'));}catch(e){$('aiStatus').textContent=e.message;}};
 $('aiDownload15').onclick=()=>api('/api/local-ai/download15').catch(e=>$('aiStatus').textContent=e.message);
 $('aiDownload05').onclick=()=>api('/api/local-ai/download05').catch(e=>$('aiStatus').textContent=e.message);
@@ -92,7 +96,7 @@ $('teamExport').onclick=()=>{if(teamCurrent&&typeof window.NikoNative.exportHtml
 function skillUpdate(state,msg){
  skillButtons();if(!skillPending)return;
  if(state.state==='running'){$('skillPlan').textContent='Qwen · '+msg;return;}
- if(state.state==='planned_skill'){const s=skills.find(x=>x.id===state.testOutput);skillPending=false;if(!s){$('skillPlan').textContent='Suggestion non reconnue.';return;}$('skillSearch').value='';renderSkillCatalog();$('skillSelect').value=s.id;skillDetail();$('skillPlan').textContent='Qwen propose : '+s.label+'. Saisis les données puis confirme avec Exécuter.';return;}
+ if(state.state==='planned_skill'){const s=skills.find(x=>x.id===state.testOutput);skillPending=false;if(!s){$('skillPlan').textContent='Suggestion non reconnue.';return;}$('skillSearch').value='';renderSkillCatalog();$('skillSelect').value=s.id;skillDetail();$('skillPlan').textContent=(state.teamEvidence?'Accord des deux modèles : ':'Qwen propose : ')+s.label+'. Saisis les données puis confirme avec Exécuter.'+(state.teamEvidence?' · '+state.teamEvidence:'');return;}
  if(['error','cancelled'].includes(state.state)){skillPending=false;$('skillPlan').textContent=msg;}
 }
 $('skillSearch').oninput=renderSkillCatalog;$('skillSelect').onchange=skillDetail;
@@ -100,4 +104,25 @@ $('skillExample').onclick=()=>{const s=chosenSkill();if(s)$('skillInput').value=
 $('skillSuggest').onclick=async()=>{if(aiBusy||!aiAvailable)return;const prompt=$('skillMission').value.trim();if(!prompt){$('skillPlan').textContent='Saisis une mission.';return;}teamPending=null;$('teamConfirm').disabled=true;skillPending=true;try{drawAI(await api('/api/local-ai/plan-skill',{model:$('aiModel').value,prompt}));}catch(e){skillPending=false;$('skillPlan').textContent=e.message;}};
 $('skillRun').onclick=async()=>{const s=chosenSkill();if(!s||running||skillWorking)return;skillWorking=true;skillButtons();try{const result=await api('/api/run',{steps:[{tool:'niko-python',action:s.id,input:$('skillInput').value}]});$('skillResult').hidden=false;$('skillResult').textContent=result.ok?result.output:result.results.at(-1)?.output||'Échec';$('skillStatus').textContent=result.ok?'Exécution terminée · résultat réel':'Échec de la compétence';}catch(e){$('skillStatus').textContent=e.message;}finally{skillWorking=false;await refresh();skillButtons();}};
 $('skillToFlow').onclick=()=>{const s=chosenSkill();if(!s)return;$('action').value=s.id;$('chain').checked=false;renderSteps();$('inputText').value=$('skillInput').value;location.hash='workflow';$('inputText').focus();};
+$('skillTeam').onclick=async()=>{if(aiBusy||!aiTeamReady||skillWorking)return;const prompt=$('skillMission').value.trim();if(!prompt){$('skillPlan').textContent='Saisis une mission.';return;}teamPending=null;$('teamConfirm').disabled=true;skillPending=true;try{drawAI(await api('/api/local-ai/plan-team',{prompt}));}catch(e){skillPending=false;$('skillPlan').textContent=e.message;}};
 renderSteps();refresh();setInterval(()=>{if(!running&&!skillWorking)refresh();},15000);aiButtons();pollAI();teamHistory();
+
+// File inbox, export and local MCP. Imported content is always plain text, never markup.
+let inboxDocs=[], formats=[], loadedFileText=null, fileBusy=false, filePollBusy=false, lastFileMessage="";
+function fileButtons(){const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
+function showFile(){const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('fileDetails').textContent=doc?`${doc.name} · ${doc.bytes} octets · SHA-256 ${doc.sha256}`:'';fileButtons();}
+async function loadFiles(){try{const docs=await api('/api/inbox/list'),previous=$('fileList').value;inboxDocs=docs;$('fileList').replaceChildren();const blank=el('option','Choisir un fichier');blank.value='';$('fileList').append(blank);for(const d of docs){const opt=el('option',d.name);opt.value=d.id;$('fileList').append(opt);}if(docs.some(x=>x.id===previous))$('fileList').value=previous;showFile();}catch(e){$('fileStatus').textContent=e.message;}}
+async function pollFiles(){if(filePollBusy)return;filePollBusy=true;try{const status=await api('/api/inbox/status');const was=fileBusy;fileBusy=status.busy===true;if(status.message)$('fileStatus').textContent=status.message;if(!fileBusy&&(was||status.message!==lastFileMessage))await loadFiles();lastFileMessage=status.message;fileButtons();}catch(e){/* Desktop mocked bridges may not implement the inbox. */}finally{filePollBusy=false;}}
+$('fileList').onchange=()=>{loadedFileText=null;$('fileText').hidden=true;showFile();};
+$('fileRefresh').onclick=loadFiles;
+$('filePick').onclick=async()=>{if(aiBusy||fileBusy)return;try{await api('/api/inbox/pick');$('fileStatus').textContent='Sélection Android ouverte';}catch(e){$('fileStatus').textContent=e.message;}};
+$('fileRead').onclick=async()=>{loadedFileText=null;try{const d=await api('/api/inbox/read',{id:$('fileList').value});loadedFileText=d.text;$('fileText').textContent=d.text;$('fileText').hidden=false;}catch(e){$('fileStatus').textContent=e.message;}fileButtons();};
+$('fileToSkill').onclick=()=>{if(loadedFileText!==null){$('skillInput').value=loadedFileText;location.hash='skills';$('skillInput').focus();}};
+$('fileSearch').onclick=async()=>{loadedFileText=null;try{const matches=await api('/api/inbox/search',{query:$('fileQuery').value});$('fileText').textContent=matches.length?matches.map(x=>`${x.name} · ligne ${x.line}: ${x.excerpt}`).join('\n'):'Aucun résultat';$('fileText').hidden=false;}catch(e){$('fileStatus').textContent=e.message;}fileButtons();};
+$('fileExport').onclick=async()=>{if(fileBusy||aiBusy)return;try{await api('/api/inbox/export',{id:$('fileList').value});}catch(e){$('fileStatus').textContent=e.message;}};
+$('exportExample').onclick=()=>{const f=formats.find(x=>x.id===$('exportFormat').value);if(f)$('exportInput').value=f.example;};
+$('exportFormat').onchange=fileButtons;
+$('exportCreate').onclick=async()=>{if(fileBusy||aiBusy)return;try{await api('/api/files/create',{format:$('exportFormat').value,text:$('exportInput').value});$('fileStatus').textContent='Création demandée';}catch(e){$('fileStatus').textContent=e.message;}};
+$('mcpRun').onclick=async()=>{const btn=$('mcpRun');btn.disabled=true;try{const r=await api('/api/mcp/call',{name:$('mcpTool').value,input:$('mcpInput').value});$('mcpOutput').textContent=JSON.stringify(r,null,2);$('mcpOutput').hidden=false;}catch(e){$('mcpOutput').textContent=e.message;$('mcpOutput').hidden=false;}finally{btn.disabled=false;}};
+(async()=>{try{formats=await api('/api/files/formats');for(const f of formats){const opt=el('option',f.id.toUpperCase()+' · '+f.label);opt.value=f.id;$('exportFormat').append(opt);}fileButtons();}catch(e){$('fileStatus').textContent=e.message;}try{const r=await api('/api/mcp/tools');for(const t of r.tools){const opt=el('option',t.name);opt.value=t.name;$('mcpTool').append(opt);}}catch(e){$('mcpOutput').textContent=e.message;}await loadFiles();await pollFiles();})();
+setInterval(pollFiles,1500);

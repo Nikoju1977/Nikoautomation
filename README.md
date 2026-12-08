@@ -1,3 +1,9 @@
+# NIKOautomation — Code Mode X Pro Mobile · candidat 5.8.0-rc1
+
+**Sources candidates, pas un APK final.** Voir [cahier des charges final](CAHIER_DES_CHARGES_FINAL.md), [plan qualité](PLAN_QUALITE.md) et [rapport candidat](VALIDATION_RC1.txt). Cette version ajoute le dépôt de fichiers, les exports et le MCP local, le catalogue multi-LLM et la politique de ressources. Les notes historiques ci-dessous décrivent la base 5.6.1 et ne prouvent pas que la RC1 est validée sur Android.
+
+---
+
 # NIKOautomation — Code Mode X Pro Mobile · Skills
 
 Version source 5.6.1. Base : Nikoautomation Qwen intégré (commit 9d9108c180c53e3596ca73a48053c1dd3de4357c). L'identifiant Android `fr.studioniko.automation.qwen` et le modèle Qwen2.5-Coder-0.5B Q4_K_M sont conservés. Le code est prévu pour Android et l'exécution hors ligne sans serveur ni API. Ce lot n'inclut ni les poids GGUF ni un APK compilé. La CI récupère et vérifie le modèle officiel pour construire l'APK. Aucun effacement de données ou de dépôt n'a été exécuté.

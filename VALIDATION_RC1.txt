@@ -1,0 +1,97 @@
+NIKOautomation 5.8.0-rc1 — rapport de validation locale
+8 décembre 2026 — sources candidates, non publiables
+Base GitHub : e6cd2a364e0eb8955e6963b11188210e9d53c95d (5.6.1), CI 47970895077 réussie pour cette base seulement.
+
+COMMANDES EXÉCUTÉES SUR RC1
+python -m unittest discover -s tests -v : 64 tests, 0 échec, 0 erreur.
+node --check app/src/main/assets/app.js : OK.
+bash -n tests/android_boot_smoke.sh : OK.
+bash tests/check_java.sh : 17 contrôles catalogue/consensus, 5 import modèle, 9 politique ressources, 8 dépôt fichiers ; PASS.
+bash tests/check_progress.sh : PASS (C++ compteurs atomiques, limites, annulation et reset).
+5 parcours Chromium : PASS. Pont Android et réponses LLM simulés là où mentionné. Les applications déterministes sont effectivement exécutées dans Chromium.
+YAML du workflow : chargé avec PyYAML ; permissions contents: read ; aucun job de release. Android API 33 configuré.
+23 formats catalogués : 20 générés et relus localement (ou comparaison de contenu texte) ; PDF, AAC/M4A et H.264/MP4 : sources Android et tests instrumentés préparés, NON EXÉCUTÉS.
+
+BLOCAGES / LIMITES
+SDK Android et Gradle non disponibles dans le conteneur ; résolution DNS github.com indisponible pour transfert Git direct. La RC1 n'a pas été transférée à GitHub ni compilée. Aucun APK produit. Aucun test physique Samsung, aucune mesure réelle thermique/mémoire, aucune validation des modèles complémentaires par inférence Android. Le sélecteur SAF n'a pas été exercé physiquement. La clé privée permanente et la restauration intégrale restent ouvertes. Les objectifs de 12 agents autonomes, 200 skills, 12 studios, 100 formats, MCP externe, RAG, autocorrection générale et accélération LLM GPU/NPU sont incomplets. Ne pas désinstaller l'application installée.
+
+DÉTAILS DES TESTS PYTHON
+test_audit_rejects_external (test_agent_team.TeamTests.test_audit_rejects_external) ... ok
+test_build_all (test_agent_team.TeamTests.test_build_all) ... ok
+test_custom_adopt_and_invalid_edit (test_agent_team.TeamTests.test_custom_adopt_and_invalid_edit) ... ok
+test_escape (test_agent_team.TeamTests.test_escape) ... ok
+test_existing_project_migration (test_agent_team.TeamTests.test_existing_project_migration) ... ok
+test_history_bound (test_agent_team.TeamTests.test_history_bound) ... ok
+test_invalid_requests (test_agent_team.TeamTests.test_invalid_requests) ... ok
+test_persistence (test_agent_team.TeamTests.test_persistence) ... ok
+test_plan_wire (test_agent_team.TeamTests.test_plan_wire) ... ok
+test_revision_and_restore (test_agent_team.TeamTests.test_revision_and_restore) ... ok
+test_revision_limit_no_deletion (test_agent_team.TeamTests.test_revision_limit_no_deletion) ... ok
+test_router (test_agent_team.TeamTests.test_router) ... ok
+test_all_actions (test_embedded.EmbeddedTests.test_all_actions) ... ok
+test_busy (test_embedded.EmbeddedTests.test_busy) ... ok
+test_catalogue (test_embedded.EmbeddedTests.test_catalogue) ... ok
+test_empty_saved_workflow (test_embedded.EmbeddedTests.test_empty_saved_workflow) ... ok
+test_external_engine (test_embedded.EmbeddedTests.test_external_engine) ... ok
+test_invalid_requests (test_embedded.EmbeddedTests.test_invalid_requests) ... ok
+test_manifest_no_network_permission (test_embedded.EmbeddedTests.test_manifest_no_network_permission) ... ok
+test_missing_first_input (test_embedded.EmbeddedTests.test_missing_first_input) ... ok
+test_packaged_assets (test_embedded.EmbeddedTests.test_packaged_assets) ... ok
+test_persistence (test_embedded.EmbeddedTests.test_persistence) ... ok
+test_real_chain (test_embedded.EmbeddedTests.test_real_chain) ... ok
+test_size_bound (test_embedded.EmbeddedTests.test_size_bound) ... ok
+test_step_limit (test_embedded.EmbeddedTests.test_step_limit) ... ok
+test_stop_on_failure (test_embedded.EmbeddedTests.test_stop_on_failure) ... ok
+test_unicode (test_embedded.EmbeddedTests.test_unicode) ... ok
+test_unknown_action (test_embedded.EmbeddedTests.test_unknown_action) ... ok
+test_unknown_route (test_embedded.EmbeddedTests.test_unknown_route) ... ok
+test_every_local_format (test_file_factory.ExportTests.test_every_local_format) ... /opt/pyvenv/lib/python3.13/site-packages/mido/midifiles/meta.py:423: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f43c8f087c0>
+  class MetaSpec_sequencer_specific(MetaSpec):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_formula_injection_and_markup (test_file_factory.ExportTests.test_formula_injection_and_markup) ... ok
+test_reject_invalid (test_file_factory.ExportTests.test_reject_invalid) ... ok
+test_binary_and_large_preserved (test_file_inbox.InboxTests.test_binary_and_large_preserved) ... ok
+test_inventory_and_read (test_file_inbox.InboxTests.test_inventory_and_read) ... ok
+test_path_traversal_and_metadata (test_file_inbox.InboxTests.test_path_traversal_and_metadata) ... ok
+test_same_size_corruption_rejected (test_file_inbox.InboxTests.test_same_size_corruption_rejected) ... ok
+test_search_and_bridge_workflow (test_file_inbox.InboxTests.test_search_and_bridge_workflow) ... ok
+test_search_limit (test_file_inbox.InboxTests.test_search_limit) ... ok
+test_symlink_and_pending_ignored (test_file_inbox.InboxTests.test_symlink_and_pending_ignored) ... ok
+test_alternate_import_and_read_grant (test_local_ai.LocalAITests.test_alternate_import_and_read_grant) ... ok
+test_closed_fence (test_local_ai.LocalAITests.test_closed_fence) ... ok
+test_document (test_local_ai.LocalAITests.test_document) ... ok
+test_explicit_prefill_batch (test_local_ai.LocalAITests.test_explicit_prefill_batch) ... ok
+test_fence (test_local_ai.LocalAITests.test_fence) ... ok
+test_incomplete (test_local_ai.LocalAITests.test_incomplete) ... ok
+test_independent_package (test_local_ai.LocalAITests.test_independent_package) ... ok
+test_native_inference_calls (test_local_ai.LocalAITests.test_native_inference_calls) ... ok
+test_no_server (test_local_ai.LocalAITests.test_no_server) ... ok
+test_oversized (test_local_ai.LocalAITests.test_oversized) ... ok
+test_pinned_native_dependency (test_local_ai.LocalAITests.test_pinned_native_dependency) ... ok
+test_preview_isolated (test_local_ai.LocalAITests.test_preview_isolated) ... ok
+test_real_import_instrumentation (test_local_ai.LocalAITests.test_real_import_instrumentation) ... ok
+test_android_bridge (test_mcp_local.MCPTests.test_android_bridge) ... ok
+test_every_tool (test_mcp_local.MCPTests.test_every_tool) ... ok
+test_lifecycle_and_permissions (test_mcp_local.MCPTests.test_lifecycle_and_permissions) ... ok
+test_parse (test_mcp_local.MCPTests.test_parse) ... ok
+test_stdio (test_mcp_local.MCPTests.test_stdio) ... ok
+test_all_skill_examples_and_catalog (test_skills.SkillsTests.test_all_skill_examples_and_catalog) ... ok
+test_bounded_bilingual_skill_router (test_skills.SkillsTests.test_bounded_bilingual_skill_router) ... ok
+test_chain_persistence_and_no_network (test_skills.SkillsTests.test_chain_persistence_and_no_network) ... ok
+test_plan_is_strict (test_skills.SkillsTests.test_plan_is_strict) ... ok
+test_reject_bad_inputs (test_skills.SkillsTests.test_reject_bad_inputs) ... ok
+test_safety_and_boundaries (test_skills.SkillsTests.test_safety_and_boundaries) ... ok
+test_ui_and_java_wiring (test_skills.SkillsTests.test_ui_and_java_wiring) ... ok
+
+----------------------------------------------------------------------
+Ran 64 tests in 2.398s
+
+OK
+
+DÉTAILS CHROMIUM
+PASS: generated calculator (7 cases), budget, task creation/deletion and safe text, portfolio; actual Chromium mobile-width rendering
+PASS: mobile studio UI, manual mission, Qwen routing simulated, approval, history, preview and export bridge; Android/LLM transport not exercised
+PASS: 50-skill catalog, filtering, real skill result, workflow preparation, simulated Qwen selection, editor revision, non-destructive restoration and partial output display
+PASS: UI 360px, import simulé, demande, réponse HTML de test, confirmation aperçu, 12+7=19 sur fixture (pas de LLM réel).
+PASS: inbox mobile UI, search, skill input, picker/export requests, real Python MCP fixture, no horizontal overflow; native picker and codecs not exercised

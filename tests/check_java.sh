@@ -2,6 +2,10 @@
 set -euo pipefail
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-javac --release 8 -d "$out" app/src/main/java/fr/studioniko/automation/ModelCatalog.java tests/java/ModelCatalogTest.java app/src/main/java/fr/studioniko/automation/BundledModel.java tests/java/BundledModelTest.java
+javac --release 8 -d "$out" app/src/main/java/fr/studioniko/automation/ModelCatalog.java tests/java/ModelCatalogTest.java app/src/main/java/fr/studioniko/automation/BundledModel.java tests/java/BundledModelTest.java app/src/main/java/fr/studioniko/automation/ResourcePolicy.java tests/java/ResourcePolicyTest.java
 java -cp "$out" fr.studioniko.automation.ModelCatalogTest
 java -cp "$out" fr.studioniko.automation.BundledModelTest
+
+java -cp "$out" fr.studioniko.automation.ResourcePolicyTest
+javac --release 8 -d "$out" app/src/main/java/fr/studioniko/automation/FileInbox.java tests/java/FileInboxTest.java
+java -cp "$out" fr.studioniko.automation.FileInboxTest

@@ -3,6 +3,9 @@ import json
 from pathlib import Path
 from native_backend import NativeCockpit
 from agent_team import AgentTeam, parse_plan
+from mcp_local import LocalMCPClient, VERSION
+from file_inbox import FileInbox
+from file_factory import catalog as file_catalog, create as make_file
 
 class Bridge:
     def __init__(self, private_dir):
@@ -10,11 +13,31 @@ class Bridge:
         root.mkdir(parents=True,exist_ok=True)
         self.engine=NativeCockpit(root/'native-v3.sqlite3')
         self.team=AgentTeam(root/'team.sqlite3')
+        self.mcp=LocalMCPClient()
+        self.inbox=FileInbox(root/'inbox')
+    def create_file(self, fmt, text):
+        return make_file(fmt,text)
     def request(self, path, body=''):
         try:
             if not isinstance(path,str) or not isinstance(body,str) or len(body)>1200000:
                 raise ValueError('Requête invalide')
-            if path=='/api/team/history' and not body:
+            if path=='/api/inbox/list' and not body:
+                result=self.inbox.list()
+            elif path in ('/api/inbox/read','/api/inbox/search') and body:
+                data=json.loads(body)
+                if not isinstance(data,dict):raise ValueError('Format invalide')
+                if path.endswith('/read') and set(data)=={'id'}:result=self.inbox.read(data['id'])
+                elif path.endswith('/search') and set(data)=={'query'}:result=self.inbox.search(data['query'])
+                else:raise ValueError('Format invalide')
+            elif path=='/api/files/formats' and not body:
+                result=file_catalog()
+            elif path=='/api/mcp/tools' and not body:
+                result={'protocolVersion':VERSION,'transport':'in-process','tools':self.mcp.list_tools()}
+            elif path=='/api/mcp/call' and body:
+                data=json.loads(body)
+                if not isinstance(data,dict) or set(data)!={'name','input'}:raise ValueError('Format MCP invalide')
+                result=self.mcp.call(data['name'],data['input'])
+            elif path=='/api/team/history' and not body:
                 result=self.team.history()
             elif path in ('/api/team/run','/api/team/get','/api/team/versions','/api/team/version','/api/team/save','/api/team/adopt') and body:
                 data=json.loads(body)

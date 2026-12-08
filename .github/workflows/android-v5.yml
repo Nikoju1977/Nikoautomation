@@ -1,25 +1,26 @@
-name: Code Mode X Pro — validation Android
+name: Code Mode X Pro — candidat final, validation Android 13
 on:
   push:
-    branches: [android-code-mode-pro]
+    branches: [android-final-candidate]
     paths:
       - 'app/**'
       - 'tests/**'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
+      - 'requirements-toolbox.txt'
       - '.github/workflows/android-v5.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: android-code-mode-pro-apk
+  group: android-final-candidate-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-code-mode-pro'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-final-candidate'
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +34,7 @@ jobs:
           java-version: '17'
       - name: Tests Python, Java et JS
         run: |
+          python -m pip install -r requirements-toolbox.txt Pillow==12.3.0
           python -m unittest discover -s tests -v
           node --check app/src/main/assets/app.js
           bash tests/check_java.sh
@@ -46,6 +48,7 @@ jobs:
           python tests/team_ui.py
           python tests/skills_ui.py
           python tests/ui_smoke.py
+          python tests/files_ui.py
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -64,6 +67,12 @@ jobs:
           echo '1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  app/src/main/assets/qwen/qwen-0.5b.gguf' | sha256sum --check
           curl --fail --location --retry 3 https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/LICENSE -o app/src/main/assets/qwen/LICENSE
           grep -q "Apache License" app/src/main/assets/qwen/LICENSE
+      - name: Intégrer les deux modèles spécialisés
+        run: |
+          curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf' -o app/src/main/assets/qwen/qwen-instruct-0.5b.gguf
+          echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  app/src/main/assets/qwen/qwen-instruct-0.5b.gguf' | sha256sum --check
+          curl --fail --location --retry 3 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf' -o app/src/main/assets/qwen/smollm2-360m.gguf
+          echo '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2  app/src/main/assets/qwen/smollm2-360m.gguf' | sha256sum --check
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
@@ -107,6 +116,8 @@ jobs:
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
           grep -Fx "assets/qwen/qwen-0.5b.gguf" /tmp/niko-apk-files.txt
           unzip -p "$apk" assets/qwen/qwen-0.5b.gguf | sha256sum | grep -F "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32"
+          unzip -p "$apk" assets/qwen/qwen-instruct-0.5b.gguf | sha256sum | grep -F '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+          unzip -p "$apk" assets/qwen/smollm2-360m.gguf | sha256sum | grep -F '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2'
           for abi in arm64-v8a x86_64; do
             grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libpython3.11.so" /tmp/niko-apk-files.txt
@@ -119,7 +130,7 @@ jobs:
       - name: Android et inférence réelle
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 33
           arch: x86_64
           target: google_apis
           ram-size: 4096M

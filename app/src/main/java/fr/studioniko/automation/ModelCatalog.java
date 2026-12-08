@@ -7,12 +7,20 @@ import java.util.function.LongConsumer;
 
 final class ModelCatalog {
     static final class Spec {
-        final String id, sha, file;
-        Spec(String id,String sha,String file){this.id=id;this.sha=sha;this.file=file;}
+        final String id, sha, file, asset;
+        Spec(String id,String sha,String file){this(id,sha,file,null);}
+        Spec(String id,String sha,String file,String asset){this.id=id;this.sha=sha;this.file=file;this.asset=asset;}
     }
     static final Spec[] MODELS={
         new Spec("Qwen Coder 1.5B Q4_K_M","cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046","qwen-1.5b.gguf"),
-        new Spec("Qwen Coder 0.5B Q4_K_M","1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32","qwen-0.5b.gguf")};
+        new Spec("Qwen Coder 0.5B Q4_K_M","1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32","qwen-0.5b.gguf","qwen/qwen-0.5b.gguf"),
+        new Spec("Qwen Instruct 0.5B Q4_K_M","74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db","qwen-instruct-0.5b.gguf","qwen/qwen-instruct-0.5b.gguf"),
+        new Spec("SmolLM2 360M Q4_K_M","2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2","smollm2-360m.gguf","qwen/smollm2-360m.gguf")};
+    static final Spec CODER=MODELS[1], PLANNER=MODELS[2], REVIEWER=MODELS[3];
+    static boolean installed(File dir,Spec s){return new File(dir,s.file).isFile();}
+    static Spec primary(File dir){return installed(dir,PLANNER)?PLANNER:CODER;}
+    static boolean teamReady(File dir){return installed(dir,primary(dir))&&installed(dir,REVIEWER);}
+    static String consensus(String a,String b){if(a==null||!a.equals(b))throw new IllegalStateException("Désaccord des modèles : choisir la compétence manuellement");return a;}
     static final long MAX_BYTES=1_300_000_000L;
     static Spec byId(String id){for(Spec s:MODELS)if(s.id.equals(id))return s;return null;}
     static Spec byHash(String hash){for(Spec s:MODELS)if(s.sha.equals(hash))return s;return null;}

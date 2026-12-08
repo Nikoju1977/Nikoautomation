@@ -14,6 +14,22 @@ public class ModelCatalogTest {
         check(ModelCatalog.byId("Qwen Coder 0.5B Q4_K_M")==ModelCatalog.MODELS[1],"official 0.5B ID");
         try{ModelCatalog.copyVerified(new ByteArrayInputStream(abc),new ByteArrayOutputStream(),2,()->false,x->{});throw new AssertionError("size not refused");}catch(IOException expected){}
         try{ModelCatalog.copyVerified(new ByteArrayInputStream(abc),new ByteArrayOutputStream(),10,()->true,x->{});throw new AssertionError("cancel not refused");}catch(IOException expected){}
-        System.out.println("7 Java checks passed: hash, copy/progress, unknown digest, 2 catalogue checks, size bound, cancellation");
+        check(ModelCatalog.MODELS.length==4,"4 approved models");
+        check(ModelCatalog.byHash(ModelCatalog.PLANNER.sha)==ModelCatalog.PLANNER,"planner digest");
+        check(ModelCatalog.byHash(ModelCatalog.REVIEWER.sha)==ModelCatalog.REVIEWER,"reviewer digest");
+        check(ModelCatalog.PLANNER.asset.endsWith("qwen-instruct-0.5b.gguf")&&ModelCatalog.REVIEWER.asset.endsWith("smollm2-360m.gguf"),"bundled assets");
+        File dir=java.nio.file.Files.createTempDirectory("model-team").toFile();
+        try {
+            check(!ModelCatalog.teamReady(dir),"empty team");
+            new File(dir,ModelCatalog.CODER.file).createNewFile();
+            check(!ModelCatalog.teamReady(dir),"reviewer absent");
+            new File(dir,ModelCatalog.REVIEWER.file).createNewFile();
+            check(ModelCatalog.teamReady(dir)&&ModelCatalog.primary(dir)==ModelCatalog.CODER,"coder fallback");
+            new File(dir,ModelCatalog.PLANNER.file).createNewFile();
+            check(ModelCatalog.primary(dir)==ModelCatalog.PLANNER,"prefer instruct");
+            check(ModelCatalog.consensus("stats","stats").equals("stats"),"agreement");
+            try{ModelCatalog.consensus("stats","sha256");throw new AssertionError("disagreement accepted");}catch(IllegalStateException expected){}
+        }finally{for(File f:dir.listFiles())f.delete();dir.delete();}
+        System.out.println("17 Java checks passed: verified imports, multi-model catalog, selection, consensus and disagreement");
     }
 }
