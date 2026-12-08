@@ -20,7 +20,7 @@ final class ModelCatalog {
     static boolean installed(File dir,Spec s){return new File(dir,s.file).isFile();}
     static Spec primary(File dir){return installed(dir,PLANNER)?PLANNER:CODER;}
     static boolean teamReady(File dir){return installed(dir,primary(dir))&&installed(dir,REVIEWER);}
-    static String consensus(String a,String b){if(a==null||!a.equals(b))throw new IllegalStateException("Désaccord des modèles : choisir la compétence manuellement");return a;}
+    static String consensus(String a,String b){if(a==null||!a.matches("[a-z][a-z0-9_]{0,63}")||!a.equals(b))throw new IllegalStateException("Désaccord des modèles : choisir la compétence manuellement");return a;}
     static final long MAX_BYTES=1_300_000_000L;
     static Spec byId(String id){for(Spec s:MODELS)if(s.id.equals(id))return s;return null;}
     static Spec byHash(String hash){for(Spec s:MODELS)if(s.sha.equals(hash))return s;return null;}
