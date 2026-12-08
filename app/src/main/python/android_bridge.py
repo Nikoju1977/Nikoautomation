@@ -1,5 +1,6 @@
 """Private WebView bridge. No network, shell or arbitrary Python execution."""
 import json
+import tempfile
 from threading import RLock
 from pathlib import Path
 from native_backend import NativeCockpit
@@ -8,7 +9,7 @@ from mcp_local import LocalMCPClient, VERSION
 from file_inbox import FileInbox
 from file_factory import catalog as file_catalog, create as make_file
 from smart_core import direct_route
-from snapshot import create_snapshot
+from snapshot import create_snapshot, stage_snapshot
 
 class Bridge:
     def __init__(self, private_dir):
@@ -22,6 +23,11 @@ class Bridge:
         self.inbox=FileInbox(root/'inbox')
     def export_snapshot(self, dest):
         with self.lock:return create_snapshot(self.root,dest)
+    def verify_snapshot(self, archive):
+        """Check structure and hashes in a temporary private directory, without opening imported databases."""
+        with self.lock, tempfile.TemporaryDirectory(prefix='niko-verify-',dir=self.root) as temp:
+            stage=stage_snapshot(archive,temp)
+            return json.dumps({'documents':len(FileInbox(stage/'inbox').list()),'activated':False})
     def create_file(self, fmt, text):
         return make_file(fmt,text)
     def request(self, path, body=''):
