@@ -340,6 +340,7 @@ def parse_skill_plan(raw):
 
 # A small, deterministic shortlist limits prefill on mobile. No skill is executed here.
 ROUTE_ALIASES = {'stats':'statistics descriptive mean median standard deviation moyenne médiane écart-type',
+    'weighted_mean':'weighted mean average weights moyenne ponderee poids ponderation',
     'audio_delay':'tempo delay bpm subdivision', 'budget_balance':'budget expenses balance dépenses solde',
     'words':'count words compter mots', 'python_syntax':'python syntax parse syntaxe',
     'secret_scan':'secret credentials password clé mot de passe', 'tolerance':'tolerance dimensional measurement tolérance cote mesure',
@@ -361,6 +362,23 @@ def skill_route(request):
         if request.strip().casefold()==key:score+=100
         if score:scores.append((-score,key))
     choices=[key for _,key in sorted(scores)[:6]]
+    # Restrict only explicit, unambiguous intents. A broad lexical overlap such
+    # as "mean" must not offer a weighted mean for a descriptive-statistics task.
+    # Mixed intents retain the shortlist; the model may reject with 0.
+    exact=request.strip().casefold()
+    weighted=bool(words & {'weighted','weight','weights','pondere','ponderee','ponderes','ponderees','poids','ponderation'})
+    descriptive=({'descriptive','statistics'}<=words or
+                 {'statistiques','descriptives'}<=words or
+                 bool(words & {'median','mediane'}) and
+                 bool(words & {'mean','moyenne','deviation','ecart'}))
+    # Do not constrain a multi-operation prompt to one statistical operation.
+    competing=bool(words & {'pearson','correlation','regression','histogram','histogramme','quantile','rms','moving','mobile','variance','covariance','compare','versus','comparaison','comparer'})
+    if exact in SKILLS:
+        choices=[exact]
+    elif not competing and descriptive and not weighted:
+        choices=['stats']
+    elif not competing and weighted and not descriptive and bool(words & {'mean','average','moyenne'}):
+        choices=['weighted_mean']
     if not choices:raise ValueError('Aucune compétence présélectionnée : choisis manuellement.')
     system='Select the best skill for the request. Return one digit only. 0=unsupported; '+ '; '.join(str(i)+'='+key for i,key in enumerate(choices,1))
     return json.dumps({'system':system,'choices':choices})

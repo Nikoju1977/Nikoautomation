@@ -69,6 +69,26 @@ class SkillsTests(unittest.TestCase):
         with self.assertRaises(ValueError):parse_route_choice('2','["stats"]')
         with self.assertRaises(ValueError):parse_route_choice('1','["shell"]')
         with self.assertRaises(ValueError):skill_route('xyzzy')
+    def test_statistical_intent_disambiguation(self):
+        for prompt,expected in [
+            ('Compute descriptive statistics: mean, median and standard deviation','stats'),
+            ('Calcule la moyenne et la médiane','stats'),
+            ('Statistiques descriptives et écart-type','stats'),
+            ('Calculate weighted mean with weights','weighted_mean'),
+            ('Calculer la moyenne pondérée','weighted_mean'),
+            ('weighted_mean','weighted_mean')]:
+            route=json.loads(skill_route(prompt))
+            self.assertEqual(route['choices'],[expected])
+            self.assertEqual(parse_route_choice('1',json.dumps(route['choices'])),expected)
+            for raw in ('0','2'):
+                with self.assertRaises(ValueError):parse_route_choice(raw,json.dumps(route['choices']))
+        for prompt in ('Compare weighted mean and median','Comparer moyenne pondérée et médiane'):
+            choices=json.loads(skill_route(prompt))['choices']
+            self.assertIn('stats',choices)
+            self.assertIn('weighted_mean',choices)
+            self.assertGreater(len(choices),1)
+        for prompt in ('mean','moyenne'):
+            self.assertGreater(len(json.loads(skill_route(prompt))['choices']),1)
     def test_chain_persistence_and_no_network(self):
         with tempfile.TemporaryDirectory() as d:
             bridge=Bridge(d);steps=[{'tool':'niko-python','action':'csv_to_json','input':'a,b\nx,y'},{'tool':'niko-python','action':'json_minify'},{'tool':'niko-python','action':'sha256'}]
