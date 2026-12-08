@@ -1,0 +1,6 @@
+# NIKOautomation RC8 — Agent Guard
+Parent RC7 49bc09c56c6b599ec102fd339132832e06d78852. Priority change requested: prevent conflicting agent actions before extending Skill Factory.
+- Agent Fusion: fixed sequential stages; one authorized writer per artifact, no overwriting, immutable contracts and parsed inventory, nested stage rejection; canonical generated source is checked rather than silently modified by another role.
+- Native model consensus: unequal, empty, missing or malformed identifiers rejected; no skill executes merely because a model proposes it. Android bridge serializes local agent/skill writes with the model admission monitor and returns 409 if an AI or file operation is active at admission. Existing Python bridge serialization and SQLite optimistic revision checks retained.
+- New host tests for write ownership, nested execution, missing artifacts, six negative consensus cases and real simultaneous SQLite revision attempts; one succeeds, other is rejected, original retained.
+- Limits: not a proof of universal absence of conflicts; current 12 roles remain deterministic, not autonomous LLM agents. No claim of global exclusion for every Android lifecycle/file callback. Physical ARM64 tests and full CI pending. Skill Factory expansion deferred; 62 skills retained. No release or Vercel deployment.
