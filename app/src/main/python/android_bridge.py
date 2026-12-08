@@ -11,6 +11,7 @@ from file_inbox import FileInbox
 from file_factory import catalog as file_catalog, create as make_file
 from smart_core import direct_route
 from snapshot import create_snapshot, stage_snapshot
+from knowledge_memory import KnowledgeMemory
 
 class Bridge:
     def __init__(self, private_dir):
@@ -20,6 +21,7 @@ class Bridge:
         self.lock=RLock()
         self.engine=NativeCockpit(root/'native-v3.sqlite3')
         self.team=AgentTeam(root/'team.sqlite3')
+        self.knowledge=KnowledgeMemory(root/'team.sqlite3')
         self.mcp=LocalMCPClient()
         self.inbox=FileInbox(root/'inbox')
     def export_snapshot(self, dest):
@@ -61,6 +63,13 @@ class Bridge:
                 data=json.loads(body)
                 if not isinstance(data,dict) or set(data)!={'name','input'}:raise ValueError('Format MCP invalide')
                 result=self.mcp.call(data['name'],data['input'])
+            elif path in ('/api/knowledge/add','/api/knowledge/search','/api/knowledge/delete') and body:
+                data=json.loads(body)
+                if not isinstance(data,dict):raise ValueError('Format invalide')
+                if path.endswith('/add') and set(data)=={'project_id','title','body'}:result=self.knowledge.add(data['project_id'],data['title'],data['body'])
+                elif path.endswith('/search') and set(data)=={'query','project_id'}:result=self.knowledge.search(data['query'],data['project_id'])
+                elif path.endswith('/delete') and set(data)=={'id'}:result=self.knowledge.delete(data['id'])
+                else:raise ValueError('Format mémoire invalide')
             elif path=='/api/team/repair' and body:
                 data=json.loads(body)
                 if not isinstance(data,dict) or set(data)!={'html'}:raise ValueError('Format diagnostic invalide')
