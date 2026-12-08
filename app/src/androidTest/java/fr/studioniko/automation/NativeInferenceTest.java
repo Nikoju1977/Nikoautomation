@@ -43,7 +43,21 @@ public class NativeInferenceTest {
             synchronized(Python.class){if(!Python.isStarted())Python.start(new AndroidPlatform(ctx));}
             PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",ctx.getFilesDir().getAbsolutePath());
             JSONObject catalog=new JSONObject(bridge.callAttr("request","/api/status","").toString());
-            assertEquals(62,catalog.getJSONObject("value").getJSONArray("skills").length());
+            org.json.JSONArray skills=catalog.getJSONObject("value").getJSONArray("skills");
+            assertEquals(100,skills.length());
+            java.util.Set<String> ids=new java.util.HashSet<>();
+            for(int i=0;i<skills.length();i++){
+                JSONObject skill=skills.getJSONObject(i);
+                assertTrue("Duplicate skill: "+skill.getString("id"),ids.add(skill.getString("id")));
+                assertFalse(skill.getString("label").trim().isEmpty());
+                assertFalse(skill.getString("example").trim().isEmpty());
+            }
+            assertTrue(ids.contains("stats"));
+            assertTrue(ids.contains("pearson"));
+            assertTrue(ids.contains("date_weekday"));
+            JSONObject newSkill=new JSONObject(bridge.callAttr("request","/api/run","{\"steps\":[{\"tool\":\"niko-python\",\"action\":\"bpm_from_beats\",\"input\":\"{\\\"beats\\\":16,\\\"seconds\\\":8}\"}]}").toString());
+            assertTrue(newSkill.toString(),newSkill.getJSONObject("value").getBoolean("ok"));
+            assertEquals(120.0,new JSONObject(newSkill.getJSONObject("value").getString("output")).getDouble("bpm"),0.00001);
             JSONObject run=new JSONObject(bridge.callAttr("request","/api/run","{\"steps\":[{\"tool\":\"niko-python\",\"action\":\"stats\",\"input\":\"[2,4,6,8]\"}]}").toString());
             assertTrue(run.getJSONObject("value").getBoolean("ok"));
             assertEquals(5.0,new JSONObject(run.getJSONObject("value").getString("output")).getDouble("mean"),0.00001);
