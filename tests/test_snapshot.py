@@ -14,6 +14,16 @@ class SnapshotTests(unittest.TestCase):
         stage=stage_snapshot(self.archive,self.p/'staging');b=Bridge(stage)
         self.assertEqual(b.team.get(self.project['id']),self.project);self.assertEqual(b.engine.saved()['steps'],self.steps);self.assertEqual(b.inbox.read(self.ident)['text'],'abc')
         b.engine.save([]);self.assertEqual(self.b.engine.saved()['steps'],self.steps)
+    def test_verify_does_not_activate(self):
+        create_snapshot(self.root,self.archive)
+        report=json.loads(self.b.verify_snapshot(self.archive))
+        self.assertEqual(report,{'documents':1,'activated':False})
+        self.assertEqual(self.b.engine.saved()['steps'],self.steps)
+        self.assertEqual(list(self.root.glob('niko-verify-*')),[])
+        self.archive.write_bytes(b'not a zip')
+        with self.assertRaises(zipfile.BadZipFile):self.b.verify_snapshot(self.archive)
+        self.assertEqual(list(self.root.glob('niko-verify-*')),[])
+        self.assertEqual(self.b.engine.saved()['steps'],self.steps)
     def test_corrupt_payload(self):
         (self.root/'inbox'/self.ident/'payload').write_bytes(b'xyz')
         with self.assertRaises(ValueError):create_snapshot(self.root,self.archive)
