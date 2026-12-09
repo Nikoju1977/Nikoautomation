@@ -16,6 +16,10 @@ public final class VoiceSegmentsTest {
         r=VoiceSegments.parse(packet(new int[]{0,30}," <tag>"),16000);check(!r.timed&&r.cues.isEmpty());
         r=VoiceSegments.parse(packet(new int[]{},new String[]{}),16000);check(!r.timed&&r.text.isEmpty());
         reject(Arrays.copyOf(raw,raw.length-1));reject(Arrays.copyOf(raw,raw.length+1));byte[] bad=raw.clone();bad[0]=0;reject(bad);bad=raw.clone();bad[7]=(byte)201;reject(bad);bad=raw.clone();bad[20]=(byte)255;reject(bad);
-        System.out.println("VoiceSegments: 12 cases PASS");
+        r=VoiceSegments.parse(packet(new int[]{0,150,6000,6150}," Bonjour"," retour"),1120000);check(r.timed&&r.cues.get(1).startMs==60000&&r.cues.get(1).endMs==61500);
+        r=VoiceSegments.parse(packet(new int[]{6000,7001}," Retour"),1120000);check(!r.timed&&r.cues.isEmpty());
+        r=VoiceSegments.parse(packet(new int[]{59999,60000}," Fin"),9600000);check(r.timed&&r.cues.get(0).endMs==600000);
+        try{VoiceSegments.parse(raw,9600001);throw new AssertionError("Accepted duration > 10 min");}catch(IOException expected){}
+        System.out.println("VoiceSegments: 16 cases PASS");
     }
 }
