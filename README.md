@@ -34,3 +34,7 @@ Cinq moteurs ont un lanceur préparé : Activepieces, Flowise, Kestra, Inngest e
 ## Validation
 
 18 tests Python exécutés avec succès, dont tests HTTP contre un vrai serveur local et tests unitaires avec Docker simulé. Le navigateur automatisé a refusé la navigation directe vers le serveur local (ERR_BLOCKED_BY_ADMINISTRATOR). Le rendu et les interactions du frontend ont donc été vérifiés en mode isolé, avec une réponse d'état issue de l'API locale et une réponse de connexion injectée. Le test visuel ne constitue pas un test de bout en bout sur un téléphone. Voir `test-results.txt`.
+
+## Superpowers — développement assisté
+
+Les 15 définitions de compétences sont intégrées localement dans `.agents/skills/`, avec les références sélectionnées et la licence MIT originale. Voir [AGENTS.md](AGENTS.md) et [la documentation d'intégration](third_party/superpowers/README.md). Cette intégration guide les assistants de code compatibles ; elle ne lance aucun agent, modèle IA, script externe ou service payant depuis le cockpit. Les installateurs, hooks et certains fichiers auxiliaires d'origine ne sont pas inclus.

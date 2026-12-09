@@ -16,3 +16,6 @@ Keep existing Python 3.9+ local-only cockpit, fixed Docker command allowlist, in
 
 Upstream: https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7
 License: third_party/superpowers/LICENSE (MIT). Vendored content is unmodified.
+
+## Additional skills
+Use brainstorming before writing-plans, dispatching-parallel-agents and subagent-driven-development only with an available compatible runtime and isolated workspaces, and executing-plans for sequential execution. The diagnosing-superpowers and writing-skills skills are optional references. Never upload logs, contact external services, create issues, or run upstream helper scripts automatically. Some supporting files and host-specific integrations are intentionally not bundled; skip unavailable features and report limitations.

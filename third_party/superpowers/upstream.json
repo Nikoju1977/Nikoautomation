@@ -27,6 +27,13 @@
     "skills/subagent-driven-development/re-review-prompt.md",
     "skills/subagent-driven-development/task-reviewer-prompt.md",
     "skills/using-superpowers/SKILL.md",
-    "skills/using-superpowers/references/codex-tools.md"
+    "skills/using-superpowers/references/codex-tools.md",
+    "skills/diagnosing-superpowers/SKILL.md",
+    "skills/diagnosing-superpowers/references/context-safety.md",
+    "skills/diagnosing-superpowers/references/redaction-policy.md",
+    "skills/writing-skills/SKILL.md",
+    "skills/writing-skills/references/discovery.md",
+    "skills/writing-skills/references/bulletproofing.md",
+    "skills/writing-skills/references/testing-skills-with-subagents.md"
   ]
 }
