@@ -25,7 +25,7 @@ class RegistryTests(unittest.TestCase):
     def test_counts_and_coverage(self):
         r=registry();rows={x['id']:x for x in r['formats']};s=r['summary']
         self.assertEqual(len(rows),len(r['formats']))
-        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(80,50,30,29,50))
+        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(85,55,30,34,45))
         self.assertEqual(set(FORMATS),{k for k,v in rows.items() if any(o['kind']=='create' for o in v['operations'])})
         self.assertTrue(DOCUMENT|DATA <= set(rows))
         self.assertEqual(DATA,{k for k,v in rows.items() if any(o['kind']=='analyze' for o in v['operations'])})
