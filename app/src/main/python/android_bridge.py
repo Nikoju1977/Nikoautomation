@@ -9,6 +9,7 @@ from auto_repair import propose
 from smart_debug import diagnose
 from functional_test import functional_plan
 from mcp_local import LocalMCPClient, VERSION
+from mcp_pro import MCPProClient
 from file_inbox import FileInbox
 from document_engine import extract as extract_document
 from data_archive_engine import extract as extract_data_archive, FORMATS as DATA_FORMATS
@@ -30,6 +31,7 @@ class Bridge:
         self.team=AgentTeam(root/'team.sqlite3')
         self.knowledge=KnowledgeMemory(root/'team.sqlite3')
         self.mcp=LocalMCPClient()
+        self.mcp_pro=MCPProClient()
         self.inbox=FileInbox(root/'inbox')
     def export_snapshot(self, dest):
         with self.lock:return create_snapshot(self.root,dest)
@@ -77,6 +79,19 @@ class Bridge:
                 result=format_registry()
             elif path=='/api/files/formats' and not body:
                 result=file_catalog()
+            elif path=='/api/mcp-pro/catalog' and not body:
+                result={'protocolVersion':VERSION,'transport':'in-process','tools':self.mcp_pro.list_tools(),'resources':self.mcp_pro.resources()}
+            elif path=='/api/mcp-pro/call' and body:
+                if len(body)>120000:raise ValueError('Requête MCP hors limites')
+                data=strict_json(body)
+                if not isinstance(data,dict) or set(data)!={'name','arguments'}:raise ValueError('Paramètres MCP invalides')
+                result=self.mcp_pro.call(data['name'],data['arguments'])
+            elif path=='/api/mcp-pro/read' and body:
+                data=strict_json(body)
+                if not isinstance(data,dict) or set(data)!={'uri'}:raise ValueError('Ressource invalide')
+                result=self.mcp_pro.read(data['uri'])
+            elif path=='/api/mcp-pro/audit' and not body:
+                result={'calls':self.mcp_pro.server.calls,'recent':list(self.mcp_pro.server.audit),'persistent':False}
             elif path=='/api/mcp/tools' and not body:
                 result={'protocolVersion':VERSION,'transport':'in-process','tools':self.mcp.list_tools()}
             elif path=='/api/mcp/call' and body:

@@ -143,7 +143,7 @@ renderSteps();refresh();setInterval(()=>{if(!running&&!skillWorking)refresh();},
 let inboxDocs=[], formats=[], loadedFileText=null, fileBusy=false, filePollBusy=false, lastFileMessage="";
 let activeDocument=null,universalRegistry=null;
 let proCatalog=[],proReport=null,proInputSnapshot=null;
-function fileButtons(){registryActions();proButtons();const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('backupExport').disabled=fileBusy||aiBusy;$('backupVerify').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileInspect').disabled=!doc||fileBusy||aiBusy;$('audioConvert').disabled=!doc||fileBusy||aiBusy;$('streamConvert').disabled=!doc||fileBusy||aiBusy;$('imageConvert').disabled=!doc||fileBusy||aiBusy;$('videoProcess').disabled=!doc||fileBusy||aiBusy;$('transcodePlan').disabled=!doc||fileBusy||aiBusy;$('transcodeRun').disabled=!doc||fileBusy||aiBusy;$('meshConvert').disabled=!doc||fileBusy||aiBusy;$('meshPreview').disabled=!doc||fileBusy||aiBusy;$('neuralTest').disabled=fileBusy||aiBusy;$('depthRun').disabled=!doc||fileBusy||aiBusy;$('reliefRun').disabled=!doc||fileBusy||aiBusy;$('reliefPreview').disabled=!doc||fileBusy||aiBusy;$('materialRun').disabled=!doc||fileBusy||aiBusy;$('documentExtract').disabled=!doc||fileBusy||aiBusy;$('documentRead').disabled=!doc||fileBusy||aiBusy;$('documentToSkill').disabled=!activeDocument||activeDocument.id!==$('fileList').value||fileBusy||aiBusy;$('documentToExport').disabled=$('documentToSkill').disabled;$('materialPreview').disabled=!doc||fileBusy||aiBusy;$('meshOptimize').disabled=!doc||fileBusy||aiBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
+function fileButtons(){registryActions();proButtons();mcpProButtons();const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('backupExport').disabled=fileBusy||aiBusy;$('backupVerify').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileInspect').disabled=!doc||fileBusy||aiBusy;$('audioConvert').disabled=!doc||fileBusy||aiBusy;$('streamConvert').disabled=!doc||fileBusy||aiBusy;$('imageConvert').disabled=!doc||fileBusy||aiBusy;$('videoProcess').disabled=!doc||fileBusy||aiBusy;$('transcodePlan').disabled=!doc||fileBusy||aiBusy;$('transcodeRun').disabled=!doc||fileBusy||aiBusy;$('meshConvert').disabled=!doc||fileBusy||aiBusy;$('meshPreview').disabled=!doc||fileBusy||aiBusy;$('neuralTest').disabled=fileBusy||aiBusy;$('depthRun').disabled=!doc||fileBusy||aiBusy;$('reliefRun').disabled=!doc||fileBusy||aiBusy;$('reliefPreview').disabled=!doc||fileBusy||aiBusy;$('materialRun').disabled=!doc||fileBusy||aiBusy;$('documentExtract').disabled=!doc||fileBusy||aiBusy;$('documentRead').disabled=!doc||fileBusy||aiBusy;$('documentToSkill').disabled=!activeDocument||activeDocument.id!==$('fileList').value||fileBusy||aiBusy;$('documentToExport').disabled=$('documentToSkill').disabled;$('materialPreview').disabled=!doc||fileBusy||aiBusy;$('meshOptimize').disabled=!doc||fileBusy||aiBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
 function showFile(){if(activeDocument&&activeDocument.id!==$('fileList').value){activeDocument=null;$('documentReport').textContent='';$('documentReport').hidden=true;}const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('fileDetails').textContent=doc?`${doc.name} · ${doc.bytes} octets · SHA-256 ${doc.sha256}`:'';fileButtons();}
 async function loadFiles(){try{const docs=await api('/api/inbox/list'),previous=$('fileList').value;inboxDocs=docs;$('fileList').replaceChildren();const blank=el('option','Choisir un fichier');blank.value='';$('fileList').append(blank);for(const d of docs){const opt=el('option',d.name);opt.value=d.id;$('fileList').append(opt);}if(docs.some(x=>x.id===previous))$('fileList').value=previous;showFile();}catch(e){$('fileStatus').textContent=e.message;}}
 async function pollFiles(){if(filePollBusy)return;filePollBusy=true;try{const status=await api('/api/inbox/status');const was=fileBusy;fileBusy=status.busy===true;if(status.message)$('fileStatus').textContent=status.message;if(!fileBusy&&(was||status.message!==lastFileMessage))await loadFiles();lastFileMessage=status.message;fileButtons();}catch(e){/* Desktop mocked bridges may not implement the inbox. */}finally{filePollBusy=false;}}
@@ -243,6 +243,43 @@ $('fileExport').onclick=async()=>{if(fileBusy||aiBusy)return;try{await api('/api
 $('exportExample').onclick=()=>{const f=formats.find(x=>x.id===$('exportFormat').value);if(f)$('exportInput').value=f.example;};
 $('exportFormat').onchange=fileButtons;
 $('exportCreate').onclick=async()=>{if(fileBusy||aiBusy)return;try{await api('/api/files/create',{format:$('exportFormat').value,text:$('exportInput').value});$('fileStatus').textContent='Création demandée';}catch(e){$('fileStatus').textContent=e.message;}};
+let mcpProCatalog=null;
+function mcpProSelected(){return mcpProCatalog?.tools.find(t=>t.name===$('mcpProTool').value);}
+function mcpProButtons(){
+  const blocked=fileBusy||aiBusy;
+  $('mcpProRun').disabled=blocked||!mcpProSelected()||!$('mcpProConsent').checked;
+  $('mcpProRead').disabled=blocked||!mcpProCatalog?.resources.some(r=>r.uri===$('mcpProResource').value);
+  $('mcpProAudit').disabled=blocked;
+}
+function mcpProReset(){ $('mcpProConsent').checked=false;$('mcpProOutput').hidden=true;$('mcpProOutput').textContent='';mcpProButtons();}
+function mcpProSelect(){
+  const t=mcpProSelected();$('mcpProSchema').hidden=!t;$('mcpProSchema').textContent=t?JSON.stringify(t.inputSchema,null,2):'';
+  $('mcpProArgs').value=t&&!t.name.startsWith('studio.')?'{"input":""}':'{}';mcpProReset();
+}
+function mcpProFilter(){
+  const select=$('mcpProTool'),q=$('mcpProFilter').value.toLowerCase(),prev=select.value;
+  select.replaceChildren();const tools=(mcpProCatalog?.tools||[]).filter(t=>(t.name+' '+t.title).toLowerCase().includes(q));
+  for(const t of tools){const opt=el('option',t.name+' · '+t.title);opt.value=t.name;select.append(opt);}
+  select.disabled=!tools.length;if(tools.some(t=>t.name===prev))select.value=prev;mcpProSelect();
+}
+function mcpProShow(value){$('mcpProOutput').textContent=JSON.stringify(value,null,2);$('mcpProOutput').hidden=false;}
+$('mcpProLoad').onclick=async()=>{try{
+  mcpProCatalog=await api('/api/mcp-pro/catalog');
+  $('mcpProStatus').textContent=mcpProCatalog.tools.length+' outils · '+mcpProCatalog.resources.length+' ressources · MCP '+mcpProCatalog.protocolVersion;
+  const r=$('mcpProResource');r.replaceChildren();for(const item of mcpProCatalog.resources){const opt=el('option',item.name);opt.value=item.uri;r.append(opt);}r.disabled=!r.options.length;mcpProFilter();
+}catch(e){mcpProCatalog=null;$('mcpProResource').replaceChildren();$('mcpProResource').disabled=true;mcpProFilter();$('mcpProStatus').textContent=e.message;}};
+$('mcpProFilter').oninput=mcpProFilter;$('mcpProTool').onchange=mcpProSelect;
+$('mcpProArgs').oninput=mcpProReset;$('mcpProConsent').onchange=mcpProButtons;
+$('mcpProResource').onchange=mcpProReset;
+$('mcpProRun').onclick=async()=>{if($('mcpProRun').disabled)return;const name=$('mcpProTool').value,source=$('mcpProArgs').value;mcpProReset();try{
+  const args=JSON.parse(source);if(!args||Array.isArray(args)||typeof args!=='object')throw Error('Objet JSON requis');
+  const raw='{"name":'+JSON.stringify(name)+',"arguments":'+source+'}';
+  const r=JSON.parse(window.NikoNative.request('/api/mcp-pro/call',raw));
+  if(r.status!==200)throw Error(r.value.error||'Erreur MCP');
+  mcpProShow(r.value);$('mcpProStatus').textContent=r.value.isError?'Appel refusé par le moteur':'Appel local terminé';
+}catch(e){$('mcpProStatus').textContent=e.message;}};
+$('mcpProRead').onclick=async()=>{if($('mcpProRead').disabled)return;mcpProReset();try{mcpProShow(await api('/api/mcp-pro/read',{uri:$('mcpProResource').value}));}catch(e){$('mcpProStatus').textContent=e.message;}};
+$('mcpProAudit').onclick=async()=>{if($('mcpProAudit').disabled)return;mcpProReset();try{mcpProShow(await api('/api/mcp-pro/audit'));}catch(e){$('mcpProStatus').textContent=e.message;}};
 $('mcpRun').onclick=async()=>{const btn=$('mcpRun');btn.disabled=true;try{const r=await api('/api/mcp/call',{name:$('mcpTool').value,input:$('mcpInput').value});$('mcpOutput').textContent=JSON.stringify(r,null,2);$('mcpOutput').hidden=false;}catch(e){$('mcpOutput').textContent=e.message;$('mcpOutput').hidden=false;}finally{btn.disabled=false;}};
 (async()=>{try{formats=await api('/api/files/formats');for(const f of formats){const opt=el('option',f.id.toUpperCase()+' · '+f.label);opt.value=f.id;$('exportFormat').append(opt);}fileButtons();}catch(e){$('fileStatus').textContent=e.message;}try{const r=await api('/api/mcp/tools');for(const t of r.tools){const opt=el('option',t.name);opt.value=t.name;$('mcpTool').append(opt);}}catch(e){$('mcpOutput').textContent=e.message;}await loadFiles();await pollFiles();})();
 setInterval(pollFiles,1500);

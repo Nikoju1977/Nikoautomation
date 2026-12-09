@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC36 Professional Studios, validation Android 13
+name: Code Mode X Pro — RC37 MCP Professional, validation Android 13
 on:
   push:
-    branches: [android-rc36-professional-studios]
+    branches: [android-rc37-mcp-pro]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc36-professional-studios-apk
+  group: android-rc37-mcp-pro-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc36-professional-studios'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc37-mcp-pro'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
