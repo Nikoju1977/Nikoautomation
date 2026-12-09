@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC47 Extended Raster qualification Android 13
+name: Code Mode X Pro — RC49 Whisper Captions qualification Android 13
 on:
   push:
-    branches: [android-rc47-raster]
+    branches: [android-rc49-voice-captions]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -16,11 +16,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc47-raster-apk
+  group: android-rc49-voice-captions-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc47-raster'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc49-voice-captions'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -148,7 +148,7 @@ jobs:
           curl --fail --location --retry 3 'https://huggingface.co/ggerganov/whisper.cpp/resolve/0b364b566045a405be7225ee1e415a073e04da77/ggml-tiny-q5_1.bin' -o app/src/androidTest/assets/voice-test/tiny.bin
           echo '818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7  app/src/androidTest/assets/voice-test/tiny.bin' | sha256sum --check
           espeak-ng -v fr -s 135 -w "$RUNNER_TEMP/niko-fr.wav" 'Bonjour tout le monde. Bonjour tout le monde.'
-          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/niko-fr.wav" -ar 16000 -ac 1 -c:a pcm_s16le app/src/androidTest/assets/voice-test/french.wav
+          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/niko-fr.wav" -af apad -t 10 -ar 16000 -ac 1 -c:a pcm_s16le app/src/androidTest/assets/voice-test/french.wav
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
@@ -231,7 +231,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='23'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='25'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
