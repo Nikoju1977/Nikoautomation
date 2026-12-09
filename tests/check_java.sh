@@ -24,3 +24,6 @@ java -cp "$out" fr.studioniko.automation.ExtendedRasterTest
 
 javac --release 8 -encoding UTF-8 -d "$out" app/src/main/java/fr/studioniko/automation/VoiceSegments.java tests/java/VoiceSegmentsTest.java
 java -cp "$out" fr.studioniko.automation.VoiceSegmentsTest
+
+javac --release 8 -encoding UTF-8 -d "$out" app/src/main/java/fr/studioniko/automation/VoiceWav.java tests/java/VoiceLongWavTest.java
+java -cp "$out" fr.studioniko.automation.VoiceLongWavTest
