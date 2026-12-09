@@ -41,7 +41,14 @@ jobs:
           cargo test --offline --manifest-path app/src/main/rust/craft-sniff/Cargo.toml
           cargo test --offline --manifest-path app/src/main/rust/craft-audio-resample/Cargo.toml
           cargo test --offline --manifest-path app/src/main/rust/craft-jpeg-probe/Cargo.toml
-          cargo fetch --locked --manifest-path app/src/main/rust/Cargo.toml
+          if ! cargo fetch --locked --manifest-path app/src/main/rust/Cargo.toml; then
+            # Diagnostic only: a mismatch must still fail the quality gate.
+            diag=$(mktemp -d)
+            cp -a app/src/main/rust/. "$diag/"
+            cargo generate-lockfile --manifest-path "$diag/Cargo.toml" || exit 1
+            diff -u app/src/main/rust/Cargo.lock "$diag/Cargo.lock" || true
+            exit 1
+          fi
           cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
       - name: Tests Python, Java et JS
         run: |
