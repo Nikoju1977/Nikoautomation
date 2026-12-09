@@ -124,5 +124,5 @@ echo 'PASS: actual Android snapshot recovery into isolated workspace, switch and
 
 adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.VoiceEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-voice.txt
-grep -Fq 'OK (1 test)' /tmp/niko-voice.txt
-echo 'PASS: actual French Whisper inference, native timestamp validation, SRT/VTT export, cancellation and corrupt-model rejection.'
+grep -Fq 'OK (2 tests)' /tmp/niko-voice.txt
+echo 'PASS: actual short and long French Whisper inference, native timestamp offsets, SRT/VTT export, cancellation and corrupt-model rejection.'
