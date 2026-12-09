@@ -14,6 +14,7 @@ from file_factory import catalog as file_catalog, create as make_file
 from smart_core import direct_route
 from snapshot import create_snapshot, stage_snapshot
 from knowledge_memory import KnowledgeMemory
+from cognitive_engine import CognitiveEngine
 
 class Bridge:
     def __init__(self, private_dir):
@@ -25,6 +26,7 @@ class Bridge:
         self.team=AgentTeam(root/'team.sqlite3')
         self.knowledge=KnowledgeMemory(root/'team.sqlite3')
         self.mcp=LocalMCPClient()
+        self.cognitive=CognitiveEngine()
         self.inbox=FileInbox(root/'inbox')
     def export_snapshot(self, dest):
         with self.lock:return create_snapshot(self.root,dest)
@@ -45,7 +47,16 @@ class Bridge:
         try:
             if not isinstance(path,str) or not isinstance(body,str) or len(body)>1200000:
                 raise ValueError('Requête invalide')
-            if path=='/api/smart/route' and body:
+            if path=='/api/cognitive/cancel' and not body:
+                result=self.cognitive.cancel()
+            elif path in ('/api/cognitive/suggest','/api/cognitive/prepare','/api/cognitive/execute') and body:
+                data=json.loads(body)
+                if not isinstance(data,dict):raise ValueError('Format invalide')
+                if path.endswith('/suggest') and set(data)=={'mission'}:result=self.cognitive.suggest(data['mission'])
+                elif path.endswith('/prepare') and set(data)=={'actions','input'}:result=self.cognitive.prepare(data['actions'],data['input'])
+                elif path.endswith('/execute') and set(data)=={'token'}:result=self.cognitive.execute(data['token'])
+                else:raise ValueError('Format cognitif invalide')
+            elif path=='/api/smart/route' and body:
                 data=json.loads(body)
                 if not isinstance(data,dict) or set(data)!={'prompt'}:raise ValueError('Format invalide')
                 result=direct_route(data['prompt'])

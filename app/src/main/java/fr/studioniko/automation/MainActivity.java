@@ -451,7 +451,7 @@ public class MainActivity extends Activity {
                 }
                 // Model admission and local agent execution use the same monitor.
                 // Keep lightweight status/history reads available while inference runs.
-                boolean agentWork=path.equals("/api/run")||path.equals("/api/mcp/call")||
+                boolean agentWork=path.equals("/api/run")||path.equals("/api/mcp/call")||path.equals("/api/cognitive/execute")||
                     (path.equals("/api/workflow")&&!body.isEmpty())||
                     path.equals("/api/team/run")||path.equals("/api/team/save")||
                     path.equals("/api/team/adopt")||path.equals("/api/team/repair")||path.equals("/api/team/debug");

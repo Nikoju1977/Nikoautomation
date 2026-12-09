@@ -173,3 +173,24 @@ $('skillDirect').onclick=async()=>{try{const r=await api('/api/smart/route',{pro
 $('backupExport').onclick=async()=>{if(fileBusy||aiBusy)return;try{await api('/api/backup/export');$('fileStatus').textContent='Sauvegarde demandée';}catch(e){$('fileStatus').textContent=e.message;}};
 
 $('backupVerify').onclick=async()=>{if(fileBusy||aiBusy)return;try{await api('/api/backup/verify');$('fileStatus').textContent='Vérification demandée (aucune restauration)';}catch(e){$('fileStatus').textContent=e.message;}};
+
+(function(){
+  let token=null,busy=false;
+  const status=$('cogStatus'),output=$('cogOutput'),execute=$('cogExecute');
+  function invalidate(){token=null;execute.disabled=true;output.hidden=true;status.textContent='Prépare un nouveau plan.';}
+  function lock(value){busy=value;for(const id of ['cogSuggest','cogPrepare','cogCancel','cogActions','cogInput','cogMission'])$(id).disabled=value;execute.disabled=value||!token;}
+  $('cogActions').oninput=invalidate;$('cogInput').oninput=invalidate;
+  $('cogSuggest').onclick=async()=>{if(busy)return;lock(true);$('cogChoices').replaceChildren();try{
+    const r=await api('/api/cognitive/suggest',{mission:$('cogMission').value});
+    for(const action of r.choices){const btn=el('button',action);btn.onclick=()=>{if(busy)return;$('cogActions').value=action;invalidate();};$('cogChoices').append(btn);}
+    status.textContent='Suggestions à vérifier dans le catalogue.';}catch(e){status.textContent=e.message;}finally{lock(false);}};
+  $('cogPrepare').onclick=async()=>{if(busy)return;invalidate();lock(true);try{
+    const r=await api('/api/cognitive/prepare',{actions:$('cogActions').value.split(',').map(a=>a.trim()),input:$('cogInput').value});
+    token=r.token;status.textContent='Plan : '+r.actions.join(' → ')+' · valable '+r.expires_in+' s. Vérifie puis confirme.';
+  }catch(e){status.textContent=e.message;}finally{lock(false);}};
+  execute.onclick=async()=>{if(busy||!token)return;const approved=token;token=null;lock(true);try{
+    const r=await api('/api/cognitive/execute',{token:approved});status.textContent=r.ok?'Chaîne terminée.':r.error;
+    output.textContent=JSON.stringify(r,null,2);output.hidden=false;
+  }catch(e){status.textContent=e.message;}finally{lock(false);}};
+  $('cogCancel').onclick=async()=>{if(busy)return;invalidate();lock(true);try{await api('/api/cognitive/cancel');status.textContent='Plan annulé.';}catch(e){status.textContent=e.message;}finally{lock(false);}};
+})();
