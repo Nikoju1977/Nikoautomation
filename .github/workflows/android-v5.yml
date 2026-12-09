@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC26 Craft Mesh, validation Android 13
+name: Code Mode X Pro — RC27 Meshoptimizer, validation Android 13
 on:
   push:
-    branches: [android-rc26-craft-mesh]
+    branches: [android-rc27-meshoptimizer]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc26-craft-mesh-apk
+  group: android-rc27-meshoptimizer-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc26-craft-mesh'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc27-meshoptimizer'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -50,6 +50,12 @@ jobs:
             exit 1
           fi
           cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
+      - name: Meshoptimizer — vrai moteur C++ sur hôte
+        run: |
+          set -euo pipefail
+          cpp=app/src/main/cpp
+          g++ -std=c++17 -O2 tests/meshopt_host.cpp "$cpp/meshopt_adapter.cpp" "$cpp/meshoptimizer/src/simplifier.cpp" "$cpp/meshoptimizer/src/allocator.cpp" "$cpp/meshoptimizer/src/vcacheoptimizer.cpp" -o "$RUNNER_TEMP/niko-meshopt-test"
+          "$RUNNER_TEMP/niko-meshopt-test"
       - name: Tests Python, Java et JS
         run: |
           python -m pip install -r requirements-toolbox.txt Pillow==12.3.0

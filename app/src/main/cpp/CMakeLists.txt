@@ -46,6 +46,7 @@ add_custom_command(OUTPUT "${CRAFT_ARCHIVE}"
 add_custom_target(craft_rust_build DEPENDS "${CRAFT_ARCHIVE}")
 add_library(craft_rust STATIC IMPORTED)
 set_target_properties(craft_rust PROPERTIES IMPORTED_LOCATION "${CRAFT_ARCHIVE}")
-add_library(niko_craft SHARED craft_jni.cpp)
+add_library(niko_craft SHARED craft_jni.cpp meshopt_adapter.cpp
+    meshoptimizer/src/simplifier.cpp meshoptimizer/src/allocator.cpp meshoptimizer/src/vcacheoptimizer.cpp)
 add_dependencies(niko_craft craft_rust_build)
 target_link_libraries(niko_craft PRIVATE craft_rust log android dl m)
