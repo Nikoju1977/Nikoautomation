@@ -41,7 +41,9 @@ final class CraftImage {
         guard(cancelled);
         boolean netpbm=NetpbmImage.matches(source);
         String ext=netpbm?"netpbm":CraftFormats.inspect(source).getString("extension");
-        if(!netpbm&&!allowed(ext))throw new IOException("Format image non pris en charge : "+ext);
+        if("unknown".equals(ext)&&ExtendedRaster.matchesTga(source))ext="tga";
+        boolean extended=Arrays.asList("tga","tif","qoi").contains(ext);
+        if(!netpbm&&!extended&&!allowed(ext))throw new IOException("Format image non pris en charge : "+ext);
         if("jpg".equals(ext)){
             JSONObject j=inspectJpeg(source);
             if(j.getInt("components")==4)throw new IOException("JPEG CMJN non pris en charge dans ce mode sRGB");
@@ -49,13 +51,14 @@ final class CraftImage {
         }
         Bitmap decoded=null,flattened=null;
         try{
-            if(netpbm){
-                NetpbmImage.Raster raster=NetpbmImage.decode(source,cancelled);
-                decoded=Bitmap.createBitmap(raster.argb,raster.width,raster.height,Bitmap.Config.ARGB_8888);
+            if(netpbm||extended){
+                int width,height;
+                if(netpbm){NetpbmImage.Raster raster=NetpbmImage.decode(source,cancelled);width=raster.width;height=raster.height;decoded=Bitmap.createBitmap(raster.argb,width,height,Bitmap.Config.ARGB_8888);}
+                else{ExtendedRaster.Raster raster=ExtendedRaster.decode(source,ext,cancelled);width=raster.width;height=raster.height;decoded=Bitmap.createBitmap(raster.argb,width,height,Bitmap.Config.ARGB_8888);}
                 decoded.setHasAlpha(false);
-                double factor=Math.min(1.0,side/(double)Math.max(raster.width,raster.height));
+                double factor=Math.min(1.0,side/(double)Math.max(width,height));
                 if(factor<1.0){
-                    Bitmap scaled=Bitmap.createScaledBitmap(decoded,Math.max(1,(int)Math.floor(raster.width*factor)),Math.max(1,(int)Math.floor(raster.height*factor)),true);
+                    Bitmap scaled=Bitmap.createScaledBitmap(decoded,Math.max(1,(int)Math.floor(width*factor)),Math.max(1,(int)Math.floor(height*factor)),true);
                     if(scaled!=decoded){decoded.recycle();decoded=scaled;}
                 }
             }else decoded=ImageDecoder.decodeBitmap(ImageDecoder.createSource(source),(decoder,info,src)->{
