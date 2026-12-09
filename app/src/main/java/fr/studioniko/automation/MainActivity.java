@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
                         return voiceCancel.get();
                     }
                 };
-                try{VoiceSegments result=VoiceEngine.runTimed(model,audio,threads,translate,stop);
+                try{VoiceSegments result=VoiceEngine.runMedia(model,audio,getCacheDir(),threads,translate,stop);
                     if(stop.getAsBoolean())throw new IOException("Transcription annulée");
                     org.json.JSONArray cues=new org.json.JSONArray();
                     for(VoiceSegments.Cue cue:result.cues)cues.put(new JSONObject().put("start_ms",cue.startMs).put("end_ms",cue.endMs).put("text",cue.text));
