@@ -82,3 +82,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.DepthEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-depth.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-depth.txt
 echo 'PASS: actual Depth Anything inference on a generated scene, validated grayscale PNG and guards.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.ReliefEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-relief.txt
+grep -Fq 'OK (3 tests)' /tmp/niko-relief.txt
+echo 'PASS: actual photo-to-depth-to-GLB, binary PLY, STL and OBJ, discontinuity cuts and native LOD.'

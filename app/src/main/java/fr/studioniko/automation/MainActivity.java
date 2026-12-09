@@ -37,6 +37,26 @@ public class MainActivity extends Activity {
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
     private volatile String neuralReport="";
+    private void relief(java.io.File source,String from,String to,int grid,int height,int edge,int keep,boolean preview){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard guard=new ResourceGuard(this);
+        long modelMiB="photo".equals(from)?32:0;
+        filesBusy=true;filesMessage="Construction du relief local";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile(preview?"niko-preview-":"niko-relief-","."+to,getCacheDir());
+            JSONObject report=ReliefEngine.export(this,source,f,from,to,grid,height,edge,keep,guard.snapshot(modelMiB),()->{try{JSONObject r=guard.snapshot(modelMiB);return destroyed||r.getInt("threads")<1||("photo".equals(from)&&r.getLong("availableMiB")<1000);}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Relief annulé");
+            final java.io.File result=f;
+            filesMessage="Relief "+report.getInt("trianglesAfter")+" triangles · "+report.getInt("cutTriangles")+" triangles coupés aux discontinuités";
+            runOnUiThread(()->{
+                if(destroyed||isFinishing()){result.delete();filesBusy=false;return;}
+                if(preview){
+                    try{startActivityForResult(new Intent(this,MeshViewerActivity.class).putExtra("mesh",result.getName()),VIEW_MESH);}
+                    catch(Exception e){result.delete();filesBusy=false;filesMessage="Aperçu indisponible : "+e.getMessage();}
+                }else{String mime="glb".equals(to)?"model/gltf-binary":"stl".equals(to)?"model/stl":"model/obj";chooseDestination(result,"niko-relief."+to,mime,true);}
+            });
+        }catch(Exception|LinkageError e){if(f!=null)f.delete();filesMessage="Relief échoué : "+e.getMessage();filesBusy=false;}});
+    }
     private void depthMap(java.io.File source,int side){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard guard=new ResourceGuard(this);
@@ -403,6 +423,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/relief")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject a=new JSONObject(body);String from=a.getString("from"),to=a.getString("to");
+                    if(a.length()!=8||!(a.opt("preview") instanceof Boolean))throw new IllegalArgumentException("Requête relief invalide");
+                    for(String key:new String[]{"grid","height","edge","keep"})if(!(a.opt(key) instanceof Number)||a.getDouble(key)!=a.getInt(key))throw new IllegalArgumentException("Paramètre relief non entier");
+                    int grid=a.getInt("grid"),height=a.getInt("height"),edge=a.getInt("edge"),keep=a.getInt("keep");
+                    boolean preview=a.getBoolean("preview");
+                    if(!ReliefEngine.valid(from,to,grid,height,edge,keep)||(preview&&!"glb".equals(to)))throw new IllegalArgumentException("Paramètres relief invalides");
+                    java.io.File source=inbox.payload(a.getString("id"));
+                    runOnUiThread(()->relief(source,from,to,grid,height,edge,keep,preview));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/depth-map")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
