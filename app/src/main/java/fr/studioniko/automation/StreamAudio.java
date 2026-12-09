@@ -171,6 +171,15 @@ final class StreamAudio {
             out.getFD().sync();
         }finally{closeCodec(codec);}
     }
+    // Internal temporary PCM output for Whisper. No second decode or full-track RAM buffer.
+    static void decodeForVoice(File source,File target,BooleanSupplier cancelled)throws Exception{
+        if(source.getCanonicalFile().equals(target.getCanonicalFile()))throw new IOException("Original protégé");
+        if(source.length()<=0||source.length()>MAX_INPUT)throw new IOException("Entrée média limitée à 64 Mio");
+        if(target.getParentFile().getUsableSpace()<MAX_PCM+40L*1024*1024)throw new IOException("Espace disque insuffisant");
+        if(cancelled.getAsBoolean())throw new IOException("Annulé");
+        decode(source,target,new Guard(cancelled));
+        if(cancelled.getAsBoolean())throw new IOException("Annulé");
+    }
     static void convert(File source,File target,String format,BooleanSupplier cancelled)throws Exception{
         if(!"wav".equals(format)&&!"flac".equals(format))throw new IllegalArgumentException("Format WAV ou FLAC requis");
         if(source.getCanonicalFile().equals(target.getCanonicalFile()))throw new IOException("Original protégé");
