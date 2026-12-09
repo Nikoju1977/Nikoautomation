@@ -39,8 +39,9 @@ final class CraftImage {
         if(source.length()<=0||source.length()>INPUT_LIMIT)throw new IOException("Image source limitée à 32 Mio");
         if(target.getParentFile().getUsableSpace()<OUTPUT_LIMIT+16L*1024*1024)throw new IOException("Espace disque insuffisant");
         guard(cancelled);
-        String ext=CraftFormats.inspect(source).getString("extension");
-        if(!allowed(ext))throw new IOException("Format image non pris en charge : "+ext);
+        boolean netpbm=NetpbmImage.matches(source);
+        String ext=netpbm?"netpbm":CraftFormats.inspect(source).getString("extension");
+        if(!netpbm&&!allowed(ext))throw new IOException("Format image non pris en charge : "+ext);
         if("jpg".equals(ext)){
             JSONObject j=inspectJpeg(source);
             if(j.getInt("components")==4)throw new IOException("JPEG CMJN non pris en charge dans ce mode sRGB");
@@ -48,7 +49,16 @@ final class CraftImage {
         }
         Bitmap decoded=null,flattened=null;
         try{
-            decoded=ImageDecoder.decodeBitmap(ImageDecoder.createSource(source),(decoder,info,src)->{
+            if(netpbm){
+                NetpbmImage.Raster raster=NetpbmImage.decode(source,cancelled);
+                decoded=Bitmap.createBitmap(raster.argb,raster.width,raster.height,Bitmap.Config.ARGB_8888);
+                decoded.setHasAlpha(false);
+                double factor=Math.min(1.0,side/(double)Math.max(raster.width,raster.height));
+                if(factor<1.0){
+                    Bitmap scaled=Bitmap.createScaledBitmap(decoded,Math.max(1,(int)Math.floor(raster.width*factor)),Math.max(1,(int)Math.floor(raster.height*factor)),true);
+                    if(scaled!=decoded){decoded.recycle();decoded=scaled;}
+                }
+            }else decoded=ImageDecoder.decodeBitmap(ImageDecoder.createSource(source),(decoder,info,src)->{
                 if(info.isAnimated())throw new IllegalArgumentException("Image animée : conversion refusée");
                 int w=info.getSize().getWidth(),h=info.getSize().getHeight();
                 if(w<=0||h<=0||(long)w*h>PIXEL_LIMIT)throw new IllegalArgumentException("Image source supérieure à 24 MP");
