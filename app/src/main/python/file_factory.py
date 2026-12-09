@@ -2,6 +2,7 @@
 import bz2, lzma, csv, gzip, html, io, json, math, re, struct, tarfile, wave, zipfile, zlib
 from xml.sax.saxutils import escape
 from format_extensions import FORMATS as EXTENDED_FORMATS, create as create_extended
+from image_writers import FORMATS as IMAGE_WRITERS, create as create_image
 
 MAX_INPUT=80000
 MAX_OUTPUT=8_000_000
@@ -37,6 +38,7 @@ FORMATS={
  'm4a':('Audio AAC (Android, encodeur requis)','audio/mp4','{"hz":440,"seconds":2}'),
 }
 FORMATS.update(EXTENDED_FORMATS)
+FORMATS.update(IMAGE_WRITERS)
 NATIVE={'pdf','mp4','m4a'}
 
 def catalog():
@@ -105,7 +107,8 @@ def qr(s,fmt):
 
 def create(fmt,s):
     if fmt not in FORMATS or fmt in NATIVE or not isinstance(s,str) or not 1<=len(s)<=MAX_INPUT:raise ValueError('Format ou contenu invalide')
-    if fmt in EXTENDED_FORMATS:out=create_extended(fmt,s)
+    if fmt in IMAGE_WRITERS:out=create_image(fmt,s)
+    elif fmt in EXTENDED_FORMATS:out=create_extended(fmt,s)
     elif fmt in {'txt','md','py','js','css','sql'}:out=s.encode()
     elif fmt=='json':out=json.dumps(parse(s),ensure_ascii=False,indent=2,allow_nan=False).encode()
     elif fmt=='jsonl':
