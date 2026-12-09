@@ -72,3 +72,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.MeshViewerTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-filament.txt
 grep -Fq 'OK (1 test)' /tmp/niko-filament.txt
 echo 'PASS: actual Filament Android viewer loads validated GLB and renders scene entities.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.NeuralEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-neural.txt
+grep -Fq 'OK (2 tests)' /tmp/niko-neural.txt
+echo 'PASS: real ONNX Runtime FP32 and UINT8 execution, resource admission and provider reporting.'

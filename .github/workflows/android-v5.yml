@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC28 Filament Viewer, validation Android 13
+name: Code Mode X Pro — RC29 Neural Engine, validation Android 13
 on:
   push:
-    branches: [android-rc28-filament-viewer]
+    branches: [android-rc29-neural-engine]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc28-filament-viewer-apk
+  group: android-rc29-neural-engine-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc28-filament-viewer'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc29-neural-engine'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -118,6 +118,11 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/avc.mkv
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -c:v libx265 -threads 1 -pix_fmt yuv420p -x265-params 'pools=1:frame-threads=1:bframes=0:keyint=10' -tag:v hvc1 app/src/androidTest/assets/video-pro/hevc.mp4
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=960x720:rate=10:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/resize.mp4
+      - name: Générer les graphes ONNX embarqués
+        run: |
+          python tools/generate_neural_probe.py
+          test -s app/src/main/assets/neural/float.onnx
+          test -s app/src/main/assets/neural/quant.onnx
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
@@ -163,9 +168,13 @@ jobs:
           unzip -p "$apk" assets/qwen/qwen-0.5b.gguf | sha256sum | grep -F "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32"
           unzip -p "$apk" assets/qwen/qwen-instruct-0.5b.gguf | sha256sum | grep -F '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
           unzip -p "$apk" assets/qwen/smollm2-360m.gguf | sha256sum | grep -F '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2'
+          grep -Fx "assets/neural/float.onnx" /tmp/niko-apk-files.txt
+          grep -Fx "assets/neural/quant.onnx" /tmp/niko-apk-files.txt
           for abi in arm64-v8a x86_64; do
             grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libniko_craft.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libonnxruntime.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libonnxruntime4j_jni.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libpython3.11.so" /tmp/niko-apk-files.txt
           done
       - name: KVM pour émulateur

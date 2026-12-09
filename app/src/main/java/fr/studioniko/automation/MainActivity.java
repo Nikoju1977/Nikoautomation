@@ -36,6 +36,17 @@ public class MainActivity extends Activity {
     private PyObject pendingVerificationBridge;
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
+    private volatile String neuralReport="";
+    private void neuralTest(String provider){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard guard=new ResourceGuard(this);
+        filesBusy=true;filesMessage="Diagnostic ONNX local en cours";neuralReport="";
+        init.execute(()->{try{
+            JSONObject report=NeuralEngine.selfTest(this,provider,guard.snapshot(0),()->{try{return destroyed||guard.snapshot(0).getInt("threads")<1;}catch(Exception e){return true;}});
+            neuralReport=report.toString();filesMessage="Diagnostic ONNX réussi (FP32 et UINT8)";
+        }catch(Exception|LinkageError e){neuralReport="";filesMessage="Diagnostic ONNX échoué : "+e.getMessage();}
+        finally{filesBusy=false;}});
+    }
     private volatile String filesMessage="";
     private java.io.File pendingFile;
     private boolean pendingTemporary=false;
@@ -380,6 +391,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/neural/report")){
+                    String report=neuralReport;
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("report",report.isEmpty()?JSONObject.NULL:new JSONObject(report))).toString();
+                }
+                if(path.equals("/api/neural/test")){
+                    JSONObject args=new JSONObject(body);String provider=args.getString("provider");
+                    if(args.length()!=1||!java.util.Arrays.asList("auto","cpu","xnnpack","nnapi").contains(provider))throw new IllegalArgumentException("Fournisseur ONNX invalide");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    runOnUiThread(()->neuralTest(provider));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/preview-mesh")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
