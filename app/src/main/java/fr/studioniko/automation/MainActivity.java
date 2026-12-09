@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     private LocalAi ai;
     private static final int PICK_MODEL=501;
     private static final int PICK_ALTERNATIVE=502;
-    private static final int SAVE_HTML=503, PICK_FILES=504, SAVE_FILE=505, VERIFY_BACKUP=506;
+    private static final int SAVE_HTML=503, PICK_FILES=504, SAVE_FILE=505, VERIFY_BACKUP=506, VIEW_MESH=507;
     private PyObject pendingVerificationBridge;
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
@@ -142,6 +142,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==VIEW_MESH){filesBusy=false;filesMessage="Aperçu 3D fermé";return;}
         if(requestCode==PICK_FILES){
             filePickerOpen=false;
             if(resultCode!=RESULT_OK||data==null||inbox==null)return;
@@ -231,6 +232,24 @@ public class MainActivity extends Activity {
             if(f.length()==0)throw new IOException("Sauvegarde vide");
             final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-sauvegarde.zip","application/zip",true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Sauvegarde échouée : "+e.getMessage();filesBusy=false;}});
+    }
+    private void previewMesh(java.io.File source,String from){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard resources=new ResourceGuard(this);
+        try{JSONObject r=resources.snapshot(0);if(r.getInt("threads")<1||r.getLong("availableMiB")<768){filesMessage="Mémoire insuffisante pour l'aperçu 3D";return;}}
+        catch(Exception e){filesMessage="Mesure des ressources indisponible";return;}
+        filesBusy=true;filesMessage="Préparation d'une copie GLB géométrique";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-preview-",".glb",getCacheDir());
+            CraftMesh.convert(source,f,from,"glb",()->{try{return destroyed||resources.snapshot(0).getInt("threads")<1;}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Aperçu annulé");
+            final java.io.File result=f;
+            runOnUiThread(()->{
+                if(destroyed||isFinishing()){result.delete();filesBusy=false;return;}
+                try{startActivityForResult(new Intent(this,MeshViewerActivity.class).putExtra("mesh",result.getName()),VIEW_MESH);}
+                catch(Exception e){result.delete();filesBusy=false;filesMessage="Aperçu indisponible : "+e.getMessage();}
+            });
+        }catch(Exception e){if(f!=null)f.delete();filesBusy=false;filesMessage="Préparation 3D échouée : "+e.getMessage();}});
     }
     private void convertMesh(java.io.File source,String from,String to,int keep,int ppm,boolean lock){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
@@ -361,6 +380,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/preview-mesh")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);String from=args.getString("from");if(args.length()!=2)throw new IllegalArgumentException("Paramètres aperçu invalides");
+                    CraftMesh.kind(from);java.io.File source=inbox.payload(args.getString("id"));
+                    runOnUiThread(()->previewMesh(source,from));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/optimize-mesh")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
