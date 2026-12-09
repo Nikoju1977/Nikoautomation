@@ -16,11 +16,12 @@ final class VoiceEngine {
         MessageDigest sha=MessageDigest.getInstance("SHA-256");byte[] buf=new byte[65536];
         try(InputStream in=new FileInputStream(model)){int n;while((n=in.read(buf))!=-1){if(cancel.getAsBoolean())throw new IOException("Annulé");sha.update(buf,0,n);}}
         if(!TINY.equals(ModelCatalog.hex(sha.digest())))throw new IOException("Empreinte Whisper inconnue");
-        float[] pcm=VoiceWav.read(wav);
-        if(cancel.getAsBoolean())throw new IOException("Annulé");
-        byte[] raw=WhisperNative.transcribe(model.getAbsolutePath().getBytes(StandardCharsets.UTF_8),pcm,threads,translate,cancel);
-        if(cancel.getAsBoolean())throw new IOException("Annulé ou ressources insuffisantes");
-        if(raw==null)throw new IOException("Inférence Whisper échouée");
-        return VoiceSegments.parse(raw,pcm.length);
+        try(VoiceWav.Reader reader=new VoiceWav.Reader(wav,VoiceWav.LONG_MAX)){
+            if(cancel.getAsBoolean())throw new IOException("Annulé");
+            byte[] raw=WhisperNative.transcribe(model.getAbsolutePath().getBytes(StandardCharsets.UTF_8),reader,reader.samples,threads,translate,cancel);
+            if(cancel.getAsBoolean())throw new IOException("Annulé ou ressources insuffisantes");
+            if(raw==null)throw new IOException("Inférence Whisper échouée ou limite de segments dépassée");
+            return VoiceSegments.parse(raw,reader.samples);
+        }
     }
 }
