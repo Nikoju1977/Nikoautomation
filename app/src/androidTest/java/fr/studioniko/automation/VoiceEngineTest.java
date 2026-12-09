@@ -81,7 +81,12 @@ public class VoiceEngineTest {
                 source=fixture(name,dir);
                 byte[] original=java.nio.file.Files.readAllBytes(source.toPath());
                 final long start=android.os.SystemClock.elapsedRealtime();
-                VoiceSegments result=VoiceEngine.runMedia(model,source,dir,2,false,()->android.os.SystemClock.elapsedRealtime()-start>180000);
+                VoiceEngine.MediaResult media=VoiceEngine.runMediaWithTiming(model,source,dir,2,false,()->android.os.SystemClock.elapsedRealtime()-start>180000);
+                assertNotNull(name+": timeline audit missing",media.timeline);
+                assertTrue(name+": expected observable decoder timestamps",media.timeline.measured());
+                assertTrue(name+": no observed PCM blocks",media.timeline.blocks()>0);
+                assertTrue(media.timeline.maxDeviationUs()>=0);
+                VoiceSegments result=media.segments;
                 String lower=result.text.toLowerCase(Locale.ROOT);
                 assertTrue(name+": "+result.text,lower.contains("bonjour")||lower.contains("monde"));
                 assertTrue(name+": no usable cue times",result.timed);
