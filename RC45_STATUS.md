@@ -1,0 +1,3 @@
+# RC45 — Open-source development skills
+
+Base RC44 6c701c0af34a38156bd4e3f05d0126043cfcf024. Eight MIT-licensed source SKILL.md files archived with their licenses and exact upstream commit/blob references; eight project-specific adaptations registered in .agents/skills. 23 active development skill definitions total (15 Superpowers + 8 adaptations). No script, upstream installer, automatic download, cloud service or Android dependency added. Original upstream documents can mention unsupported or destructive commands; they are reference only and not activated. No new runtime tools; Android 200 skills and format capabilities remain unchanged. CI scoped to RC44; no concurrent build. Image conversion runtime upgrade is not part of this documentation-only commit.

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "niko-android-device-testing",
+      "upstream": "GuillemRoca/agent-skills-android",
+      "commit": "68fd141eec5ad2029ae8393e510dbe46dea48c36",
+      "source": "skills/android-device-testing/SKILL.md",
+      "sourceBlob": "45c3dffb4617a14ea65f13531040ac4447edab55",
+      "original": "third_party/android-agent-skills/skills/android-device-testing/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    },
+    {
+      "name": "niko-android-performance",
+      "upstream": "GuillemRoca/agent-skills-android",
+      "commit": "68fd141eec5ad2029ae8393e510dbe46dea48c36",
+      "source": "skills/performance-optimization/SKILL.md",
+      "sourceBlob": "63acfe4a9f4e9d5ac62c7e2390f2f21dded04551",
+      "original": "third_party/android-agent-skills/skills/performance-optimization/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    },
+    {
+      "name": "niko-android-security",
+      "upstream": "GuillemRoca/agent-skills-android",
+      "commit": "68fd141eec5ad2029ae8393e510dbe46dea48c36",
+      "source": "skills/security-and-hardening/SKILL.md",
+      "sourceBlob": "8fa0fb6f3cef02e7a138bc1f805f52c17bc1b744",
+      "original": "third_party/android-agent-skills/skills/security-and-hardening/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    },
+    {
+      "name": "niko-accessibility",
+      "upstream": "GuillemRoca/agent-skills-android",
+      "commit": "68fd141eec5ad2029ae8393e510dbe46dea48c36",
+      "source": "skills/android-accessibility/SKILL.md",
+      "sourceBlob": "c7decced83a31f764a4f9c061cc2c1ae5d410726",
+      "original": "third_party/android-agent-skills/skills/android-accessibility/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    },
+    {
+      "name": "niko-media-inspection",
+      "upstream": "timelapsetech/mediaskills",
+      "commit": "e7b62ca5dff71dfb4a4cf9bb9523367b76cf1ebd",
+      "source": "skills/inspect/SKILL.md",
+      "sourceBlob": "3849d6770361207ccfe684ce31a47a5301e31e35",
+      "original": "third_party/mediaskills/skills/inspect/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    },
+    {
+      "name": "niko-image-conversion",
+      "upstream": "timelapsetech/mediaskills",
+      "commit": "e7b62ca5dff71dfb4a4cf9bb9523367b76cf1ebd",
+      "source": "skills/image/SKILL.md",
+      "sourceBlob": "f64b24cbd2391da2c9bc606a8f4552204ae9432c",
+      "original": "third_party/mediaskills/skills/image/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    },
+    {
+      "name": "niko-audio-processing",
+      "upstream": "timelapsetech/mediaskills",
+      "commit": "e7b62ca5dff71dfb4a4cf9bb9523367b76cf1ebd",
+      "source": "skills/audio/SKILL.md",
+      "sourceBlob": "e92b51523966c5a570cb72d634ad7d726b7e1514",
+      "original": "third_party/mediaskills/skills/audio/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    },
+    {
+      "name": "niko-subtitle-processing",
+      "upstream": "timelapsetech/mediaskills",
+      "commit": "e7b62ca5dff71dfb4a4cf9bb9523367b76cf1ebd",
+      "source": "skills/subtitles/SKILL.md",
+      "sourceBlob": "b570858bb9c4c048c0269d445fdd3047bc53e96a",
+      "original": "third_party/mediaskills/skills/subtitles/SKILL.md",
+      "license": "MIT",
+      "mode": "adapted-guidance"
+    }
+  ]
+}
