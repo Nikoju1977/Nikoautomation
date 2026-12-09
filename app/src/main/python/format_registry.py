@@ -88,6 +88,7 @@ def registry():
             ops.append({'kind':kind,'engine':engine,'scope':limit,'conditional':conditional})
         if fmt in CREATE:add('create','Android MediaFiles' if fmt in NATIVE else 'FileFactory',CREATE[fmt][0],fmt in {'mp4','m4a'})
         if fmt in TEXT:add('read','FileInbox','UTF-8 brut, 16 000 caractères maximum ; aucune exécution')
+        if fmt in {'srt','vtt'}:add('read','SubtitleReader','UTF-8 texte brut, 200 cues maximum, 64 000 octets, rapport 16 000 caractères')
         if fmt in DOCUMENT:add('read','DocumentEngine','Texte / cellules / diapositives uniquement ; 16 Mio')
         if fmt in DATA:add('analyze','DataArchiveEngine','Profilage ou contrôle d’intégrité, sans extraction sur disque')
         if fmt in {'tga','tif','qoi'}:add('convert-in','ExtendedRaster / CraftImage','RGB8 opaque, sous-ensemble strict, 4 MP et 21 Mo ; JPEG/PNG/WebP',True)
