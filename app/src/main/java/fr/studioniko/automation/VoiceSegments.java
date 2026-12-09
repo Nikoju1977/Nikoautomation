@@ -15,7 +15,7 @@ final class VoiceSegments {
     final String text;final List<Cue> cues;final boolean timed;
     private VoiceSegments(String text,List<Cue> cues,boolean timed){this.text=text;this.cues=Collections.unmodifiableList(cues);this.timed=timed;}
     static VoiceSegments parse(byte[] packet,int samples)throws IOException{
-        if(packet==null||packet.length<8||packet.length>70000||samples<1600||samples>960000)throw new IOException("Paquet Whisper invalide");
+        if(packet==null||packet.length<8||packet.length>70000||samples<1600||samples>9600000)throw new IOException("Paquet Whisper invalide");
         ByteBuffer b=ByteBuffer.wrap(packet);
         if(b.getInt()!=0x4e565431)throw new IOException("Version Whisper invalide");
         int count=b.getInt();if(count<0||count>200)throw new IOException("Nombre de segments invalide");
