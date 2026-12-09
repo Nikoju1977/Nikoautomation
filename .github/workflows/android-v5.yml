@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC25 Adaptive Transcode, validation Android 13
+name: Code Mode X Pro — RC26 Craft Mesh, validation Android 13
 on:
   push:
-    branches: [android-rc25-adaptive-transcode]
+    branches: [android-rc26-craft-mesh]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc25-adaptive-transcode-apk
+  group: android-rc26-craft-mesh-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc25-adaptive-transcode'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc26-craft-mesh'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -41,6 +41,7 @@ jobs:
           cargo test --offline --manifest-path app/src/main/rust/craft-sniff/Cargo.toml
           cargo test --offline --manifest-path app/src/main/rust/craft-audio-resample/Cargo.toml
           cargo test --offline --manifest-path app/src/main/rust/craft-jpeg-probe/Cargo.toml
+          cargo fetch --locked --manifest-path app/src/main/rust/Cargo.toml
           cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
       - name: Tests Python, Java et JS
         run: |

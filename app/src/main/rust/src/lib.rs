@@ -35,3 +35,5 @@ mod tests{
 mod audio;
 
 mod image;
+
+mod mesh;

@@ -232,6 +232,21 @@ public class MainActivity extends Activity {
             final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-sauvegarde.zip","application/zip",true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Sauvegarde échouée : "+e.getMessage();filesBusy=false;}});
     }
+    private void convertMesh(java.io.File source,String from,String to){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard resources=new ResourceGuard(this);
+        try{if(resources.snapshot(0).getInt("threads")<1){filesMessage="Ressources insuffisantes";return;}}
+        catch(Exception e){filesMessage="Mesure des ressources indisponible";return;}
+        filesBusy=true;filesMessage="Conversion géométrique Craft Mesh";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-mesh-","."+to,getCacheDir());
+            CraftMesh.convert(source,f,from,to,()->{try{return destroyed||resources.snapshot(0).getInt("threads")<1;}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Conversion annulée");
+            final java.io.File result=f;filesMessage="Maillage vérifié ; choisir la destination";
+            String mime="glb".equals(to)?"model/gltf-binary":"stl".equals(to)?"model/stl":"model/obj";
+            runOnUiThread(()->chooseDestination(result,"niko-mesh."+to,mime,true));
+        }catch(Exception e){if(f!=null)f.delete();filesMessage="Conversion 3D échouée : "+e.getMessage();filesBusy=false;}});
+    }
     private void transcodeVideo(java.io.File source,String codec,int profile,int quality){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard resources=new ResourceGuard(this);
@@ -343,6 +358,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/convert-mesh")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);String from=args.getString("from"),to=args.getString("to");
+                    if(args.length()!=3||!CraftMesh.output(to))throw new IllegalArgumentException("Paramètres 3D invalides");
+                    CraftMesh.kind(from);
+                    java.io.File source=inbox.payload(args.getString("id"));
+                    runOnUiThread(()->convertMesh(source,from,to));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/video-plan")||path.equals("/api/inbox/transcode-video")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();

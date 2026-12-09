@@ -57,3 +57,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.VideoTranscodeTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-video-transcode.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-video-transcode.txt
 echo 'PASS: actual adaptive resize H.264 and HEVC to H.264 transcode on Android.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.CraftMeshTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft-mesh.txt
+grep -Fq 'OK (1 test)' /tmp/niko-craft-mesh.txt
+echo 'PASS: actual Craft Rust JNI OBJ/STL/PLY/GLB geometry conversion.'
