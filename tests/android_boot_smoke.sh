@@ -2,6 +2,7 @@
 set -euo pipefail
 pkg=fr.studioniko.automation.qwen
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb logcat -c
 adb shell am start -W -n "$pkg/fr.studioniko.automation.MainActivity"
 ready=0
 for i in $(seq 1 60); do
@@ -10,7 +11,15 @@ for i in $(seq 1 60); do
   if grep -Fq 'PYTHON · LOCAL' /tmp/niko-v5.xml && grep -Fq 'Moteur natif prêt' /tmp/niko-v5.xml; then ready=1;break;fi
   sleep 3
 done
-if [ "$ready" != 1 ]; then cat /tmp/niko-v5.xml || true; adb logcat -d -t 200; exit 1;fi
+if [ "$ready" != 1 ]; then
+  echo 'FAIL: expected startup UI never became ready'
+  cat /tmp/niko-v5.xml || true
+  adb shell pidof "$pkg" || true
+  adb shell dumpsys activity exit-info "$pkg" || true
+  adb logcat -b crash -d -v threadtime || true
+  adb logcat -d -v threadtime -s AndroidRuntime:E Niko:V NikoNative:V libc:E ActivityManager:I ActivityTaskManager:I || true
+  exit 1
+fi
 # No adb model injection: test the bundled model prepared at first launch.
 adb shell am force-stop "$pkg"
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -116,4 +125,4 @@ echo 'PASS: actual Android snapshot recovery into isolated workspace, switch and
 adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.VoiceEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-voice.txt
 grep -Fq 'OK (1 test)' /tmp/niko-voice.txt
-echo 'PASS: actual French Whisper inference, cancellation before load and corrupt-model rejection.'
+echo 'PASS: actual French Whisper inference, native timestamp validation, SRT/VTT export, cancellation and corrupt-model rejection.'
