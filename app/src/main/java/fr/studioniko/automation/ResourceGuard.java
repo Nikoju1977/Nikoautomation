@@ -19,7 +19,7 @@ final class ResourceGuard {
         PowerManager power=context.getSystemService(PowerManager.class);
         int thermal=Build.VERSION.SDK_INT>=29?power.getCurrentThermalStatus():-1;
         boolean powerSave=power.isPowerSaveMode();
-        long ram=m.availMem/1048576; ResourcePolicy.Decision d=ResourcePolicy.decide(ram,m.lowMemory,battery,charging,thermal,Runtime.getRuntime().availableProcessors(),modelMiB,powerSave);
-        return new JSONObject().put("availableMiB",ram).put("totalMiB",m.totalMem/1048576).put("lowMemory",m.lowMemory).put("battery",battery).put("thermal",thermal).put("charging",charging).put("powerSave",powerSave).put("threads",d.threads).put("reason",d.reason);
+        long ram=m.availMem/1048576; ResourcePolicy.Decision d=ResourcePolicy.decideWithPhysicalCap(m.totalMem/1048576,ram,m.lowMemory,battery,charging,thermal,Runtime.getRuntime().availableProcessors(),modelMiB,powerSave);
+        return new JSONObject().put("availableMiB",ram).put("totalMiB",m.totalMem/1048576).put("physicalModelBudgetMiB",ResourcePolicy.physicalModelBudgetMiB(m.totalMem/1048576)).put("lowMemory",m.lowMemory).put("battery",battery).put("thermal",thermal).put("charging",charging).put("powerSave",powerSave).put("threads",d.threads).put("reason",d.reason);
     }catch(Exception e){throw new IllegalStateException("Mesure des ressources indisponible",e);}}
 }

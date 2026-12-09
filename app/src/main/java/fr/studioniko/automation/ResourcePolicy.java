@@ -5,6 +5,23 @@ final class ResourcePolicy {
         final int threads; final String reason;
         Decision(int threads,String reason){this.threads=threads;this.reason=reason;}
     }
+    // Android balanced physical cap adapted from OGAM memoryBudget.ts (MIT).
+    // See third_party/ogam/LICENSE and docs/OGAM_INTEGRATION.md.
+    // No aggressive mode, no override, and no credit for hypothetical reclaimable RAM.
+    static long physicalModelBudgetMiB(long totalMiB) {
+        if(totalMiB<=1500)return 0;
+        int percent=totalMiB<=4096?50:totalMiB<=8192?60:70;
+        long share=(totalMiB/100)*percent+((totalMiB%100)*percent)/100;
+        return Math.min(share,totalMiB-1500);
+    }
+    static Decision decideWithPhysicalCap(long totalMiB,long availableMiB,boolean lowMemory,int battery,boolean charging,int thermal,int cores,long modelMiB,boolean powerSave) {
+        Decision live=decide(availableMiB,lowMemory,battery,charging,thermal,cores,modelMiB,powerSave);
+        if(live.threads==0||modelMiB==0)return live;
+        // The extra 512 MiB is the existing estimate for context/native overhead,
+        // not a measured peak; enforce both live RAM and physical limits.
+        if(modelMiB+512>physicalModelBudgetMiB(totalMiB))return new Decision(0,"Budget physique du modèle dépassé");
+        return live;
+    }
     /** Round actual GGUF size up; avoid integer overflow. */
     static long modelMiB(long bytes) {
         if(bytes<=0)throw new IllegalArgumentException("Modèle vide");
