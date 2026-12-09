@@ -142,8 +142,19 @@ jobs:
           build_apk() {
             local log attempt
             log="$(mktemp "$RUNNER_TEMP/niko-gradle.XXXXXX.log")"
+            local -a endpoints=(
+              'https://repo.maven.apache.org/maven2/'
+              'https://maven-central.storage-download.googleapis.com/maven2/'
+              'https://repo1.maven.org/maven2/'
+            )
             for attempt in 1 2 3; do
-              if gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$log"; then
+              export NIKO_CHAQUOPY_MAVEN="${endpoints[$((attempt-1))]}"
+              echo "Chaquopy source: $NIKO_CHAQUOPY_MAVEN"
+              local path='com/chaquo/python/gradle/16.1.0/gradle-16.1.0.pom'
+              if ! curl --fail --silent --show-error --location --connect-timeout 10 --max-time 25 -o /dev/null "${NIKO_CHAQUOPY_MAVEN}${path}"; then
+                echo "::warning::Chaquopy POM probe failed at selected endpoint; Gradle will report resolution status."
+              fi
+              if gradle --no-daemon --refresh-dependencies --info :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$log"; then
                 rm -f -- "$log"
                 return 0
               fi
@@ -151,7 +162,7 @@ jobs:
                 rm -f -- "$log"
                 return 1
               fi
-              echo "::warning::Chaquopy Maven resolution failed (attempt $attempt/3); retrying only this dependency failure."
+              echo "::warning::Chaquopy Maven resolution failed (attempt $attempt/3); switching to the next allowlisted Maven Central endpoint."
               sleep "$((attempt * 15))"
             done
           }
