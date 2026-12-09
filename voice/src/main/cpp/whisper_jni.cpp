@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#include <android/log.h>
+#include "voice_window.h"
 struct Cancel {
     JavaVM * vm;
     jobject callback;
@@ -55,17 +57,22 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_voice_Whis
         int totalSegments=0;
         for(int offset=0;offset<total;){
             if(abort_run(&cancel))return nullptr;
-            const int remaining=total-offset;
-            int n=std::min(960000,remaining);
-            // Keep the final window >= 0.1 s, with offsets on the 10 ms grid.
-            if(remaining>960000&&remaining-960000<1600)n=958400;
+            const int n=niko_voice::next_window(total,offset);
+            if(n<=0)return nullptr;
             auto chunk=static_cast<jfloatArray>(env->CallObjectMethod(reader,read,offset,n));
             if(env->ExceptionCheck()||!chunk)return nullptr;
             if(env->GetArrayLength(chunk)!=n){env->DeleteLocalRef(chunk);return nullptr;}
             std::vector<float> pcm(n);env->GetFloatArrayRegion(chunk,0,n,pcm.data());env->DeleteLocalRef(chunk);
             if(env->ExceptionCheck())return nullptr;
             for(float v:pcm)if(!std::isfinite(v)||v<-1||v>1)return nullptr;
-            if(abort_run(&cancel)||whisper_full(ctx.get(),p,pcm.data(),n)!=0||abort_run(&cancel))return nullptr;
+            if(abort_run(&cancel))return nullptr;
+            if(niko_voice::digital_silence(pcm.data(),pcm.size())){
+                __android_log_print(ANDROID_LOG_INFO,"NikoVoice","Skipped exact zero PCM window at sample %d, length %d",offset,n);
+                offset+=n;continue;
+            }
+            __android_log_print(ANDROID_LOG_INFO,"NikoVoice","Whisper window start sample=%d length=%d",offset,n);
+            if(whisper_full(ctx.get(),p,pcm.data(),n)!=0||abort_run(&cancel))return nullptr;
+            __android_log_print(ANDROID_LOG_INFO,"NikoVoice","Whisper window completed sample=%d length=%d",offset,n);
             const int count=whisper_full_n_segments(ctx.get());
             if(count<0||count>200-totalSegments)return nullptr;
             for(int i=0;i<count;++i){
