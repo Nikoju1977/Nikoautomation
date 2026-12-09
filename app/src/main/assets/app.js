@@ -307,3 +307,14 @@ $('voiceStart').onclick=async()=>{if(aiBusy||fileBusy)return;try{const model=$('
 $('voiceCancel').onclick=async()=>{try{await api('/api/voice/cancel');$('voiceOutput').textContent='Annulation demandée.';}catch(e){$('voiceOutput').textContent=e.message;}};
 $('voiceRead').onclick=async()=>{try{const r=await api('/api/voice/status');$('voiceOutput').textContent=!r.available?'Whisper natif indisponible':r.state==='done'?(r.text||'[Aucune parole détectée]'):r.state;}catch(e){$('voiceOutput').textContent=e.message;}};
 $('voiceModel').onchange=fileButtons;
+
+(function(){
+  let output="";
+  const read=()=>({subject:$('cineSubject').value,camera:$('cineCamera').value,lens:$('cineLens').value,focal:$('cineFocal').value,aperture:$('cineAperture').value,ratio:$('cineRatio').value,light:$('cineLight').value,move:$('cineMove').value});
+  $('cineFocal').value='35';$('cineAperture').value='f/4';
+  function render(work){output="";$('cineExport').disabled=true;try{output=work();$('cineResult').textContent=output;$('cineExport').disabled=false;}catch(e){$('cineResult').textContent=e.message;}}
+  $('cineCompile').onclick=()=>render(()=>NikoCinema.compile(read()));
+  $('cinePlan').onclick=()=>render(()=>{const shots=$('cineShots').value.split(/\r?\n/).filter(x=>x.trim()).map(line=>{const i=line.indexOf('|');if(i<1||!/^\d+$/.test(line.slice(0,i).trim()))throw Error('Format : secondes | description');return {seconds:Number(line.slice(0,i).trim()),description:line.slice(i+1).trim()};});return NikoCinema.shotSheet(read(),shots);});
+  for(const id of ["cineSubject","cineCamera","cineLens","cineFocal","cineAperture","cineRatio","cineLight","cineMove","cineShots"]){$(id).addEventListener("input",()=>{output="";$("cineExport").disabled=true;$("cineResult").textContent="Réglages modifiés : recalculer.";});$(id).addEventListener("change",()=>{output="";$("cineExport").disabled=true;});}
+  $('cineExport').onclick=()=>{if(!output)return;$('exportFormat').value='txt';if($('exportFormat').value!=='txt'){ $('cineResult').textContent='Export TXT indisponible';return;}$('exportInput').value=output;fileButtons();$('exportInput').scrollIntoView({block:'center'});};
+})();
