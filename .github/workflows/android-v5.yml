@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC50 Long Voice qualification Android 13
+name: Code Mode X Pro — RC53 Voice Repair qualification Android 13
 on:
   push:
-    branches: [android-rc50-long-voice]
+    branches: [android-rc53-voice-repair]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -16,11 +16,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc50-long-voice-apk
+  group: android-rc53-voice-repair-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc50-long-voice'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc53-voice-repair'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -71,6 +71,8 @@ jobs:
           node --check app/src/main/assets/cinema.js
           node tests/cinema.test.js
           node tests/voice-timing.test.js
+          c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
+          "$RUNNER_TEMP/niko-voice-window-test"
           bash tests/check_java.sh
           bash tests/check_progress.sh
           bash -n tests/android_boot_smoke.sh
@@ -236,7 +238,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='26'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='29'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
