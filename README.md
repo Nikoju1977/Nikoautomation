@@ -1,3 +1,9 @@
+# NIKOautomation — Code Mode X Pro Mobile
+
+**État actuel : RC42, branche de préparation.** Le runtime est celui de la RC41 (5.11.0-rc41). Voir [matrice d'acceptation et qualification physique](QUALIFICATION_RC42.md), [RC41](RC41_STATUS.md) et [Superpowers RC42](RC42_STATUS.md). Les documents historiques ci-dessous ne décrivent pas l'état actuel et sont conservés pour traçabilité. Pas de release finale ni de validation physique démontrée.
+
+---
+
 # NIKOautomation — Code Mode X Pro Mobile · candidat 5.8.0-rc1
 
 **Sources candidates, pas un APK final.** Voir [cahier des charges final](CAHIER_DES_CHARGES_FINAL.md), [plan qualité](PLAN_QUALITE.md) et [rapport candidat](VALIDATION_RC1.txt). Cette version ajoute le dépôt de fichiers, les exports et le MCP local, le catalogue multi-LLM et la politique de ressources. Les notes historiques ci-dessous décrivent la base 5.6.1 et ne prouvent pas que la RC1 est validée sur Android.
