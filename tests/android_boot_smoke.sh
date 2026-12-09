@@ -45,7 +45,7 @@ echo 'PASS: Android streaming audio decode, FLAC PCM16 round trip and compressed
 
 adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.CraftImageTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft-image.txt
-grep -Fq 'OK (3 tests)' /tmp/niko-craft-image.txt
+grep -Fq 'OK (4 tests)' /tmp/niko-craft-image.txt
 echo 'PASS: actual Android photo conversion, transparency, resize and Craft JPEG EXIF.'
 
 adb shell am force-stop "$pkg"
