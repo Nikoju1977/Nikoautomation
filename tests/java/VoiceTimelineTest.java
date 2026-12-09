@@ -14,6 +14,10 @@ public final class VoiceTimelineTest {
         t=new VoiceTimeline();t.observe(Long.MIN_VALUE,16000,1600);check(!t.measured());
         t=new VoiceTimeline();t.observe(0,16000,0);check(!t.measured());
         t=new VoiceTimeline();t.observe(0,16000,9600001);check(!t.measured());
-        System.out.println("VoiceTimeline: 12 checks PASS");
+        t=new VoiceTimeline();t.observe(-1,16000,1600);check(!t.measured());
+        t.observe(100000,16000,1600);check(!t.measured());
+        t=new VoiceTimeline();t.observe(0,48000,480);t.observe(0,48000,480);check(t.discontinuities()==1&&!t.continuous());
+        t=new VoiceTimeline();for(int i=0;i<1000;i++)t.observe(i*1024L*1000000/44100,44100,1024);check(t.continuous()&&t.maxDeviationUs()==0);
+        System.out.println("VoiceTimeline: 16 checks PASS");
     }
 }
