@@ -42,9 +42,9 @@ public class MainActivity extends Activity {
     private volatile boolean filesBusy=false;
     private volatile String neuralReport="";
     private volatile String documentReport="";
-    private volatile String voiceText="",voiceState="idle";
+    private volatile String voiceResult="",voiceState="idle";
     private final java.util.concurrent.atomic.AtomicBoolean voiceCancel=new java.util.concurrent.atomic.AtomicBoolean();
-    private void startVoice(java.io.File model,java.io.File audio,boolean translate)throws Exception{
+    private void startVoice(java.io.File model,java.io.File audio,String modelId,String audioId,boolean translate)throws Exception{
         synchronized(ai){
             if(destroyed||switchingWorkspace||filesBusy||filePickerOpen||functionalDialog!=null||pendingExport!=null||ai.busy())throw new IllegalStateException("Opération incompatible en cours");
             if(!VoiceEngine.available())throw new IOException("Whisper natif indisponible");
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
             // Tiny model file size is not the whole footprint: reserve 512 MiB estimated engine working set.
             int threads=guard.snapshot(512).getInt("threads");
             if(threads<1)throw new IOException("Ressources insuffisantes");
-            filesBusy=true;voiceCancel.set(false);voiceText="";voiceState="running";filesMessage="Transcription Whisper locale";
+            filesBusy=true;voiceCancel.set(false);voiceResult="";voiceState="running";filesMessage="Transcription Whisper locale";
             try{init.execute(()->{
                 final long start=android.os.SystemClock.elapsedRealtime();
                 java.util.function.BooleanSupplier stop=new java.util.function.BooleanSupplier(){
@@ -64,10 +64,13 @@ public class MainActivity extends Activity {
                         return voiceCancel.get();
                     }
                 };
-                try{String result=VoiceEngine.run(model,audio,threads,translate,stop);
+                try{VoiceSegments result=VoiceEngine.runTimed(model,audio,threads,translate,stop);
                     if(stop.getAsBoolean())throw new IOException("Transcription annulée");
-                    voiceText=result;voiceState="done";filesMessage="Transcription terminée";
-                }catch(Exception|LinkageError e){voiceText="";voiceState=voiceCancel.get()?"cancelled":"error";filesMessage="Whisper : "+e.getMessage();}
+                    org.json.JSONArray cues=new org.json.JSONArray();
+                    for(VoiceSegments.Cue cue:result.cues)cues.put(new JSONObject().put("start_ms",cue.startMs).put("end_ms",cue.endMs).put("text",cue.text));
+                    voiceResult=new JSONObject().put("text",result.text).put("timed",result.timed).put("cues",cues).put("audio",audioId).put("model",modelId).put("translate",translate).toString();
+                    voiceState="done";filesMessage="Transcription terminée";
+                }catch(Exception|LinkageError e){voiceResult="";voiceState=voiceCancel.get()?"cancelled":"error";filesMessage="Whisper : "+e.getMessage();}
                 finally{filesBusy=false;}
             });}catch(RuntimeException e){filesBusy=false;voiceState="error";throw e;}
         }
@@ -355,7 +358,7 @@ public class MainActivity extends Activity {
             .setMessage(("recovered".equals(choice)?"Ouvrir les projets et documents restaurés.":"Revenir à l’espace original.")+" Les deux espaces restent conservés. L’application recharge son interface ; exporte d’abord tout projet en cours de modification.")
             .setNegativeButton("Annuler",null).setPositiveButton("Changer d’espace",(dialog,which)->{
                 if(destroyed||filesBusy||filePickerOpen||ai.busy()||functionalDialog!=null||pendingExport!=null)return;
-                filesBusy=true;switchingWorkspace=true;
+                filesBusy=true;switchingWorkspace=true;voiceState="idle";voiceResult="";
                 init.execute(()->{try{
                     backend.callAttr("select_recovery",getFilesDir().getAbsolutePath(),choice);
                     runOnUiThread(()->{if(!destroyed)recreate();});
@@ -521,7 +524,9 @@ public class MainActivity extends Activity {
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
                 if(path.equals("/api/voice/status")){
-                    return new JSONObject().put("status",200).put("value",new JSONObject().put("available",VoiceEngine.available()).put("state",voiceState).put("text",voiceText)).toString();
+                    String state=voiceState,result=voiceResult;
+                    JSONObject value="done".equals(state)&&!result.isEmpty()?new JSONObject(result):new JSONObject().put("text","").put("timed",false).put("cues",new org.json.JSONArray());
+                    return new JSONObject().put("status",200).put("value",value.put("available",VoiceEngine.available()).put("state",state)).toString();
                 }
                 if(path.equals("/api/voice/cancel")){
                     voiceCancel.set(true);
@@ -534,7 +539,7 @@ public class MainActivity extends Activity {
                     String model=a.getString("model"),audio=a.getString("audio");
                     if(!model.matches("[a-f0-9]{32}")||!audio.matches("[a-f0-9]{32}")||model.equals(audio))throw new IllegalArgumentException("Choisir deux fichiers distincts");
                     boolean translate=a.getBoolean("translate");
-                    runOnUiThread(()->{try{if(inbox==null)throw new IllegalStateException("Dépôt indisponible");startVoice(inbox.payload(model),inbox.payload(audio),translate);}catch(Exception|LinkageError e){filesMessage="Whisper : "+e.getMessage();if(!"running".equals(voiceState)){voiceText="";voiceState="error";}}});
+                    runOnUiThread(()->{try{if(inbox==null)throw new IllegalStateException("Dépôt indisponible");startVoice(inbox.payload(model),inbox.payload(audio),model,audio,translate);}catch(Exception|LinkageError e){filesMessage="Whisper : "+e.getMessage();if(!"running".equals(voiceState)){voiceResult="";voiceState="error";}}});
                     return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
                 }
                 if(path.equals("/api/inbox/document-report")){
