@@ -48,6 +48,12 @@ public class DataArchiveTest {
         JSONObject summary=envelope.getJSONObject("value").getJSONObject("summary");
         assertEquals(85,summary.getInt("registered"));assertEquals(55,summary.getInt("operational"));
         assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(34,summary.getInt("creation"));
+        String cues="[{\"start_ms\":0,\"end_ms\":1500,\"text\":\"Bonjour Niko\"}]";
+        assertEquals("1\n00:00:00,000 --> 00:00:01,500\nBonjour Niko\n\n",new String(bridge.callAttr("create_file","srt",cues).toJava(byte[].class),StandardCharsets.UTF_8));
+        assertEquals("WEBVTT\n\n00:00:00.000 --> 00:00:01.500\nBonjour Niko\n\n",new String(bridge.callAttr("create_file","vtt",cues).toJava(byte[].class),StandardCharsets.UTF_8));
+        assertArrayEquals(new byte[]{80,52,10,51,32,49,10,(byte)160},bridge.callAttr("create_file","pbm","{\"width\":3,\"height\":1,\"samples\":[1,0,1]}").toJava(byte[].class));
+        assertArrayEquals(new byte[]{80,53,10,49,32,49,10,50,53,53,10,(byte)200},bridge.callAttr("create_file","pgm","{\"width\":1,\"height\":1,\"samples\":[200]}").toJava(byte[].class));
+        assertArrayEquals(new byte[]{80,54,10,49,32,49,10,50,53,53,10,(byte)255,0,0},bridge.callAttr("create_file","ppm","{\"width\":1,\"height\":1,\"samples\":[255,0,0]}").toJava(byte[].class));
         for(String fmt:new String[]{"tar","tar.xz","tar.bz2"}){
             byte[] data=bridge.callAttr("create_file",fmt,"{\"note.txt\":\"Studio Niko\"}").toJava(byte[].class);
             assertEquals(1,read(inbox,bridge,data,fmt).getInt("filesVerified"));
