@@ -308,7 +308,7 @@ $('recoveryActivate').onclick=()=>recoverySwitch('recovered');$('recoveryOrigina
 $('voiceStart').onclick=async()=>{if(aiBusy||fileBusy)return;resetVoiceCaptions();try{const model=$('voiceModel').value,audio=$('fileList').value;if(!model||!audio||model===audio)throw new Error('Choisir le modèle et le fichier audio ou vidéo.');await api('/api/voice/transcribe',{model,audio,translate:$('voiceTranslate').checked});$('voiceOutput').textContent='Transcription en cours…';}catch(e){$('voiceOutput').textContent=e.message;}};
 $('voiceCancel').onclick=async()=>{resetVoiceCaptions();try{await api('/api/voice/cancel');$('voiceOutput').textContent='Annulation demandée.';}catch(e){$('voiceOutput').textContent=e.message;}};
 function voiceMatches(r){return r&&r.available&&r.state==='done'&&r.audio===$('fileList').value&&r.model===$('voiceModel').value&&r.translate===$('voiceTranslate').checked;}
-function voiceCaptionButtons(){const enabled=voiceCaptionReady&&!fileBusy&&!aiBusy;$('voiceSrt').disabled=!enabled;$('voiceVtt').disabled=!enabled;}
+function voiceCaptionButtons(){const enabled=voiceCaptionReady&&!fileBusy&&!aiBusy;$('voiceOffset').disabled=!enabled;$('voiceSrt').disabled=!enabled;$('voiceVtt').disabled=!enabled;}
 function voiceTimingLabel(r){
     const t=r&&r.timing;
     if(!t)return 'Origine temporelle non documentée : vérifier le calage.';
@@ -316,9 +316,22 @@ function voiceTimingLabel(r){
     if(t.clock!=='decoded-pcm'||t.measured!==true||!Number.isFinite(t.firstPtsUs)||!Number.isFinite(t.maxDeviationUs)||!Number.isInteger(t.discontinuities))return 'Chronologie du média non vérifiée : calage manuel nécessaire.';
     return 'Origine PCM décodé : premier PTS '+(t.firstPtsUs/1000).toFixed(1)+' ms ; écart maximal '+(t.maxDeviationUs/1000).toFixed(1)+' ms ; '+t.discontinuities+' blocs hors tolérance de 50 ms. Synchronisation vidéo non certifiée.';
 }
-function resetVoiceCaptions(){voiceCaptionReady=false;$('voiceTiming').textContent='';voiceCaptionButtons();}
+function resetVoiceCaptions(){voiceCaptionReady=false;$('voiceOffset').value='0';$('voiceTiming').textContent='';voiceCaptionButtons();}
 $('voiceRead').onclick=async()=>{resetVoiceCaptions();try{const r=await api('/api/voice/status');if(r.state==='done'&&!voiceMatches(r))throw Error('Résultat associé à une autre sélection.');$('voiceOutput').textContent=!r.available?'Whisper natif indisponible':r.state==='done'?(r.text||'[Aucune parole détectée]'):r.state;if(voiceMatches(r))$('voiceTiming').textContent=voiceTimingLabel(r);voiceCaptionReady=voiceMatches(r)&&r.timed===true&&Array.isArray(r.cues)&&r.cues.length>0&&r.cues.length<=200;voiceCaptionButtons();}catch(e){$('voiceOutput').textContent=e.message;}};
-async function prepareVoiceCaptions(fmt){try{if(!voiceCaptionReady||fileBusy||aiBusy)return;const r=await api('/api/voice/status');if(!voiceMatches(r)||r.timed!==true||!Array.isArray(r.cues)||r.cues.length<1||r.cues.length>200||fileBusy||aiBusy)throw Error('Segments horodatés indisponibles pour cette sélection.');const text=JSON.stringify(r.cues);if(text.length>80000||!['srt','vtt'].includes(fmt))throw Error('Export hors limites');$('exportFormat').value=fmt;$('exportInput').value=text;$('voiceTiming').textContent=voiceTimingLabel(r);$('fileStatus').textContent='Sous-titres préparés. Créer le fichier pour choisir la destination.';fileButtons();}catch(e){resetVoiceCaptions();$('voiceOutput').textContent=e.message;}}
+function shiftVoiceCues(cues,value){
+    if(typeof value!=='string'||! /^-?\d+$/.test(value))throw Error('Décalage entier requis');
+    const shift=Number(value);
+    if(!Number.isSafeInteger(shift)||Math.abs(shift)>86399999||!Array.isArray(cues)||cues.length<1||cues.length>200)throw Error('Paramètres hors limites');
+    let previous=0;
+    return cues.map(c=>{
+        if(!c||!Number.isSafeInteger(c.start_ms)||!Number.isSafeInteger(c.end_ms)||c.start_ms<previous||c.end_ms<=c.start_ms||c.end_ms>86399999||typeof c.text!=='string')throw Error('Segments invalides');
+        previous=c.end_ms;
+        const start=c.start_ms+shift,end=c.end_ms+shift;
+        if(start<0||end>86399999)throw Error('Décalage hors chronologie : aucun segment supprimé');
+        return {start_ms:start,end_ms:end,text:c.text};
+    });
+}
+async function prepareVoiceCaptions(fmt){try{if(!voiceCaptionReady||fileBusy||aiBusy)return;const r=await api('/api/voice/status');if(!voiceMatches(r)||r.timed!==true||!Array.isArray(r.cues)||r.cues.length<1||r.cues.length>200||fileBusy||aiBusy)throw Error('Segments horodatés indisponibles pour cette sélection.');const text=JSON.stringify(shiftVoiceCues(r.cues,$('voiceOffset').value));if(text.length>80000||!['srt','vtt'].includes(fmt))throw Error('Export hors limites');$('exportFormat').value=fmt;$('exportInput').value=text;$('voiceTiming').textContent=voiceTimingLabel(r);$('fileStatus').textContent='Sous-titres préparés. Créer le fichier pour choisir la destination.';fileButtons();}catch(e){$('voiceOutput').textContent=e.message;}}
 $('voiceSrt').onclick=()=>prepareVoiceCaptions('srt');
 $('voiceVtt').onclick=()=>prepareVoiceCaptions('vtt');
 for(const id of ['fileList','voiceModel','voiceTranslate'])$(id).addEventListener('change',resetVoiceCaptions);
