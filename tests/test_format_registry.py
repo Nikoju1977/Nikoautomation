@@ -25,14 +25,17 @@ class RegistryTests(unittest.TestCase):
     def test_counts_and_coverage(self):
         r=registry();rows={x['id']:x for x in r['formats']};s=r['summary']
         self.assertEqual(len(rows),len(r['formats']))
-        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(85,55,30,34,45))
+        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(87,60,27,39,40))
         self.assertEqual(set(FORMATS),{k for k,v in rows.items() if any(o['kind']=='create' for o in v['operations'])})
         self.assertTrue(DOCUMENT|DATA <= set(rows))
         self.assertEqual(DATA,{k for k,v in rows.items() if any(o['kind']=='analyze' for o in v['operations'])})
         for alias,canonical in ALIASES.items():
             self.assertNotIn(alias,rows);self.assertIn(alias,rows[canonical]['aliases'])
-        for fmt in ('rar','7z','fbx','exe','sqlite','tif'):
+        for fmt in ('rar','7z','fbx','exe','sqlite'):
             self.assertEqual(rows[fmt]['tier'],'signature-only');self.assertEqual(rows[fmt]['operations'],[])
+        for fmt in ('tga','tif','qoi','ico','xbm'):
+            self.assertEqual(rows[fmt]['tier'],'operational')
+            self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create'])
         self.assertTrue(any(o['conditional'] for o in rows['heic']['operations']))
         self.assertFalse(any(o['kind']=='convert-out' for o in rows['mp3']['operations']))
         self.assertFalse(any(o['kind']=='read' for o in rows['pdf']['operations']))
