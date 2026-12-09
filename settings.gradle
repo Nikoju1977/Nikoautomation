@@ -34,3 +34,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'Nikoautomation'
 include ':app'
+include ':voice'
