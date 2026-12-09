@@ -90,6 +90,7 @@ def registry():
         if fmt in TEXT:add('read','FileInbox','UTF-8 brut, 16 000 caractères maximum ; aucune exécution')
         if fmt in DOCUMENT:add('read','DocumentEngine','Texte / cellules / diapositives uniquement ; 16 Mio')
         if fmt in DATA:add('analyze','DataArchiveEngine','Profilage ou contrôle d’intégrité, sans extraction sur disque')
+        if fmt in {'tga','tif','qoi'}:add('convert-in','ExtendedRaster / CraftImage','RGB8 opaque, sous-ensemble strict, 4 MP et 21 Mo ; JPEG/PNG/WebP',True)
         if fmt in {'pbm','pgm','ppm'}:add('convert-in','NetpbmImage / CraftImage','P4/P5/P6 binaire, 8 bits max, 4 MP, 13 Mo ; JPEG/PNG/WebP',True)
         if fmt in IMAGE:add('convert-in','CraftImage','Image fixe compatible ; sortie JPEG/PNG/WebP ; 32 Mio',True)
         if fmt in {'jpg','png','webp'}:add('convert-out','CraftImage','JPEG, PNG ou WebP lossless ; limites image',True)
