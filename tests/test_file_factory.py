@@ -28,6 +28,10 @@ class ExportTests(unittest.TestCase):
                 elif key=='mid':self.assertEqual([x.note for t in mido.MidiFile(file=io.BytesIO(b)).tracks for x in t if x.type=='note_on'],[60,64,67,72])
                 elif key=='wav':
                     with wave.open(io.BytesIO(b)) as w:self.assertEqual(w.getnframes(),88200);self.assertEqual(w.getframerate(),44100)
+                elif key in ('pbm','pgm','ppm'):
+                    with Image.open(io.BytesIO(b)) as image:image.load();self.assertEqual(image.size,(json.loads(f['example'])['width'],json.loads(f['example'])['height']))
+                elif key in ('srt','vtt'):
+                    self.assertIn('Bonjour Niko',b.decode('utf-8'));self.assertEqual(b.count(b' --> '),2)
                 elif key=='png':
                     with Image.open(io.BytesIO(b)) as image:image.verify()
                 elif key=='svg':self.assertTrue(ET.fromstring(b).tag.endswith('svg'))
