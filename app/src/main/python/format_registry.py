@@ -74,6 +74,8 @@ MESH = frozenset(('obj','stl','ply','gltf','glb'))
 ALIASES = {'jpeg':'jpg','tiff':'tif','aif':'aiff','midi':'mid','heif':'heic','tgz':'tar.gz','tbz2':'tar.bz2','txz':'tar.xz'}
 FAMILIES = {'txt':'Document','md':'Document','html':'Document','docx':'Document','odt':'Document','pptx':'Document','odp':'Document','xlsx':'Data','ods':'Data','json':'Data','jsonl':'Data','csv':'Data','tsv':'Data','py':'Source','js':'Source','css':'Source','sql':'Source','svg':'Image','obj':'Model','stl':'Model','gltf':'Model','tar.gz':'Archive','tar.xz':'Archive','tar.bz2':'Archive'}
 
+FAMILIES.update({'srt':'Document','vtt':'Document','pbm':'Image','pgm':'Image','ppm':'Image'})
+
 def registry():
     ids=set(SIGNATURES)|set(CREATE)|DOCUMENT|DATA|TEXT|IMAGE|PCM|STREAM|VIDEO|MESH
     rows=[]
