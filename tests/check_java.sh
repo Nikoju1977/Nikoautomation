@@ -30,3 +30,6 @@ java -cp "$out" fr.studioniko.automation.VoiceLongWavTest
 
 javac --release 8 -encoding UTF-8 -d "$out" app/src/main/java/fr/studioniko/automation/VoicePcm.java tests/java/VoicePcmTest.java
 java -cp "$out" fr.studioniko.automation.VoicePcmTest
+
+javac --release 8 -encoding UTF-8 -d "$out" app/src/main/java/fr/studioniko/automation/VoiceTimeline.java tests/java/VoiceTimelineTest.java
+java -cp "$out" fr.studioniko.automation.VoiceTimelineTest
