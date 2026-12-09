@@ -16,7 +16,7 @@ public class NeuralEngineTest{
         Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
         for(String provider:new String[]{"cpu","auto"}){
             JSONObject r=NeuralEngine.selfTest(ctx,provider,resources(2,2000,0),()->false);
-            assertTrue(r.getBoolean("ok"));assertEquals("1.20.1",r.getString("version"));
+            assertTrue(r.getBoolean("ok"));assertEquals("1.20.0",r.getString("version"));
             assertEquals(4.0,r.getJSONArray("floatOutput").getDouble(0),0.001);
             assertEquals(6.0,r.getJSONArray("quantOutput").getDouble(1),0.001);
             assertFalse(r.getBoolean("hardwareVerified"));
