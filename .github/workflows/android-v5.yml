@@ -1,9 +1,11 @@
-name: Code Mode X Pro — RC38 Secure Recovery, validation Android 13
+name: Code Mode X Pro — RC41 Consolidated qualification Android 13
 on:
   push:
-    branches: [android-rc38-secure-recovery]
+    branches: [android-rc41-cinema]
     paths:
       - 'app/**'
+      - 'voice/**'
+      - 'tools/**'
       - 'tests/**'
       - 'build.gradle'
       - 'settings.gradle'
@@ -14,11 +16,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc38-secure-recovery-apk
+  group: android-rc41-cinema-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc38-secure-recovery'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc41-cinema'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -130,6 +132,18 @@ jobs:
           set -euo pipefail
           curl --fail --location --retry 3 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx' -o app/src/main/assets/neural/depth-small.onnx
           echo 'fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d  app/src/main/assets/neural/depth-small.onnx' | sha256sum --check
+      - name: Préparer un échantillon vocal français et le modèle Whisper de test
+        run: |
+          set -euo pipefail
+          if ! command -v espeak-ng >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends espeak-ng
+          fi
+          mkdir -p app/src/androidTest/assets/voice-test
+          curl --fail --location --retry 3 'https://huggingface.co/ggerganov/whisper.cpp/resolve/0b364b566045a405be7225ee1e415a073e04da77/ggml-tiny-q5_1.bin' -o app/src/androidTest/assets/voice-test/tiny.bin
+          echo '818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7  app/src/androidTest/assets/voice-test/tiny.bin' | sha256sum --check
+          espeak-ng -v fr -s 135 -w "$RUNNER_TEMP/niko-fr.wav" 'Bonjour tout le monde. Bonjour tout le monde.'
+          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/niko-fr.wav" -ar 16000 -ac 1 -c:a pcm_s16le app/src/androidTest/assets/voice-test/french.wav
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
@@ -212,7 +226,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='19'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
@@ -225,6 +239,7 @@ jobs:
           unzip -p "$apk" assets/neural/depth-small.onnx | sha256sum | grep -F "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d"
           for abi in arm64-v8a x86_64; do
             grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libniko_whisper.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libniko_craft.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libonnxruntime.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libonnxruntime4j_jni.so" /tmp/niko-apk-files.txt
