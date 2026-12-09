@@ -66,6 +66,14 @@ public class DataArchiveTest {
         assertArrayEquals(new byte[]{(byte)137,80,78,71,13,10,26,10},java.util.Arrays.copyOfRange(ico,22,30));
         byte[] xbm=bridge.callAttr("create_file","xbm","{\"width\":3,\"height\":1,\"samples\":[1,0,1]}").toJava(byte[].class);
         assertEquals("#define niko_width 3\n#define niko_height 1\nstatic unsigned char niko_bits[] = { 0x05 };\n",new String(xbm,StandardCharsets.US_ASCII));
+        String subtitle="1\n00:00:00,000 --> 00:00:01,500\nBonjour Niko\n\n";
+        String subId=inbox.deposit(new ByteArrayInputStream(subtitle.getBytes(StandardCharsets.UTF_8)),"fixture.srt","application/x-subrip",()->false);
+        JSONObject subReport=new JSONObject(bridge.callAttr("extract_document",subId,"srt").toString());
+        assertEquals("subtitle-cues",subReport.getString("extraction"));assertEquals(1,subReport.getInt("cueCount"));
+        assertTrue(subReport.getBoolean("originalPreserved"));
+        org.json.JSONArray cueList=new org.json.JSONArray(subReport.getString("text"));JSONObject cue=cueList.getJSONObject(0);
+        cue.put("start_ms",500);cue.put("end_ms",2000);
+        assertEquals("WEBVTT\n\n00:00:00.500 --> 00:00:02.000\nBonjour Niko\n\n",new String(bridge.callAttr("create_file","vtt",cueList.toString()).toJava(byte[].class),StandardCharsets.UTF_8));
         for(String fmt:new String[]{"tar","tar.xz","tar.bz2"}){
             byte[] data=bridge.callAttr("create_file",fmt,"{\"note.txt\":\"Studio Niko\"}").toJava(byte[].class);
             assertEquals(1,read(inbox,bridge,data,fmt).getInt("filesVerified"));
