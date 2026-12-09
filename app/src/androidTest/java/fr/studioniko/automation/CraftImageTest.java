@@ -44,4 +44,28 @@ public class CraftImageTest{
             try{CraftImage.convert(jpeg,out,"png",1024,95,()->false);fail("Malformed JPEG accepted");}catch(IOException expected){}
         }finally{b.recycle();jpeg.delete();rotated.delete();out.delete();}
     }
+
+    @Test public void actualNetpbmConversion()throws Exception{
+        File src=temp("pnm"),out=temp("png"),webp=temp("webp"),jpg=temp("jpg");
+        try{
+            String[] headers={"P4\n3 1\n","P5\n3 1\n255\n","P6\n3 1\n255\n"};
+            byte[][] payloads={{(byte)160},{0,64,(byte)255},{(byte)255,0,0,0,(byte)255,0,0,0,(byte)255}};
+            int[][] colors={{Color.BLACK,Color.WHITE,Color.BLACK},{Color.BLACK,Color.rgb(64,64,64),Color.WHITE},{Color.RED,Color.GREEN,Color.BLUE}};
+            for(int i=0;i<headers.length;i++){
+                try(FileOutputStream f=new FileOutputStream(src)){f.write(headers[i].getBytes(java.nio.charset.StandardCharsets.US_ASCII));f.write(payloads[i]);}
+                byte[] original=Files.readAllBytes(src.toPath());
+                CraftImage.convert(src,out,"png",1024,95,()->false);
+                CraftImage.convert(src,webp,"webp",1024,95,()->false);
+                CraftImage.convert(src,jpg,"jpg",1024,95,()->false);
+                for(File file:new File[]{out,webp,jpg}){
+                    Bitmap b=BitmapFactory.decodeFile(file.getAbsolutePath());assertNotNull(b);
+                    try{assertEquals(3,b.getWidth());assertEquals(1,b.getHeight());if(file!=jpg)for(int x=0;x<3;x++)assertEquals(colors[i][x],b.getPixel(x,0));}
+                    finally{b.recycle();}
+                }
+                assertArrayEquals(original,Files.readAllBytes(src.toPath()));
+            }
+            try(FileOutputStream f=new FileOutputStream(src)){f.write("P6\n4096 4096\n255\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));}
+            try{CraftImage.convert(src,out,"png",1024,95,()->false);fail("Oversized raster accepted");}catch(IOException expected){}
+        }finally{src.delete();out.delete();webp.delete();jpg.delete();}
+    }
 }
