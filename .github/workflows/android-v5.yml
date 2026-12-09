@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC22 Stream Codecs, validation Android 13
+name: Code Mode X Pro — RC23 Craft Image, validation Android 13
 on:
   push:
-    branches: [android-rc22-stream-codecs]
+    branches: [android-rc23-craft-image]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc22-stream-codecs-apk
+  group: android-rc23-craft-image-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc22-stream-codecs'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc23-craft-image'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -40,6 +40,7 @@ jobs:
           export CARGO_TARGET_DIR="$RUNNER_TEMP/niko-rust-host"
           cargo test --offline --manifest-path app/src/main/rust/craft-sniff/Cargo.toml
           cargo test --offline --manifest-path app/src/main/rust/craft-audio-resample/Cargo.toml
+          cargo test --offline --manifest-path app/src/main/rust/craft-jpeg-probe/Cargo.toml
           cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
       - name: Tests Python, Java et JS
         run: |

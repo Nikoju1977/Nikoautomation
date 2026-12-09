@@ -7,6 +7,7 @@ rust-version = "1.95"
 crate-type = ["staticlib"]
 [dependencies]
 craft-sniff = { path = "craft-sniff" }
+craft-jpeg-probe = { path = "craft-jpeg-probe" }
 craft-audio-resample = { path = "craft-audio-resample" }
 [profile.release]
 panic = "abort"

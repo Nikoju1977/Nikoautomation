@@ -33,3 +33,19 @@ Java_fr_studioniko_automation_CraftAudio_convertNative(JNIEnv* env,jclass,jbyteA
         return result;
     }catch(...){return nullptr;}
 }
+
+extern "C" int32_t niko_craft_jpeg(const uint8_t*,size_t,uint8_t*,size_t);
+extern "C" JNIEXPORT jstring JNICALL
+Java_fr_studioniko_automation_CraftImage_probeJpegNative(JNIEnv* env,jclass,jbyteArray input){
+    if(!input)return nullptr;
+    jsize n=env->GetArrayLength(input);
+    if(n<4||n>2097152)return nullptr;
+    try{
+        std::vector<uint8_t> in(static_cast<size_t>(n));uint8_t result[256]={};
+        env->GetByteArrayRegion(input,0,n,reinterpret_cast<jbyte*>(in.data()));
+        if(env->ExceptionCheck())return nullptr;
+        int32_t len=niko_craft_jpeg(in.data(),in.size(),result,sizeof(result));
+        if(len<=0||len>=static_cast<int32_t>(sizeof(result)))return nullptr;
+        return env->NewStringUTF(reinterpret_cast<const char*>(result));
+    }catch(...){return nullptr;}
+}

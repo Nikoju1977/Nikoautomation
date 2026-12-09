@@ -232,6 +232,20 @@ public class MainActivity extends Activity {
             final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-sauvegarde.zip","application/zip",true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Sauvegarde échouée : "+e.getMessage();filesBusy=false;}});
     }
+    private void convertCraftImage(java.io.File source,String fmt,int side,int quality){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard resources=new ResourceGuard(this);
+        try{if(resources.snapshot(0).getInt("threads")<1){filesMessage="Ressources insuffisantes";return;}}
+        catch(Exception e){filesMessage="Mesure des ressources indisponible";return;}
+        filesBusy=true;filesMessage="Conversion image Craft en cours";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-image-","."+fmt,getCacheDir());
+            CraftImage.convert(source,f,fmt,side,quality,()->{try{return destroyed||resources.snapshot(0).getInt("threads")<1;}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Conversion annulée");
+            final java.io.File result=f;filesMessage="Conversion terminée ; choisir la destination";
+            runOnUiThread(()->chooseDestination(result,"niko-image."+fmt,"jpg".equals(fmt)?"image/jpeg":"image/"+fmt,true));
+        }catch(Exception e){if(f!=null)f.delete();filesMessage="Conversion image échouée : "+e.getMessage();filesBusy=false;}});
+    }
     private void convertStreamAudio(java.io.File source,String fmt){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard resources=new ResourceGuard(this);
@@ -300,6 +314,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/convert-image")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);String fmt=args.getString("format");int side=args.getInt("side"),quality=args.getInt("quality");
+                    if(args.length()!=4||!(args.opt("side") instanceof Number)||!(args.opt("quality") instanceof Number)||args.getDouble("side")!=side||args.getDouble("quality")!=quality||!(side==1024||side==2048||side==4096)||quality<50||quality>100||!java.util.Arrays.asList("jpg","png","webp").contains(fmt))throw new IllegalArgumentException("Paramètres image invalides");
+                    java.io.File source=inbox.payload(args.getString("id"));
+                    runOnUiThread(()->convertCraftImage(source,fmt,side,quality));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/stream-audio")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();

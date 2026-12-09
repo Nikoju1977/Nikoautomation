@@ -33,3 +33,5 @@ mod tests{
 }
 
 mod audio;
+
+mod image;

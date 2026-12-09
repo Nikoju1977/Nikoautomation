@@ -1,0 +1,47 @@
+package fr.studioniko.automation;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import android.graphics.*;
+import java.io.*;
+import java.nio.file.Files;
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class CraftImageTest{
+    private File temp(String ext)throws Exception{return File.createTempFile("image-test-","."+ext,InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());}
+    @Test public void actualTransparencyAndResize()throws Exception{
+        File src=temp("png"),webp=temp("webp"),jpg=temp("jpg"),png=temp("png");
+        Bitmap b=Bitmap.createBitmap(1200,600,Bitmap.Config.ARGB_8888);b.eraseColor(Color.TRANSPARENT);b.setPixel(600,300,Color.RED);
+        try{
+            try(FileOutputStream out=new FileOutputStream(src)){assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,out));}
+            byte[] original=Files.readAllBytes(src.toPath());
+            CraftImage.convert(src,webp,"webp",1024,95,()->false);
+            Bitmap w=BitmapFactory.decodeFile(webp.getAbsolutePath());assertNotNull(w);assertEquals(1024,w.getWidth());assertEquals(512,w.getHeight());assertEquals(0,Color.alpha(w.getPixel(0,0)));w.recycle();
+            CraftImage.convert(webp,png,"png",2048,95,()->false);
+            Bitmap p=BitmapFactory.decodeFile(png.getAbsolutePath());assertEquals(1024,p.getWidth());assertEquals(0,Color.alpha(p.getPixel(0,0)));p.recycle();
+            CraftImage.convert(src,jpg,"jpg",1024,95,()->false);
+            Bitmap j=BitmapFactory.decodeFile(jpg.getAbsolutePath());assertEquals(1024,j.getWidth());assertTrue(Color.red(j.getPixel(0,0))>245);assertTrue(Color.green(j.getPixel(0,0))>245);j.recycle();
+            assertEquals(3,CraftImage.inspectJpeg(jpg).getInt("components"));
+            assertArrayEquals(original,Files.readAllBytes(src.toPath()));
+            try{CraftImage.convert(src,src,"png",1024,95,()->false);fail("Original modified");}catch(IOException expected){}
+            try{CraftImage.convert(src,png,"png",1024,95,()->true);fail("Cancellation ignored");}catch(IOException expected){}
+        }finally{b.recycle();src.delete();webp.delete();jpg.delete();png.delete();}
+    }
+    @Test public void exifOrientationAndMalformed()throws Exception{
+        File jpeg=temp("jpg"),rotated=temp("jpg"),out=temp("png");Bitmap b=Bitmap.createBitmap(40,20,Bitmap.Config.ARGB_8888);b.eraseColor(Color.BLUE);
+        try{
+            try(FileOutputStream f=new FileOutputStream(jpeg)){assertTrue(b.compress(Bitmap.CompressFormat.JPEG,95,f));}
+            byte[] base=Files.readAllBytes(jpeg.toPath());
+            byte[] app1={(byte)0xff,(byte)0xe1,0,34,69,120,105,102,0,0,73,73,42,0,8,0,0,0,1,0,18,1,3,0,1,0,0,0,6,0,0,0,0,0,0,0};
+            try(FileOutputStream f=new FileOutputStream(rotated)){f.write(base,0,2);f.write(app1);f.write(base,2,base.length-2);}
+            assertEquals(6,CraftImage.inspectJpeg(rotated).getInt("orientation"));
+            CraftImage.convert(rotated,out,"png",1024,95,()->false);
+            Bitmap p=BitmapFactory.decodeFile(out.getAbsolutePath());assertEquals(20,p.getWidth());assertEquals(40,p.getHeight());p.recycle();
+            try(FileOutputStream f=new FileOutputStream(jpeg)){f.write(new byte[]{(byte)255,(byte)216,(byte)255,0,0});}
+            try{CraftImage.convert(jpeg,out,"png",1024,95,()->false);fail("Malformed JPEG accepted");}catch(IOException expected){}
+        }finally{b.recycle();jpeg.delete();rotated.delete();out.delete();}
+    }
+}

@@ -42,3 +42,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.StreamAudioTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-stream-audio.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-stream-audio.txt
 echo 'PASS: Android streaming audio decode, FLAC PCM16 round trip and compressed fixtures.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.CraftImageTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft-image.txt
+grep -Fq 'OK (2 tests)' /tmp/niko-craft-image.txt
+echo 'PASS: actual Android photo conversion, transparency, resize and Craft JPEG EXIF.'
