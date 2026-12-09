@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC41 Consolidated qualification Android 13
+name: Code Mode X Pro — RC43 Universal Format qualification Android 13
 on:
   push:
-    branches: [android-rc41-cinema]
+    branches: [android-rc43-formats]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -16,11 +16,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc41-cinema-apk
+  group: android-rc43-formats-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc41-cinema'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc43-formats'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -60,6 +60,11 @@ jobs:
           "$RUNNER_TEMP/niko-meshopt-test"
       - name: Tests Python, Java et JS
         run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffprobe
           python -m pip install -r requirements-toolbox.txt Pillow==12.3.0
           python -m unittest discover -s tests -v
           node --check app/src/main/assets/app.js
@@ -226,7 +231,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='19'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='20'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
