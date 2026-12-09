@@ -25,8 +25,15 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     page.locator('#voiceSrt').click()
     assert page.locator('#exportFormat').input_value()=='srt'
     assert json.loads(page.locator('#exportInput').input_value())==[{'start_ms':100,'end_ms':1500,'text':'Bonjour'}]
+    page.locator('#voiceOffset').fill('500')
     page.locator('#voiceVtt').click()
     assert page.locator('#exportFormat').input_value()=='vtt'
+    assert json.loads(page.locator('#exportInput').input_value())==[{'start_ms':600,'end_ms':2000,'text':'Bonjour'}]
+    page.locator('#voiceOffset').fill('-101')
+    page.locator('#voiceSrt').click()
+    assert 'hors chronologie' in page.locator('#voiceOutput').inner_text()
+    assert page.locator('#exportFormat').input_value()=='vtt'
+    assert json.loads(page.locator('#exportInput').input_value())[0]['start_ms']==600
     page.locator('#voiceTranslate').check()
     assert page.locator('#voiceSrt').is_disabled()
     calls=page.evaluate('calls');assert any(x[0]=='/api/backup/verify' for x in calls);assert any(x[0]=='/api/files/create' and json.loads(x[1])['format']=='wav' for x in calls);assert any(x[0]=='/api/inbox/export' for x in calls);assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth+1');assert not errors,errors
