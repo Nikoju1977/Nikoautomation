@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
     private volatile boolean destroyed=false;
     private static final String CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
     private static final Map<String,String> ASSETS=new HashMap<>();
-    static { ASSETS.put("/","index.html"); ASSETS.put("/app.js","app.js"); ASSETS.put("/style.css","style.css"); ASSETS.put("/icon.svg","icon.svg"); ASSETS.put("/icon-192.png","icon-192.png"); ASSETS.put("/icon-512.png","icon-512.png"); }
+    static { ASSETS.put("/","index.html"); ASSETS.put("/app.js","app.js"); ASSETS.put("/cinema.js","cinema.js"); ASSETS.put("/style.css","style.css"); ASSETS.put("/icon.svg","icon.svg"); ASSETS.put("/icon-192.png","icon-192.png"); ASSETS.put("/icon-512.png","icon-512.png"); }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         ai=new LocalAi(getFilesDir());
