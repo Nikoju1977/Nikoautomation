@@ -12,6 +12,7 @@ from mcp_local import LocalMCPClient, VERSION
 from mcp_pro import MCPProClient
 from file_inbox import FileInbox
 from document_engine import extract as extract_document
+from subtitle_reader import extract as extract_subtitles, FORMATS as SUBTITLE_FORMATS
 from data_archive_engine import extract as extract_data_archive, FORMATS as DATA_FORMATS
 from file_factory import catalog as file_catalog, create as make_file
 from format_registry import registry as format_registry
@@ -51,7 +52,7 @@ class Bridge:
             return json.dumps(select_workspace(base,choice),ensure_ascii=False)
     def extract_document(self, ident, fmt):
         with self.lock:
-            engine=extract_data_archive if isinstance(fmt,str) and fmt in DATA_FORMATS else extract_document
+            engine=extract_subtitles if isinstance(fmt,str) and fmt in SUBTITLE_FORMATS else extract_data_archive if isinstance(fmt,str) and fmt in DATA_FORMATS else extract_document
             return json.dumps(engine(self.inbox,ident,fmt),ensure_ascii=False)
     def create_file(self, fmt, text):
         return make_file(fmt,text)
