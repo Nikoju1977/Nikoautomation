@@ -64,11 +64,16 @@ public class MainActivity extends Activity {
                         return voiceCancel.get();
                     }
                 };
-                try{VoiceSegments result=VoiceEngine.runMedia(model,audio,getCacheDir(),threads,translate,stop);
+                try{VoiceEngine.MediaResult media=VoiceEngine.runMediaWithTiming(model,audio,getCacheDir(),threads,translate,stop);
+                    VoiceSegments result=media.segments;
                     if(stop.getAsBoolean())throw new IOException("Transcription annulée");
                     org.json.JSONArray cues=new org.json.JSONArray();
                     for(VoiceSegments.Cue cue:result.cues)cues.put(new JSONObject().put("start_ms",cue.startMs).put("end_ms",cue.endMs).put("text",cue.text));
-                    voiceResult=new JSONObject().put("text",result.text).put("timed",result.timed).put("cues",cues).put("audio",audioId).put("model",modelId).put("translate",translate).toString();
+                    VoiceTimeline timeline=media.timeline;
+                    JSONObject timing=new JSONObject().put("clock",timeline==null?"wav-pcm":"decoded-pcm").put("avSyncVerified",false);
+                    if(timeline!=null){timing.put("measured",timeline.measured()).put("blocks",timeline.blocks()).put("toleranceUs",VoiceTimeline.TOLERANCE_US);
+                        if(timeline.measured())timing.put("firstPtsUs",timeline.firstPtsUs()).put("maxDeviationUs",timeline.maxDeviationUs()).put("discontinuities",timeline.discontinuities());}
+                    voiceResult=new JSONObject().put("text",result.text).put("timed",result.timed).put("cues",cues).put("audio",audioId).put("model",modelId).put("translate",translate).put("timing",timing).toString();
                     voiceState="done";filesMessage="Transcription terminée";
                 }catch(Exception|LinkageError e){voiceResult="";voiceState=voiceCancel.get()?"cancelled":"error";filesMessage="Whisper : "+e.getMessage();}
                 finally{filesBusy=false;}
