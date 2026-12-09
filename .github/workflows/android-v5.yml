@@ -143,27 +143,31 @@ jobs:
             local log attempt
             log="$(mktemp "$RUNNER_TEMP/niko-gradle.XXXXXX.log")"
             local -a endpoints=(
-              'https://repo.maven.apache.org/maven2/'
               'https://maven-central.storage-download.googleapis.com/maven2/'
+              'https://repo.maven.apache.org/maven2/'
               'https://repo1.maven.org/maven2/'
             )
             for attempt in 1 2 3; do
-              export NIKO_CHAQUOPY_MAVEN="${endpoints[$((attempt-1))]}"
-              echo "Chaquopy source: $NIKO_CHAQUOPY_MAVEN"
+              export NIKO_CENTRAL_MAVEN="${endpoints[$((attempt-1))]}"
+              echo "Maven Central source: $NIKO_CENTRAL_MAVEN"
               local path='com/chaquo/python/gradle/16.1.0/gradle-16.1.0.pom'
-              if ! curl --fail --silent --show-error --location --connect-timeout 10 --max-time 25 -o /dev/null "${NIKO_CHAQUOPY_MAVEN}${path}"; then
-                echo "::warning::Chaquopy POM probe failed at selected endpoint; Gradle will report resolution status."
+              if ! curl --fail --silent --show-error --location --connect-timeout 10 --max-time 25 -o /dev/null "${NIKO_CENTRAL_MAVEN}${path}"; then
+                echo "::warning::Chaquopy POM probe failed; Gradle will report resolution status."
               fi
-              if gradle --no-daemon --refresh-dependencies --info :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$log"; then
+              if gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$log"; then
                 rm -f -- "$log"
                 return 0
               fi
-              if [[ "$attempt" == 3 ]] || ! grep -Fq "Plugin [id: 'com.chaquo.python', version: '16.1.0'" "$log" || ! grep -Fq "could not resolve plugin artifact 'com.chaquo.python:gradle:16.1.0'" "$log"; then
+              if [[ "$attempt" == 3 ]]; then rm -f -- "$log"; return 1; fi
+              if grep -Fq "Plugin [id: 'com.chaquo.python', version: '16.1.0'" "$log" && grep -Fq "could not resolve plugin artifact 'com.chaquo.python:gradle:16.1.0'" "$log"; then
+                echo "::warning::Chaquopy resolution failure; selecting next Maven Central endpoint."
+              elif grep -Eiq 'Could not (GET|HEAD).*https://(repo\.maven\.apache\.org|repo1\.maven\.org|maven-central\.storage-download\.googleapis\.com)/maven2/.*(status code 429|Too Many Requests)' "$log"; then
+                echo "::warning::Maven Central HTTP 429; selecting next allowlisted endpoint."
+              else
                 rm -f -- "$log"
                 return 1
               fi
-              echo "::warning::Chaquopy Maven resolution failed (attempt $attempt/3); switching to the next allowlisted Maven Central endpoint."
-              sleep "$((attempt * 15))"
+              sleep "$((attempt * 30))"
             done
           }
           if [[ -z "$NIKO_ANDROID_KEYSTORE_B64" && -z "$NIKO_ANDROID_STORE_PASSWORD" && -z "$NIKO_ANDROID_KEY_ALIAS" && -z "$NIKO_ANDROID_KEY_PASSWORD" ]]; then

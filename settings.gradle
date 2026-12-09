@@ -2,16 +2,13 @@ pluginManagement {
     repositories {
         google { content { excludeGroupByRegex('com\\.chaquo\\.python(\\..*)?') } }
         maven {
-            def endpoint = System.getenv('NIKO_CHAQUOPY_MAVEN') ?: 'https://repo.maven.apache.org/maven2/'
+            def endpoint = System.getenv('NIKO_CENTRAL_MAVEN') ?: 'https://repo.maven.apache.org/maven2/'
             if (!(endpoint in ['https://repo.maven.apache.org/maven2/', 'https://repo1.maven.org/maven2/', 'https://maven-central.storage-download.googleapis.com/maven2/'])) {
-                throw new GradleException('Chaquopy Maven endpoint is not allowlisted')
+                throw new GradleException('Maven Central endpoint is not allowlisted')
             }
-            name = 'NikoChaquopyCentral'
+            name = 'NikoMavenCentral'
             url = uri(endpoint)
-            content { includeGroupByRegex('com\\.chaquo\\.python(\\..*)?') }
         }
-        mavenCentral { content { excludeGroupByRegex('com\\.chaquo\\.python(\\..*)?') } }
-        gradlePluginPortal { content { excludeGroupByRegex('com\\.chaquo\\.python(\\..*)?') } }
     }
     resolutionStrategy {
         eachPlugin {
@@ -26,15 +23,13 @@ dependencyResolutionManagement {
     repositories {
         google { content { excludeGroupByRegex('com\\.chaquo\\.python(\\..*)?') } }
         maven {
-            def endpoint = System.getenv('NIKO_CHAQUOPY_MAVEN') ?: 'https://repo.maven.apache.org/maven2/'
+            def endpoint = System.getenv('NIKO_CENTRAL_MAVEN') ?: 'https://repo.maven.apache.org/maven2/'
             if (!(endpoint in ['https://repo.maven.apache.org/maven2/', 'https://repo1.maven.org/maven2/', 'https://maven-central.storage-download.googleapis.com/maven2/'])) {
-                throw new GradleException('Chaquopy Maven endpoint is not allowlisted')
+                throw new GradleException('Maven Central endpoint is not allowlisted')
             }
-            name = 'NikoChaquopyCentral'
+            name = 'NikoMavenCentral'
             url = uri(endpoint)
-            content { includeGroupByRegex('com\\.chaquo\\.python(\\..*)?') }
         }
-        mavenCentral { content { excludeGroupByRegex('com\\.chaquo\\.python(\\..*)?') } }
     }
 }
 rootProject.name = 'Nikoautomation'
