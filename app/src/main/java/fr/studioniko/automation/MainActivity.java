@@ -546,7 +546,7 @@ public class MainActivity extends Activity {
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
                     JSONObject a=new JSONObject(body);String id=a.getString("id"),format=a.getString("format");
-                    if(a.length()!=2||!id.matches("[a-f0-9]{32}")||!java.util.Arrays.asList("docx","odt","pptx","odp","xlsx","ods","csv","tsv","json","jsonl","zip","tar","tar.gz","tar.xz","tar.bz2","gz","xz","bz2").contains(format))throw new IllegalArgumentException("Paramètres documentaires invalides");
+                    if(a.length()!=2||!id.matches("[a-f0-9]{32}")||!java.util.Arrays.asList("docx","odt","pptx","odp","xlsx","ods","csv","tsv","json","jsonl","zip","tar","tar.gz","tar.xz","tar.bz2","gz","xz","bz2","srt","vtt").contains(format))throw new IllegalArgumentException("Paramètres documentaires invalides");
                     inbox.payload(id);
                     runOnUiThread(()->extractDocument(backend,id,format));
                     return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
