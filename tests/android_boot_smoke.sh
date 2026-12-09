@@ -92,3 +92,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.MaterialEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-material.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-material.txt
 echo 'PASS: actual photo relief GLB with embedded texture, UV, normals, PBR and Filament scene loading.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.DataArchiveTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-data-archive.txt
+grep -Fq 'OK (1 test)' /tmp/niko-data-archive.txt
+echo 'PASS: actual Android Python structured data and compressed archive analysis.'

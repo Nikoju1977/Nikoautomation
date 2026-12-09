@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         documentReport="";
         ResourceGuard guard=new ResourceGuard(this);
-        filesBusy=true;filesMessage="Extraction documentaire locale";
+        filesBusy=true;filesMessage="Analyse locale du fichier";
         init.execute(()->{try{
             JSONObject r=guard.snapshot(0);if(r.getInt("threads")<1||r.getLong("availableMiB")<768)throw new IOException("Ressources insuffisantes");
             String report=backend.callAttr("extract_document",id,format).toString();
@@ -465,7 +465,7 @@ public class MainActivity extends Activity {
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
                     JSONObject a=new JSONObject(body);String id=a.getString("id"),format=a.getString("format");
-                    if(a.length()!=2||!id.matches("[a-f0-9]{32}")||!java.util.Arrays.asList("docx","odt","pptx","odp","xlsx","ods").contains(format))throw new IllegalArgumentException("Paramètres documentaires invalides");
+                    if(a.length()!=2||!id.matches("[a-f0-9]{32}")||!java.util.Arrays.asList("docx","odt","pptx","odp","xlsx","ods","csv","tsv","json","jsonl","zip","tar","tar.gz","tar.xz","tar.bz2","gz","xz","bz2").contains(format))throw new IllegalArgumentException("Paramètres documentaires invalides");
                     inbox.payload(id);
                     runOnUiThread(()->extractDocument(backend,id,format));
                     return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();

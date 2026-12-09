@@ -11,6 +11,7 @@ from functional_test import functional_plan
 from mcp_local import LocalMCPClient, VERSION
 from file_inbox import FileInbox
 from document_engine import extract as extract_document
+from data_archive_engine import extract as extract_data_archive, FORMATS as DATA_FORMATS
 from file_factory import catalog as file_catalog, create as make_file
 from smart_core import direct_route
 from snapshot import create_snapshot, stage_snapshot
@@ -35,7 +36,9 @@ class Bridge:
             stage=stage_snapshot(archive,temp)
             return json.dumps({'documents':len(FileInbox(stage/'inbox').list()),'activated':False})
     def extract_document(self, ident, fmt):
-        with self.lock:return json.dumps(extract_document(self.inbox,ident,fmt),ensure_ascii=False)
+        with self.lock:
+            engine=extract_data_archive if isinstance(fmt,str) and fmt in DATA_FORMATS else extract_document
+            return json.dumps(engine(self.inbox,ident,fmt),ensure_ascii=False)
     def create_file(self, fmt, text):
         return make_file(fmt,text)
     def request(self, path, body=''):

@@ -1,0 +1,40 @@
+package fr.studioniko.automation;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import android.content.Context;
+import android.util.Base64;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.*;
+import org.json.JSONObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.PyObject;
+import com.chaquo.python.android.AndroidPlatform;
+import static org.junit.Assert.*;
+@RunWith(AndroidJUnit4.class)
+public class DataArchiveTest {
+    private JSONObject read(FileInbox inbox,PyObject bridge,byte[] raw,String fmt)throws Exception{
+        String id=inbox.deposit(new ByteArrayInputStream(raw),"fixture."+fmt,"application/octet-stream",()->false);
+        JSONObject report=new JSONObject(bridge.callAttr("extract_document",id,fmt).toString());
+        assertTrue(report.getBoolean("originalPreserved"));assertFalse(report.getBoolean("truncated"));
+        return new JSONObject(report.getString("text"));
+    }
+    @Test public void actualAndroidDataAndArchives()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File root=new File(c.getCacheDir(),"data-test-"+java.util.UUID.randomUUID());assertTrue(root.mkdirs());
+        FileInbox inbox=new FileInbox(new File(root,"inbox"));
+        synchronized(Python.class){if(!Python.isStarted())Python.start(new AndroidPlatform(c));}
+        PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",root.getAbsolutePath());
+        assertEquals(2,read(inbox,bridge,"a,b\nx,1\ny,2\n".getBytes(StandardCharsets.UTF_8),"csv").getInt("rows"));
+        assertEquals(2,read(inbox,bridge,"{}\n{}\n".getBytes(StandardCharsets.UTF_8),"jsonl").getInt("records"));
+        ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] raw="Niko archive\n".getBytes(StandardCharsets.UTF_8);
+        try(ZipOutputStream z=new ZipOutputStream(b)){z.putNextEntry(new ZipEntry("file.txt"));z.write(raw);z.closeEntry();}
+        assertEquals(1,read(inbox,bridge,b.toByteArray(),"zip").getInt("filesVerified"));
+        b.reset();try(GZIPOutputStream g=new GZIPOutputStream(b)){g.write(raw);}
+        assertEquals(raw.length,read(inbox,bridge,b.toByteArray(),"gz").getInt("uncompressedBytes"));
+        assertEquals(raw.length,read(inbox,bridge,Base64.decode("QlpoOTFBWSZTWQUU8ogAAAFVgAAQQAAAASpokQAgADEDQNAgAMlc8A7nAl/F3JFOFCQBRTyiAA==",Base64.DEFAULT),"bz2").getInt("uncompressedBytes"));
+        assertEquals(raw.length,read(inbox,bridge,Base64.decode("/Td6WFoAAATm1rRGAgAhARYAAAB0L+WjAQAMTmlrbyBhcmNoaXZlCgAAAABCwrgNlbYdmgABJQ1xGcS2H7bzfQEAAAAABFla",Base64.DEFAULT),"xz").getInt("uncompressedBytes"));
+    }
+}
