@@ -68,4 +68,29 @@ public class CraftImageTest{
             try{CraftImage.convert(src,out,"png",1024,95,()->false);fail("Oversized raster accepted");}catch(IOException expected){}
         }finally{src.delete();out.delete();webp.delete();jpg.delete();}
     }
+
+    @Test public void actualExtendedRasterConversion()throws Exception{
+        File src=temp("bin"),png=temp("png"),webp=temp("webp"),jpg=temp("jpg");
+        String[] fixtures={
+            "AAACAAAAAAAAAAAAAwACABgA////AwIBAwIBAAD/AP8A/wAAAAAAAAAAAABUUlVFVklTSU9OLVhGSUxFLgA=",
+            "SUkqAAgAAAAKAAABBAABAAAAAwAAAAEBBAABAAAAAgAAAAIBAwADAAAAhgAAAAMBAwABAAAAAQAAAAYBAwABAAAAAgAAABEBBAABAAAAjAAAABUBAwABAAAAAwAAABYBBAABAAAAAgAAABcBBAABAAAAEgAAABwBAwABAAAAAQAAAAAAAAAIAAgACAD/AAAA/wAAAP////8BAgMBAgM=",
+            "cW9pZgAAAAMAAAACAwBadm1Wo3nAAAAAAAAAAAE="
+        };
+        int[] pixels={0xffff0000,0xff00ff00,0xff0000ff,0xffffffff,0xff010203,0xff010203};
+        try{
+            for(String fixture:fixtures){
+                byte[] original=android.util.Base64.decode(fixture,android.util.Base64.DEFAULT);
+                Files.write(src.toPath(),original);
+                CraftImage.convert(src,png,"png",1024,95,()->false);
+                CraftImage.convert(src,webp,"webp",1024,95,()->false);
+                CraftImage.convert(src,jpg,"jpg",1024,95,()->false);
+                for(File file:new File[]{png,webp,jpg}){
+                    Bitmap b=BitmapFactory.decodeFile(file.getAbsolutePath());assertNotNull(b);
+                    try{assertEquals(3,b.getWidth());assertEquals(2,b.getHeight());if(file!=jpg){int[] actual=new int[6];b.getPixels(actual,0,3,0,0,3,2);assertArrayEquals(pixels,actual);}}
+                    finally{b.recycle();}
+                }
+                assertArrayEquals(original,Files.readAllBytes(src.toPath()));
+            }
+        }finally{src.delete();png.delete();webp.delete();jpg.delete();}
+    }
 }
