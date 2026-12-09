@@ -112,3 +112,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.RecoveryTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-recovery.txt
 grep -Fq 'OK (1 test)' /tmp/niko-recovery.txt
 echo 'PASS: actual Android snapshot recovery into isolated workspace, switch and rollback.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.VoiceEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-voice.txt
+grep -Fq 'OK (1 test)' /tmp/niko-voice.txt
+echo 'PASS: actual French Whisper inference, cancellation before load and corrupt-model rejection.'
