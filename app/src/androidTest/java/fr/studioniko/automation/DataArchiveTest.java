@@ -46,8 +46,8 @@ public class DataArchiveTest {
         JSONObject envelope=new JSONObject(bridge.callAttr("request","/api/files/registry","").toString());
         assertEquals(200,envelope.getInt("status"));
         JSONObject summary=envelope.getJSONObject("value").getJSONObject("summary");
-        assertEquals(85,summary.getInt("registered"));assertEquals(55,summary.getInt("operational"));
-        assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(34,summary.getInt("creation"));
+        assertEquals(87,summary.getInt("registered"));assertEquals(60,summary.getInt("operational"));
+        assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(39,summary.getInt("creation"));
         String cues="[{\"start_ms\":0,\"end_ms\":1500,\"text\":\"Bonjour Niko\"}]";
         assertEquals("1\n00:00:00,000 --> 00:00:01,500\nBonjour Niko\n\n",new String(bridge.callAttr("create_file","srt",cues).toJava(byte[].class),StandardCharsets.UTF_8));
         assertEquals("WEBVTT\n\n00:00:00.000 --> 00:00:01.500\nBonjour Niko\n\n",new String(bridge.callAttr("create_file","vtt",cues).toJava(byte[].class),StandardCharsets.UTF_8));
