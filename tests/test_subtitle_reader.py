@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'app/src/main/python'))
 from format_extensions import create, EXAMPLE_CUES
 from subtitle_reader import parse, extract
 
