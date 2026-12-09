@@ -1,0 +1,9 @@
+# RC41 — NIKO Cinema and consolidated qualification
+
+Base RC40 c0ef3990389352f84ce9ea3e4a4292d9c4bd9de5. Cinema candidate 39b1633b897460d1363c4c513aa390aee72ece22 selectively ported with MIT notice. RC38 run 48381331886 concluded success, including emulator. RC39–41 features are not covered by that older run.
+
+Offline prompt and shot list composition: five camera types, six lens families, six focal choices, three apertures, five aspect ratios, five lighting choices and four camera movements; 1–12 shots, 1–120 s per shot. Output is text only, not a physical optical simulation or image/video generation. Stale output invalidated on parameter changes; existing TXT export prepared, not automatically written. Existing studio, voice, MCP and recovery UI preserved. Local asset allowlist extended; CSP remains unchanged.
+
+Qualification adds existing host tests and 18 cinema assertions, four browser fixtures with the cinema script, a film plan UI smoke test and Android Whisper instrumentation. The latter uses a SHA-256-pinned Tiny model and an eSpeak French synthetic speech fixture, checks recognition of a French keyword, early cancellation and corrupt model rejection. It does not measure real-world transcription accuracy or translation quality, nor mid-inference cancellation. The test model is in the instrumentation APK only. No new runtime Internet permission. Both ABIs must contain Whisper JNI. Version 5.11.0-rc41 / code 19.
+
+CI results are pending for the consolidated branch. Qualification on an x86_64 emulator does not prove physical ARM64 stability. Permanent signature continuity, actual device upgrade preserving data, power/RAM measurements, complete voice evaluation and Superpowers adaptation remain separate gates. No release, main merge, public APK artifact or deployment.
