@@ -53,7 +53,7 @@ final class StreamAudio {
         b.clear();b.position(info.offset);b.limit(info.offset+info.size);return b;
     }
     private static void closeCodec(MediaCodec c){if(c!=null){try{c.stop();}catch(Exception ignored){}c.release();}}
-    private static Pcm decode(File source,File wav,Guard guard)throws Exception{
+    private static Pcm decode(File source,File wav,Guard guard,VoiceTimeline timeline)throws Exception{
         MediaExtractor extractor=new MediaExtractor();MediaCodec codec=null;
         try(FileInputStream in=new FileInputStream(source);RandomAccessFile out=new RandomAccessFile(wav,"rw")){
             extractor.setDataSource(in.getFD());
@@ -79,7 +79,7 @@ final class StreamAudio {
                     if(size<0)break;if(size>packet.capacity())throw new IOException("Bloc PCM trop volumineux");
                     packet.clear();int n=extractor.readSampleData(packet,0);
                     if(n<0)break;if(n!=size)throw new IOException("Bloc PCM tronqué");
-                    packet.position(0);packet.limit(n);pcm.append(out,packet,block);extractor.advance();
+                    packet.position(0);packet.limit(n);if(timeline!=null&&n>0)timeline.observe(extractor.getSampleTime(),pcm.rate,n/pcm.align);pcm.append(out,packet,block);extractor.advance();
                 }
             }else{
                 fmt.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT);
@@ -104,6 +104,7 @@ final class StreamAudio {
                     else if(i>=0){try{
                         if(info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){
                             if(pcm==null)pcm=new Pcm(codec.getOutputFormat());
+                            if(timeline!=null)timeline.observe(info.presentationTimeUs,pcm.rate,info.size/pcm.align);
                             pcm.append(out,output(codec,i,info),block);
                         }
                         done=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
@@ -172,13 +173,15 @@ final class StreamAudio {
         }finally{closeCodec(codec);}
     }
     // Internal temporary PCM output for Whisper. No second decode or full-track RAM buffer.
-    static void decodeForVoice(File source,File target,BooleanSupplier cancelled)throws Exception{
+    static VoiceTimeline decodeForVoice(File source,File target,BooleanSupplier cancelled)throws Exception{
         if(source.getCanonicalFile().equals(target.getCanonicalFile()))throw new IOException("Original protégé");
         if(source.length()<=0||source.length()>MAX_INPUT)throw new IOException("Entrée média limitée à 64 Mio");
         if(target.getParentFile().getUsableSpace()<MAX_PCM+40L*1024*1024)throw new IOException("Espace disque insuffisant");
         if(cancelled.getAsBoolean())throw new IOException("Annulé");
-        decode(source,target,new Guard(cancelled));
+        VoiceTimeline timeline=new VoiceTimeline();
+        decode(source,target,new Guard(cancelled),timeline);
         if(cancelled.getAsBoolean())throw new IOException("Annulé");
+        return timeline;
     }
     static void convert(File source,File target,String format,BooleanSupplier cancelled)throws Exception{
         if(!"wav".equals(format)&&!"flac".equals(format))throw new IllegalArgumentException("Format WAV ou FLAC requis");
@@ -188,7 +191,7 @@ final class StreamAudio {
         Guard guard=new Guard(cancelled);File wav=null;
         try{
             wav=File.createTempFile("niko-pcm-",".wav",target.getParentFile());
-            Pcm pcm=decode(source,wav,guard);
+            Pcm pcm=decode(source,wav,guard,null);
             if("flac".equals(format)){encodeFlac(wav,target,pcm,guard);}
             else{
                 try(FileInputStream in=new FileInputStream(wav);FileOutputStream out=new FileOutputStream(target)){
