@@ -35,7 +35,9 @@ class RegistryTests(unittest.TestCase):
             self.assertEqual(rows[fmt]['tier'],'signature-only');self.assertEqual(rows[fmt]['operations'],[])
         for fmt in ('tga','tif','qoi','ico','xbm'):
             self.assertEqual(rows[fmt]['tier'],'operational')
-            self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create'])
+            self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create','convert-in'] if fmt in {'tga','tif','qoi'} else ['create'])
+        for fmt in ('pbm','pgm','ppm'):
+            self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create','convert-in'])
         self.assertTrue(any(o['conditional'] for o in rows['heic']['operations']))
         self.assertFalse(any(o['kind']=='convert-out' for o in rows['mp3']['operations']))
         self.assertFalse(any(o['kind']=='read' for o in rows['pdf']['operations']))
