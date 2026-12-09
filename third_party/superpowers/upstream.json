@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/obra/superpowers",
+  "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+  "license": "MIT",
+  "files": [
+    "LICENSE",
+    "skills/systematic-debugging/SKILL.md",
+    "skills/systematic-debugging/root-cause-tracing.md",
+    "skills/systematic-debugging/defense-in-depth.md",
+    "skills/systematic-debugging/condition-based-waiting.md",
+    "skills/test-driven-development/SKILL.md",
+    "skills/test-driven-development/writing-good-tests.md",
+    "skills/verification-before-completion/SKILL.md",
+    "skills/requesting-code-review/SKILL.md",
+    "skills/requesting-code-review/code-reviewer.md",
+    "skills/receiving-code-review/SKILL.md",
+    "skills/writing-plans/SKILL.md",
+    "skills/using-git-worktrees/SKILL.md",
+    "skills/finishing-a-development-branch/SKILL.md"
+  ]
+}
