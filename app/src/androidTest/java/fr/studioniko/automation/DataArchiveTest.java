@@ -37,4 +37,26 @@ public class DataArchiveTest {
         assertEquals(raw.length,read(inbox,bridge,Base64.decode("QlpoOTFBWSZTWQUU8ogAAAFVgAAQQAAAASpokQAgADEDQNAgAMlc8A7nAl/F3JFOFCQBRTyiAA==",Base64.DEFAULT),"bz2").getInt("uncompressedBytes"));
         assertEquals(raw.length,read(inbox,bridge,Base64.decode("/Td6WFoAAATm1rRGAgAhARYAAAB0L+WjAQAMTmlrbyBhcmNoaXZlCgAAAABCwrgNlbYdmgABJQ1xGcS2H7bzfQEAAAAABFla",Base64.DEFAULT),"xz").getInt("uncompressedBytes"));
     }
+    @Test public void actualAndroidRegistryAndNewWriters()throws Exception{
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File root=new File(c.getCacheDir(),"registry-test-"+java.util.UUID.randomUUID());assertTrue(root.mkdirs());
+        FileInbox inbox=new FileInbox(new File(root,"inbox"));
+        synchronized(Python.class){if(!Python.isStarted())Python.start(new AndroidPlatform(c));}
+        PyObject bridge=Python.getInstance().getModule("android_bridge").callAttr("Bridge",root.getAbsolutePath());
+        JSONObject envelope=new JSONObject(bridge.callAttr("request","/api/files/registry","").toString());
+        assertEquals(200,envelope.getInt("status"));
+        JSONObject summary=envelope.getJSONObject("value").getJSONObject("summary");
+        assertEquals(80,summary.getInt("registered"));assertEquals(50,summary.getInt("operational"));
+        assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(29,summary.getInt("creation"));
+        for(String fmt:new String[]{"tar","tar.xz","tar.bz2"}){
+            byte[] data=bridge.callAttr("create_file",fmt,"{\"note.txt\":\"Studio Niko\"}").toJava(byte[].class);
+            assertEquals(1,read(inbox,bridge,data,fmt).getInt("filesVerified"));
+        }
+        for(String fmt:new String[]{"xz","bz2"}){
+            byte[] data=bridge.callAttr("create_file",fmt,"Studio Niko").toJava(byte[].class);
+            assertEquals(11,read(inbox,bridge,data,fmt).getInt("uncompressedBytes"));
+        }
+        byte[] lines=bridge.callAttr("create_file","jsonl","[{\"a\":1},{\"a\":2}]").toJava(byte[].class);
+        assertEquals(2,read(inbox,bridge,lines,"jsonl").getInt("records"));
+    }
 }

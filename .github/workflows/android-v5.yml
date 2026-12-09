@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC34 Data Archive Engine, validation Android 13
+name: Code Mode X Pro — RC35 Format Registry, validation Android 13
 on:
   push:
-    branches: [android-rc34-data-archive]
+    branches: [android-rc35-format-registry]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc34-data-archive-apk
+  group: android-rc35-format-registry-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc34-data-archive'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc35-format-registry'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:

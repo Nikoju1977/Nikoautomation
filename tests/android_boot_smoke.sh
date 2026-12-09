@@ -95,5 +95,5 @@ echo 'PASS: actual photo relief GLB with embedded texture, UV, normals, PBR and 
 
 adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.DataArchiveTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-data-archive.txt
-grep -Fq 'OK (1 test)' /tmp/niko-data-archive.txt
-echo 'PASS: actual Android Python structured data and compressed archive analysis.'
+grep -Fq 'OK (2 tests)' /tmp/niko-data-archive.txt
+echo 'PASS: actual Android Python data, archive creation/analysis and format registry.'

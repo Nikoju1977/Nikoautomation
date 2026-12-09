@@ -141,8 +141,8 @@ renderSteps();refresh();setInterval(()=>{if(!running&&!skillWorking)refresh();},
 
 // File inbox, export and local MCP. Imported content is always plain text, never markup.
 let inboxDocs=[], formats=[], loadedFileText=null, fileBusy=false, filePollBusy=false, lastFileMessage="";
-let activeDocument=null;
-function fileButtons(){const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('backupExport').disabled=fileBusy||aiBusy;$('backupVerify').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileInspect').disabled=!doc||fileBusy||aiBusy;$('audioConvert').disabled=!doc||fileBusy||aiBusy;$('streamConvert').disabled=!doc||fileBusy||aiBusy;$('imageConvert').disabled=!doc||fileBusy||aiBusy;$('videoProcess').disabled=!doc||fileBusy||aiBusy;$('transcodePlan').disabled=!doc||fileBusy||aiBusy;$('transcodeRun').disabled=!doc||fileBusy||aiBusy;$('meshConvert').disabled=!doc||fileBusy||aiBusy;$('meshPreview').disabled=!doc||fileBusy||aiBusy;$('neuralTest').disabled=fileBusy||aiBusy;$('depthRun').disabled=!doc||fileBusy||aiBusy;$('reliefRun').disabled=!doc||fileBusy||aiBusy;$('reliefPreview').disabled=!doc||fileBusy||aiBusy;$('materialRun').disabled=!doc||fileBusy||aiBusy;$('documentExtract').disabled=!doc||fileBusy||aiBusy;$('documentRead').disabled=!doc||fileBusy||aiBusy;$('documentToSkill').disabled=!activeDocument||activeDocument.id!==$('fileList').value||fileBusy||aiBusy;$('documentToExport').disabled=$('documentToSkill').disabled;$('materialPreview').disabled=!doc||fileBusy||aiBusy;$('meshOptimize').disabled=!doc||fileBusy||aiBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
+let activeDocument=null,universalRegistry=null;
+function fileButtons(){registryActions();const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('backupExport').disabled=fileBusy||aiBusy;$('backupVerify').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileInspect').disabled=!doc||fileBusy||aiBusy;$('audioConvert').disabled=!doc||fileBusy||aiBusy;$('streamConvert').disabled=!doc||fileBusy||aiBusy;$('imageConvert').disabled=!doc||fileBusy||aiBusy;$('videoProcess').disabled=!doc||fileBusy||aiBusy;$('transcodePlan').disabled=!doc||fileBusy||aiBusy;$('transcodeRun').disabled=!doc||fileBusy||aiBusy;$('meshConvert').disabled=!doc||fileBusy||aiBusy;$('meshPreview').disabled=!doc||fileBusy||aiBusy;$('neuralTest').disabled=fileBusy||aiBusy;$('depthRun').disabled=!doc||fileBusy||aiBusy;$('reliefRun').disabled=!doc||fileBusy||aiBusy;$('reliefPreview').disabled=!doc||fileBusy||aiBusy;$('materialRun').disabled=!doc||fileBusy||aiBusy;$('documentExtract').disabled=!doc||fileBusy||aiBusy;$('documentRead').disabled=!doc||fileBusy||aiBusy;$('documentToSkill').disabled=!activeDocument||activeDocument.id!==$('fileList').value||fileBusy||aiBusy;$('documentToExport').disabled=$('documentToSkill').disabled;$('materialPreview').disabled=!doc||fileBusy||aiBusy;$('meshOptimize').disabled=!doc||fileBusy||aiBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
 function showFile(){if(activeDocument&&activeDocument.id!==$('fileList').value){activeDocument=null;$('documentReport').textContent='';$('documentReport').hidden=true;}const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('fileDetails').textContent=doc?`${doc.name} · ${doc.bytes} octets · SHA-256 ${doc.sha256}`:'';fileButtons();}
 async function loadFiles(){try{const docs=await api('/api/inbox/list'),previous=$('fileList').value;inboxDocs=docs;$('fileList').replaceChildren();const blank=el('option','Choisir un fichier');blank.value='';$('fileList').append(blank);for(const d of docs){const opt=el('option',d.name);opt.value=d.id;$('fileList').append(opt);}if(docs.some(x=>x.id===previous))$('fileList').value=previous;showFile();}catch(e){$('fileStatus').textContent=e.message;}}
 async function pollFiles(){if(filePollBusy)return;filePollBusy=true;try{const status=await api('/api/inbox/status');const was=fileBusy;fileBusy=status.busy===true;if(status.message)$('fileStatus').textContent=status.message;if(!fileBusy&&(was||status.message!==lastFileMessage))await loadFiles();lastFileMessage=status.message;fileButtons();}catch(e){/* Desktop mocked bridges may not implement the inbox. */}finally{filePollBusy=false;}}
@@ -150,6 +150,40 @@ $('fileList').onchange=()=>{$('fileInspectResult').textContent='';$('transcodeRe
 $('fileRefresh').onclick=loadFiles;
 $('filePick').onclick=async()=>{if(aiBusy||fileBusy)return;try{await api('/api/inbox/pick');$('fileStatus').textContent='Sélection Android ouverte';}catch(e){$('fileStatus').textContent=e.message;}};
 $('fileInspect').onclick=async()=>{const id=$('fileList').value;if(!id||aiBusy||fileBusy)return;try{const r=await api('/api/inbox/inspect',{id});if($('fileList').value!==id)return;$('fileInspectResult').textContent=r.recognized?'Signature : '+r.extension+' · '+r.mime+' · '+r.family+' · '+r.bytesExamined+' octets examinés.':'Signature inconnue ; aucun format garanti.';}catch(e){if($('fileList').value===id)$('fileInspectResult').textContent=e.message;}};
+function registrySelected(){return universalRegistry?.formats.find(f=>f.id===$('registryFormat').value);}
+function registryActions(){
+  const f=registrySelected();
+  $('registryCreate').disabled=!f||fileBusy||aiBusy||!formats.some(x=>x.id===f.id)||!f.operations.some(o=>o.kind==='create');
+  $('registryAnalyze').disabled=!f||fileBusy||aiBusy||!inboxDocs.some(x=>x.id===$('fileList').value)||!Array.from($('documentFormat').options).some(o=>o.value===f.id);
+}
+function registryDetail(){
+  const f=registrySelected(),out=$('registryDetail');
+  out.hidden=!f;
+  out.textContent=f?[
+    f.id.toUpperCase()+' · '+f.family,
+    'Signatures : '+(f.signatureKinds.join(', ')||'non spécifiques'),
+    'Alias (non comptés) : '+(f.aliases.join(', ')||'aucun'),
+    ...f.operations.map(o=>o.kind+' · '+o.engine+' — '+o.scope+(o.conditional?' [selon appareil/codec]':'')),
+    ...(f.operations.length?[]:['Identification uniquement — ni lecture ni conversion.'])
+  ].join('\n'):'';
+  registryActions();
+}
+function registryRender(){
+  const select=$('registryFormat'),previous=select.value,mode=$('registryFilter').value,q=$('registrySearch').value.trim().toLowerCase();
+  select.replaceChildren();
+  const list=(universalRegistry?.formats||[]).filter(f=>(mode==='all'||mode===f.tier||f.operations.some(o=>o.kind===mode))&&(!q||[f.id,f.family,...f.aliases].some(x=>x.toLowerCase().includes(q))));
+  for(const f of list){const opt=el('option',f.id.toUpperCase()+' · '+f.family);opt.value=f.id;select.append(opt);}
+  select.disabled=!list.length;if(list.some(f=>f.id===previous))select.value=previous;
+  registryDetail();
+}
+$('registryLoad').onclick=async()=>{try{
+  universalRegistry=await api('/api/files/registry');const s=universalRegistry.summary;
+  $('registrySummary').textContent=s.operational+' / '+s.target+' opérationnels · '+s.registered+' référencés · '+s.signatureOnly+' signature seule · '+s.creation+' créables · '+s.conditionalOnly+' opérationnels sous conditions uniquement';
+  registryRender();
+}catch(e){universalRegistry=null;$('registrySummary').textContent=e.message;registryRender();}};
+$('registryFilter').onchange=registryRender;$('registrySearch').oninput=registryRender;$('registryFormat').onchange=registryDetail;
+$('registryCreate').onclick=()=>{const f=registrySelected();if(f&&!$('registryCreate').disabled){$('exportFormat').value=f.id;$('exportInput').value=formats.find(x=>x.id===f.id).example;fileButtons();}};
+$('registryAnalyze').onclick=()=>{const f=registrySelected();if(f&&!$('registryAnalyze').disabled){$('documentEngine').open=true;$('documentFormat').value=f.id;$('documentFormat').onchange();}};
 $('documentExtract').onclick=async()=>{const id=$('fileList').value;if(!id||aiBusy||fileBusy)return;activeDocument=null;$('documentReport').textContent='';$('documentReport').hidden=true;fileButtons();try{await api('/api/inbox/document-extract',{id,format:$('documentFormat').value});$('fileStatus').textContent='Extraction demandée.';}catch(e){$('fileStatus').textContent=e.message;}};
 $('documentFormat').onchange=()=>{activeDocument=null;$('documentReport').textContent='';$('documentReport').hidden=true;fileButtons();};
 $('documentRead').onclick=async()=>{activeDocument=null;try{const d=await api('/api/inbox/document-report');if(!d.report||d.report.id!==$('fileList').value||d.report.format!==$('documentFormat').value)throw Error('Aucun rapport pour ce document.');activeDocument=d.report;$('documentReport').textContent=(d.report.truncated?'[Aperçu tronqué]\n':'')+(d.report.text||'[Aucun texte extrait]');$('documentReport').hidden=false;}catch(e){$('documentReport').textContent='';$('documentReport').hidden=true;$('fileStatus').textContent=e.message;}fileButtons();};

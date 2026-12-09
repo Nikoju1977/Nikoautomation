@@ -13,6 +13,7 @@ from file_inbox import FileInbox
 from document_engine import extract as extract_document
 from data_archive_engine import extract as extract_data_archive, FORMATS as DATA_FORMATS
 from file_factory import catalog as file_catalog, create as make_file
+from format_registry import registry as format_registry
 from smart_core import direct_route
 from snapshot import create_snapshot, stage_snapshot
 from knowledge_memory import KnowledgeMemory
@@ -63,6 +64,8 @@ class Bridge:
                 if path.endswith('/read') and set(data)=={'id'}:result=self.inbox.read(data['id'])
                 elif path.endswith('/search') and set(data)=={'query'}:result=self.inbox.search(data['query'])
                 else:raise ValueError('Format invalide')
+            elif path=='/api/files/registry' and not body:
+                result=format_registry()
             elif path=='/api/files/formats' and not body:
                 result=file_catalog()
             elif path=='/api/mcp/tools' and not body:

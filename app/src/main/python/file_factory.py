@@ -1,5 +1,5 @@
 """Bounded offline file writers. No network, arbitrary paths or code execution."""
-import csv, gzip, html, io, json, math, re, struct, tarfile, wave, zipfile, zlib
+import bz2, lzma, csv, gzip, html, io, json, math, re, struct, tarfile, wave, zipfile, zlib
 from xml.sax.saxutils import escape
 
 MAX_INPUT=80000
@@ -21,6 +21,12 @@ FORMATS={
  'zip':('Archive ZIP de fichiers texte','application/zip','{"README.md":"# Studio Niko","main.py":"print(1)"}'),
  'tar.gz':('Archive TAR compressée','application/gzip','{"README.md":"# Studio Niko","main.py":"print(1)"}'),
  'gz':('Texte compressé GZIP','application/gzip','Studio Niko'),
+ 'jsonl':('JSON Lines depuis une liste JSON','application/x-ndjson','[{"studio":"Niko"},{"studio":"Automation"}]'),
+ 'tar':('Archive TAR USTAR de fichiers texte','application/x-tar','{"README.md":"# Studio Niko","main.py":"print(1)"}'),
+ 'tar.xz':('Archive TAR USTAR compressée XZ','application/x-xz','{"README.md":"# Studio Niko","main.py":"print(1)"}'),
+ 'tar.bz2':('Archive TAR USTAR compressée BZIP2','application/x-bzip2','{"README.md":"# Studio Niko","main.py":"print(1)"}'),
+ 'xz':('Texte compressé XZ','application/x-xz','Studio Niko'),
+ 'bz2':('Texte compressé BZIP2','application/x-bzip2','Studio Niko'),
  'mid':('Séquence MIDI (Mido)','audio/midi','{"bpm":122,"notes":[60,64,67,72]}'),
  'wav':('Audio PCM : son synthétique','audio/wav','{"hz":440,"seconds":2}'),
  'svg':('QR code vectoriel (qrcode)','image/svg+xml','Studio Niko'),
@@ -99,6 +105,11 @@ def create(fmt,s):
     if fmt not in FORMATS or fmt in NATIVE or not isinstance(s,str) or not 1<=len(s)<=MAX_INPUT:raise ValueError('Format ou contenu invalide')
     if fmt in {'txt','md','py','js','css','sql'}:out=s.encode()
     elif fmt=='json':out=json.dumps(parse(s),ensure_ascii=False,indent=2,allow_nan=False).encode()
+    elif fmt=='jsonl':
+        from data_archive_engine import parse_json
+        rows=parse_json(s)
+        if not isinstance(rows,list) or not 1<=len(rows)<=1000:raise ValueError('Liste JSON de 1 à 1000 enregistrements requise')
+        out=('\n'.join(json.dumps(row,ensure_ascii=True,allow_nan=False,separators=(',',':')) for row in rows)+'\n').encode('utf-8')
     elif fmt=='html':
         from markdown_it import MarkdownIt
         out=('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Studio Niko</title></head><body>'+MarkdownIt('commonmark',{'html':False}).render(s)+'</body></html>').encode()
@@ -113,13 +124,16 @@ def create(fmt,s):
     elif fmt=='docx':out=docx(s)
     elif fmt=='odt':out=odt(s)
     elif fmt=='zip':out=zip_bytes(files(s))
-    elif fmt=='tar.gz':
+    elif fmt in {'tar','tar.gz','tar.xz','tar.bz2'}:
         b=io.BytesIO()
-        with tarfile.open(fileobj=b,mode='w:gz') as t:
+        mode={'tar':'w:','tar.gz':'w:gz','tar.xz':'w:xz','tar.bz2':'w:bz2'}[fmt]
+        with tarfile.open(fileobj=b,mode=mode,format=tarfile.USTAR_FORMAT) as t:
             for name,val in files(s).items():
                 d=val.encode();info=tarfile.TarInfo(name);info.size=len(d);t.addfile(info,io.BytesIO(d))
         out=b.getvalue()
     elif fmt=='gz':out=gzip.compress(s.encode(),mtime=0)
+    elif fmt=='xz':out=lzma.compress(s.encode(),format=lzma.FORMAT_XZ,preset=3)
+    elif fmt=='bz2':out=bz2.compress(s.encode(),compresslevel=5)
     elif fmt=='mid':
         import mido
         d=parse(s)

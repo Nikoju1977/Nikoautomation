@@ -1,4 +1,4 @@
-import csv,gzip,io,json,pathlib,sys,tarfile,unittest,wave,zipfile,xml.etree.ElementTree as ET
+import bz2,lzma,csv,gzip,io,json,pathlib,sys,tarfile,unittest,wave,zipfile,xml.etree.ElementTree as ET
 ROOT=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'app/src/main/python'))
 from file_factory import create,catalog,NATIVE
 class ExportTests(unittest.TestCase):
@@ -19,9 +19,12 @@ class ExportTests(unittest.TestCase):
                         if key=='docx':self.assertIn('Studio Niko', ''.join(ET.fromstring(z.read('word/document.xml')).itertext()))
                         elif key=='odt':self.assertEqual(z.read('mimetype'),b'application/vnd.oasis.opendocument.text');ET.fromstring(z.read('content.xml'))
                         else:self.assertEqual(z.read('main.py'),b'print(1)')
-                elif key=='tar.gz':
+                elif key in ('tar','tar.gz','tar.xz','tar.bz2'):
                     with tarfile.open(fileobj=io.BytesIO(b)) as t:self.assertEqual(t.extractfile('main.py').read(),b'print(1)')
                 elif key=='gz':self.assertEqual(gzip.decompress(b),f['example'].encode())
+                elif key=='xz':self.assertEqual(lzma.decompress(b),f['example'].encode())
+                elif key=='bz2':self.assertEqual(bz2.decompress(b),f['example'].encode())
+                elif key=='jsonl':self.assertEqual([json.loads(l) for l in b.splitlines()],json.loads(f['example']))
                 elif key=='mid':self.assertEqual([x.note for t in mido.MidiFile(file=io.BytesIO(b)).tracks for x in t if x.type=='note_on'],[60,64,67,72])
                 elif key=='wav':
                     with wave.open(io.BytesIO(b)) as w:self.assertEqual(w.getnframes(),88200);self.assertEqual(w.getframerate(),44100)
