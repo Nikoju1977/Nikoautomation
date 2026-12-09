@@ -2,7 +2,8 @@
 Restore only into a new isolated directory; never replace the active workspace.
 """
 from contextlib import closing
-import hashlib,json,os,re,sqlite3,tempfile,zipfile,shutil
+import hashlib,json,os,re,sqlite3,tempfile,zipfile,shutil,struct,stat
+from data_archive_engine import parse_json
 from pathlib import Path
 from file_inbox import FileInbox
 DB_NAMES=('native-v3.sqlite3','team.sqlite3')
@@ -49,17 +50,31 @@ def create_snapshot(root,dest):
             z.writestr('manifest.json',json.dumps({'version':1,'entries':records,'models_included':False},sort_keys=True))
     return {'entries':len(records),'bytes':total,'models_included':False}
 
+def preflight(archive):
+    path=Path(archive)
+    if path.is_symlink() or not path.is_file() or not 22<=path.stat().st_size<=513*1024*1024:raise zipfile.BadZipFile('Archive hors limites')
+    size=path.stat().st_size
+    with path.open('rb') as f:
+        start=max(0,size-65557);f.seek(start);tail=f.read()
+    i=tail.rfind(b'PK\x05\x06')
+    if i<0 or i+22>len(tail):raise zipfile.BadZipFile('Annuaire absent')
+    disk,cd_disk,local,n,cd_size,cd_offset,comment=struct.unpack_from('<HHHHIIH',tail,i+4)
+    if disk or cd_disk or local!=n or n>403 or cd_size>256*1024 or cd_offset+cd_size!=start+i or i+22+comment!=len(tail):raise ValueError('Annuaire ZIP hors limites')
+    return n
+
 def stage_snapshot(archive,parent):
+    count=preflight(archive)
     parent=Path(parent);parent.mkdir(parents=True,exist_ok=True)
     stage=Path(tempfile.mkdtemp(prefix='recovery-',dir=parent))
     try:
         with zipfile.ZipFile(archive) as z:
             infos=z.infolist();names=[i.filename for i in infos]
+            if len(names)!=count or any(i.orig_filename!=i.filename or i.flag_bits&1 or i.compress_type!=zipfile.ZIP_STORED or (i.create_system==3 and stat.S_IFMT(i.external_attr>>16) not in (0,stat.S_IFREG)) for i in infos):raise ValueError('ZIP non conforme au format de sauvegarde')
             if len(names)!=len(set(names)) or len(names)>403 or 'manifest.json' not in names:raise ValueError('Inventaire ZIP invalide')
             if any(not valid_name(n) for n in names if n!='manifest.json'):raise ValueError('Chemin interdit')
             if z.getinfo('manifest.json').file_size>131072:raise ValueError('Manifeste trop grand')
-            manifest=json.loads(z.read('manifest.json'))
-            if not isinstance(manifest,dict) or manifest.get('version')!=1 or manifest.get('models_included') is not False:raise ValueError('Version incompatible')
+            manifest=parse_json(z.read('manifest.json').decode('utf-8'))
+            if not isinstance(manifest,dict) or type(manifest.get('version')) is not int or manifest.get('version')!=1 or manifest.get('models_included') is not False:raise ValueError('Version incompatible')
             entries=manifest.get('entries')
             if not isinstance(entries,dict) or set(entries)!=set(names)-{'manifest.json'} or not set(DB_NAMES)<=set(entries):raise ValueError('Inventaire incohérent')
             total=0

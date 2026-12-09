@@ -34,6 +34,10 @@ public class MainActivity extends Activity {
     private static final int PICK_ALTERNATIVE=502;
     private static final int SAVE_HTML=503, PICK_FILES=504, SAVE_FILE=505, VERIFY_BACKUP=506, VIEW_MESH=507;
     private PyObject pendingVerificationBridge;
+    private static final int RECOVER_BACKUP=508;
+    private volatile boolean switchingWorkspace=false;
+    private PyObject recoveryModule;
+    private volatile String recoveryState="";
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
     private volatile String neuralReport="";
@@ -127,13 +131,16 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         ai=new LocalAi(getFilesDir());
         ai.setResourceGuard(new ResourceGuard(this));
-        try{inbox=new FileInbox(new java.io.File(getFilesDir(),"inbox"));}catch(IOException e){filesMessage=e.getMessage();}
         ai.prepareBundled(getAssets());
         TextView loading=new TextView(this); loading.setText("NIKOautomation — Initialisation Python locale…"); loading.setTextColor(Color.WHITE); loading.setBackgroundColor(Color.rgb(16,18,16)); loading.setPadding(24,48,24,24); setContentView(loading);
         init.execute(()->{
             try {
                 synchronized(Python.class) { if(!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext())); }
-                PyObject backend=Python.getInstance().getModule("android_bridge").callAttr("Bridge",getFilesDir().getAbsolutePath());
+                recoveryModule=Python.getInstance().getModule("recovery");
+                String root=recoveryModule.callAttr("active_workspace",getFilesDir().getAbsolutePath()).toString();
+                inbox=new FileInbox(new java.io.File(root,"inbox"));
+                PyObject backend=Python.getInstance().getModule("android_bridge").callAttr("Bridge",root);
+                refreshRecoveryState();
                 runOnUiThread(()->{if(!destroyed) configure(backend);});
             } catch(Exception error) { runOnUiThread(()->{if(!destroyed) loading.setText("Échec de démarrage Python : "+error.getClass().getSimpleName());}); }
         });
@@ -238,10 +245,11 @@ public class MainActivity extends Activity {
             }}catch(Exception e){filesMessage=done+" fichier(s) déposé(s). Import interrompu : "+e.getMessage();}finally{filesBusy=false;}});
             return;
         }
-        if(requestCode==VERIFY_BACKUP){
+        if(requestCode==VERIFY_BACKUP||requestCode==RECOVER_BACKUP){
+            final boolean recover=requestCode==RECOVER_BACKUP;
             filePickerOpen=false;PyObject backend=pendingVerificationBridge;pendingVerificationBridge=null;
             if(resultCode!=RESULT_OK||data==null||data.getData()==null||backend==null){filesBusy=false;filesMessage="Vérification annulée";return;}
-            Uri uri=data.getData();filesMessage="Vérification privée en cours";
+            Uri uri=data.getData();filesMessage=recover?"Préparation de la restauration isolée":"Vérification privée en cours";
             init.execute(()->{java.io.File f=null;try{
                 if(!"content".equals(uri.getScheme()))throw new IOException("Document Android requis");
                 f=java.io.File.createTempFile("niko-verify-",".zip",getCacheDir());
@@ -250,9 +258,18 @@ public class MainActivity extends Activity {
                     long total=0;byte[] b=new byte[65536];int n;
                     while((n=in.read(b))!=-1){if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Vérification interrompue");total+=n;if(total>513L*1024*1024)throw new IOException("Archive trop volumineuse");out.write(b,0,n);}
                 }
-                JSONObject report=new JSONObject(backend.callAttr("verify_snapshot",f.getAbsolutePath()).toString());
-                filesMessage="ZIP vérifié : "+report.getInt("documents")+" document(s). Aucune donnée active modifiée.";
-            }catch(Exception e){filesMessage="Vérification échouée : archive invalide ou espace insuffisant";}finally{if(f!=null)f.delete();filesBusy=false;}});
+                JSONObject report;
+                if(recover){
+                    JSONObject resources=new ResourceGuard(this).snapshot(0);
+                    if(resources.getInt("threads")<1||resources.getLong("availableMiB")<1200)throw new IOException("Mémoire insuffisante pour restaurer");
+                    report=new JSONObject(backend.callAttr("prepare_recovery",getFilesDir().getAbsolutePath(),f.getAbsolutePath()).toString());
+                    refreshRecoveryState();
+                    filesMessage="Restauration préparée : "+report.getInt("projects")+" projet(s), "+report.getInt("documents")+" document(s), "+report.getInt("notes")+" note(s). Original intact ; activation séparée.";
+                }else{
+                    report=new JSONObject(backend.callAttr("verify_snapshot",f.getAbsolutePath()).toString());
+                    filesMessage="ZIP vérifié : "+report.getInt("documents")+" document(s). Aucune donnée active modifiée.";
+                }
+            }catch(Exception e){filesMessage=(recover?"Restauration":"Vérification")+" échouée : archive incompatible, ressources ou espace insuffisants";}finally{if(f!=null)f.delete();filesBusy=false;}});
             return;
         }
         if(requestCode==SAVE_FILE){
@@ -293,11 +310,27 @@ public class MainActivity extends Activity {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);
         try{filePickerOpen=true;startActivityForResult(i,SAVE_FILE);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;pendingFile=null;if(temporary)file.delete();filesBusy=false;filesMessage="Sélecteur indisponible";}
     }
-    private void verifyBackup(PyObject backend){
+    private void verifyBackup(PyObject backend,boolean recover){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         filesBusy=true;pendingVerificationBridge=backend;
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/zip");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try{filePickerOpen=true;startActivityForResult(i,VERIFY_BACKUP);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;pendingVerificationBridge=null;filesBusy=false;filesMessage="Sélecteur indisponible";}
+        try{filePickerOpen=true;startActivityForResult(i,recover?RECOVER_BACKUP:VERIFY_BACKUP);}catch(android.content.ActivityNotFoundException e){filePickerOpen=false;pendingVerificationBridge=null;filesBusy=false;filesMessage="Sélecteur indisponible";}
+    }
+    private void refreshRecoveryState(){
+        recoveryState=Python.getInstance().getModule("json").callAttr("dumps",recoveryModule.callAttr("status",getFilesDir().getAbsolutePath())).toString();
+    }
+    private void switchWorkspace(PyObject backend,String choice){
+        if(destroyed||switchingWorkspace||filesBusy||filePickerOpen||ai.busy()||functionalDialog!=null||pendingExport!=null){filesMessage="Une opération est déjà active";return;}
+        new AlertDialog.Builder(this).setTitle("Changer d’espace local")
+            .setMessage(("recovered".equals(choice)?"Ouvrir les projets et documents restaurés.":"Revenir à l’espace original.")+" Les deux espaces restent conservés. L’application recharge son interface ; exporte d’abord tout projet en cours de modification.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Changer d’espace",(dialog,which)->{
+                if(destroyed||filesBusy||filePickerOpen||ai.busy()||functionalDialog!=null||pendingExport!=null)return;
+                filesBusy=true;switchingWorkspace=true;
+                init.execute(()->{try{
+                    backend.callAttr("select_recovery",getFilesDir().getAbsolutePath(),choice);
+                    runOnUiThread(()->{if(!destroyed)recreate();});
+                }catch(Exception e){filesMessage="Changement d’espace refusé";switchingWorkspace=false;filesBusy=false;}});
+            }).show();
     }
     private void exportSnapshot(PyObject backend){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
@@ -454,6 +487,7 @@ public class MainActivity extends Activity {
             if(html!=null && html.length()<=80000) runOnUiThread(()->previewHtml(html));
         }
         @JavascriptInterface public String request(String path,String body){
+            if(switchingWorkspace)return "{\"status\":409,\"value\":{\"error\":\"Changement d’espace en cours\"}}";
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
                 if(path.equals("/api/inbox/document-report")){
@@ -603,10 +637,27 @@ public class MainActivity extends Activity {
                     JSONObject report=CraftFormats.inspect(inbox.payload(args.getString("id")));
                     return new JSONObject().put("status",200).put("value",report).toString();
                 }
+                if(path.equals("/api/recovery/status")){
+                    if(!body.isEmpty())throw new IllegalArgumentException("Requête sans paramètres");
+                    return new JSONObject().put("status",200).put("value",new JSONObject(recoveryState)).toString();
+                }
+                if(path.equals("/api/recovery/prepare")||path.equals("/api/recovery/switch")){
+                    if(filesBusy||ai.busy())throw new IllegalStateException("Opération incompatible en cours");
+                    if(path.endsWith("/prepare")){
+                        if(!body.isEmpty())throw new IllegalArgumentException("Requête sans paramètres");
+                        if(new JSONObject(recoveryState).getBoolean("recoveryAvailable"))throw new IllegalStateException("Workspace restauré déjà conservé");
+                        runOnUiThread(()->verifyBackup(backend,true));
+                    }else{
+                        JSONObject args=new JSONObject(body);String choice=args.getString("choice");
+                        if(args.length()!=1||!("original".equals(choice)||"recovered".equals(choice)))throw new IllegalArgumentException("Workspace inconnu");
+                        runOnUiThread(()->switchWorkspace(backend,choice));
+                    }
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/backup/verify")||path.equals("/api/backup/export")||path.equals("/api/inbox/pick")||path.equals("/api/inbox/status")||path.equals("/api/inbox/export")||path.equals("/api/files/create")){
                     if(path.equals("/api/inbox/pick"))runOnUiThread(()->chooseFiles());
                     if(path.equals("/api/backup/export"))runOnUiThread(()->exportSnapshot(backend));
-                    if(path.equals("/api/backup/verify"))runOnUiThread(()->verifyBackup(backend));
+                    if(path.equals("/api/backup/verify"))runOnUiThread(()->verifyBackup(backend,false));
                     if(path.equals("/api/inbox/export")){
                         if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                         String id=new JSONObject(body).getString("id");java.io.File source=inbox.payload(id);

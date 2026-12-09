@@ -19,6 +19,7 @@ from studio_pro import catalog as studio_catalog, run as run_studio
 from data_archive_engine import parse_json as strict_json
 from smart_core import direct_route
 from snapshot import create_snapshot, stage_snapshot
+from recovery import prepare_recovery, select_workspace
 from knowledge_memory import KnowledgeMemory
 
 class Bridge:
@@ -40,6 +41,14 @@ class Bridge:
         with self.lock, tempfile.TemporaryDirectory(prefix='niko-verify-',dir=self.root) as temp:
             stage=stage_snapshot(archive,temp)
             return json.dumps({'documents':len(FileInbox(stage/'inbox').list()),'activated':False})
+    def prepare_recovery(self, base, archive):
+        with self.lock:
+            if self.root.resolve()!=Path(base).resolve():raise ValueError('Préparation réservée à l’espace original')
+            return json.dumps(prepare_recovery(base,archive),ensure_ascii=False)
+    def select_recovery(self, base, choice):
+        with self.lock:
+            if self.root.resolve() not in (Path(base).resolve(),Path(base).resolve()/'recovered-v1'):raise ValueError('Workspace invalide')
+            return json.dumps(select_workspace(base,choice),ensure_ascii=False)
     def extract_document(self, ident, fmt):
         with self.lock:
             engine=extract_data_archive if isinstance(fmt,str) and fmt in DATA_FORMATS else extract_document
