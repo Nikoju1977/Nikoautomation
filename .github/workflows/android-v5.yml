@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC29 Neural Engine, validation Android 13
+name: Code Mode X Pro — RC30 Depth Intelligence, validation Android 13
 on:
   push:
-    branches: [android-rc29-neural-engine]
+    branches: [android-rc30-depth-intelligence]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc29-neural-engine-apk
+  group: android-rc30-depth-intelligence-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc29-neural-engine'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc30-depth-intelligence'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -123,6 +123,11 @@ jobs:
           python tools/generate_neural_probe.py
           test -s app/src/main/assets/neural/float.onnx
           test -s app/src/main/assets/neural/quant.onnx
+      - name: Intégrer Depth Anything V2 Small quantifié
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx' -o app/src/main/assets/neural/depth-small.onnx
+          echo 'fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d  app/src/main/assets/neural/depth-small.onnx' | sha256sum --check
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
@@ -170,6 +175,7 @@ jobs:
           unzip -p "$apk" assets/qwen/smollm2-360m.gguf | sha256sum | grep -F '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2'
           grep -Fx "assets/neural/float.onnx" /tmp/niko-apk-files.txt
           grep -Fx "assets/neural/quant.onnx" /tmp/niko-apk-files.txt
+          unzip -p "$apk" assets/neural/depth-small.onnx | sha256sum | grep -F "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d"
           for abi in arm64-v8a x86_64; do
             grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
             grep -Fx "lib/$abi/libniko_craft.so" /tmp/niko-apk-files.txt

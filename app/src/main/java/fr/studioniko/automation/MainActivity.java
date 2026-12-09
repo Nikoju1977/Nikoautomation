@@ -37,6 +37,18 @@ public class MainActivity extends Activity {
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
     private volatile String neuralReport="";
+    private void depthMap(java.io.File source,int side){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard guard=new ResourceGuard(this);
+        filesBusy=true;filesMessage="Estimation locale de profondeur";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-depth-",".png",getCacheDir());
+            JSONObject report=DepthEngine.export(this,source,f,side,guard.snapshot(32),()->{try{JSONObject r=guard.snapshot(32);return destroyed||r.getInt("threads")<1||r.getLong("availableMiB")<1000;}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Profondeur annulée");
+            final java.io.File result=f;filesMessage="Profondeur relative "+report.getInt("width")+" × "+report.getInt("height")+" · choisir la destination";
+            runOnUiThread(()->chooseDestination(result,"niko-depth.png","image/png",true));
+        }catch(Exception|LinkageError e){if(f!=null)f.delete();filesMessage="Profondeur échouée : "+e.getMessage();filesBusy=false;}});
+    }
     private void neuralTest(String provider){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard guard=new ResourceGuard(this);
@@ -391,6 +403,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/depth-map")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);int side=args.getInt("side");
+                    if(args.length()!=2||!(args.opt("side") instanceof Number)||args.getDouble("side")!=side||!(side==392||side==518))throw new IllegalArgumentException("Profil profondeur invalide");
+                    java.io.File source=inbox.payload(args.getString("id"));
+                    runOnUiThread(()->depthMap(source,side));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/neural/report")){
                     String report=neuralReport;
                     return new JSONObject().put("status",200).put("value",new JSONObject().put("report",report.isEmpty()?JSONObject.NULL:new JSONObject(report))).toString();

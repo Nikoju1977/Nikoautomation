@@ -77,3 +77,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.NeuralEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-neural.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-neural.txt
 echo 'PASS: real ONNX Runtime FP32 and UINT8 execution, resource admission and provider reporting.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.DepthEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-depth.txt
+grep -Fq 'OK (2 tests)' /tmp/niko-depth.txt
+echo 'PASS: actual Depth Anything inference on a generated scene, validated grayscale PNG and guards.'
