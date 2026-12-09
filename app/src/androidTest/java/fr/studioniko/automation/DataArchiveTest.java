@@ -54,6 +54,18 @@ public class DataArchiveTest {
         assertArrayEquals(new byte[]{80,52,10,51,32,49,10,(byte)160},bridge.callAttr("create_file","pbm","{\"width\":3,\"height\":1,\"samples\":[1,0,1]}").toJava(byte[].class));
         assertArrayEquals(new byte[]{80,53,10,49,32,49,10,50,53,53,10,(byte)200},bridge.callAttr("create_file","pgm","{\"width\":1,\"height\":1,\"samples\":[200]}").toJava(byte[].class));
         assertArrayEquals(new byte[]{80,54,10,49,32,49,10,50,53,53,10,(byte)255,0,0},bridge.callAttr("create_file","ppm","{\"width\":1,\"height\":1,\"samples\":[255,0,0]}").toJava(byte[].class));
+        String rgb="{\"width\":1,\"height\":1,\"samples\":[12,34,56]}";
+        byte[] tga=bridge.callAttr("create_file","tga",rgb).toJava(byte[].class);
+        assertEquals(21,tga.length);assertEquals(56,tga[18]);assertEquals(34,tga[19]);assertEquals(12,tga[20]);
+        byte[] tif=bridge.callAttr("create_file","tif",rgb).toJava(byte[].class);
+        assertEquals(155,tif.length);assertEquals(73,tif[0]);assertArrayEquals(new byte[]{12,34,56},java.util.Arrays.copyOfRange(tif,tif.length-3,tif.length));
+        byte[] qoi=bridge.callAttr("create_file","qoi",rgb).toJava(byte[].class);
+        assertArrayEquals(new byte[]{113,111,105,102,0,0,0,1,0,0,0,1,3,0,(byte)254,12,34,56,0,0,0,0,0,0,0,1},qoi);
+        byte[] ico=bridge.callAttr("create_file","ico",rgb).toJava(byte[].class);
+        assertArrayEquals(new byte[]{0,0,1,0,1,0,1,1},java.util.Arrays.copyOf(ico,8));
+        assertArrayEquals(new byte[]{(byte)137,80,78,71,13,10,26,10},java.util.Arrays.copyOfRange(ico,22,30));
+        byte[] xbm=bridge.callAttr("create_file","xbm","{\"width\":3,\"height\":1,\"samples\":[1,0,1]}").toJava(byte[].class);
+        assertEquals("#define niko_width 3\n#define niko_height 1\nstatic unsigned char niko_bits[] = { 0x05 };\n",new String(xbm,StandardCharsets.US_ASCII));
         for(String fmt:new String[]{"tar","tar.xz","tar.bz2"}){
             byte[] data=bridge.callAttr("create_file",fmt,"{\"note.txt\":\"Studio Niko\"}").toJava(byte[].class);
             assertEquals(1,read(inbox,bridge,data,fmt).getInt("filesVerified"));
