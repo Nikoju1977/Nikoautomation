@@ -23,8 +23,8 @@ android {
         minSdk 24
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 34
-        versionCode 27
-        versionName '5.19.0-rc51'
+        versionCode 28
+        versionName '5.20.0-rc52'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     androidResources { noCompress += ["gguf"] }
