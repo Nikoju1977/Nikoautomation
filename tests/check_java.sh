@@ -12,3 +12,6 @@ java -cp "$out" fr.studioniko.automation.FileInboxTest
 
 javac --release 8 -d "$out" app/src/main/java/fr/studioniko/automation/VideoPlan.java tests/java/VideoPlanTest.java
 java -cp "$out" fr.studioniko.automation.VideoPlanTest
+
+javac --release 8 -encoding UTF-8 -d "$out" app/src/main/java/fr/studioniko/automation/VoiceWav.java tests/java/VoiceWavTest.java
+java -cp "$out" fr.studioniko.automation.VoiceWavTest
