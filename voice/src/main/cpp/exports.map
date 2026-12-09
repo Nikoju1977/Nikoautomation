@@ -1,0 +1,1 @@
+{ global: Java_fr_studioniko_automation_voice_WhisperNative_transcribe; local: *; };
