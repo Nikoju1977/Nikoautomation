@@ -139,10 +139,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          build_apk() {
+            local log attempt
+            log="$(mktemp "$RUNNER_TEMP/niko-gradle.XXXXXX.log")"
+            for attempt in 1 2 3; do
+              if gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$log"; then
+                rm -f -- "$log"
+                return 0
+              fi
+              if [[ "$attempt" == 3 ]] || ! grep -Fq "Plugin [id: 'com.chaquo.python', version: '16.1.0'" "$log" || ! grep -Fq "could not resolve plugin artifact 'com.chaquo.python:gradle:16.1.0'" "$log"; then
+                rm -f -- "$log"
+                return 1
+              fi
+              echo "::warning::Chaquopy Maven resolution failed (attempt $attempt/3); retrying only this dependency failure."
+              sleep "$((attempt * 15))"
+            done
+          }
           if [[ -z "$NIKO_ANDROID_KEYSTORE_B64" && -z "$NIKO_ANDROID_STORE_PASSWORD" && -z "$NIKO_ANDROID_KEY_ALIAS" && -z "$NIKO_ANDROID_KEY_PASSWORD" ]]; then
             if [[ "$NIKO_REQUIRE_STABLE_SIGNING" == 'true' ]]; then echo 'Signature permanente requise'; exit 1; fi
             echo 'signing_mode=debug temporaire' >> "$GITHUB_OUTPUT"
-            gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+            build_apk
           else
             : "${NIKO_ANDROID_KEYSTORE_B64:?Secret manquant}"
             : "${NIKO_ANDROID_STORE_PASSWORD:?Secret manquant}"
@@ -154,7 +170,7 @@ jobs:
             printf '%s' "$NIKO_ANDROID_KEYSTORE_B64" | base64 --decode > "$keyfile"
             unset NIKO_ANDROID_KEYSTORE_B64
             export NIKO_KEYSTORE_PATH="$keyfile"
-            gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+            build_apk
             echo 'signing_mode=clé permanente' >> "$GITHUB_OUTPUT"
           fi
       - name: Contrôler APK et bibliothèques
