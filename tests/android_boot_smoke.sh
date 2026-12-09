@@ -47,3 +47,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.CraftImageTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-craft-image.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-craft-image.txt
 echo 'PASS: actual Android photo conversion, transparency, resize and Craft JPEG EXIF.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.VideoProTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-video-pro.txt
+grep -Fq 'OK (2 tests)' /tmp/niko-video-pro.txt
+echo 'PASS: H.264/AAC and H.265 MP4 remux, actual frame and audio extraction.'

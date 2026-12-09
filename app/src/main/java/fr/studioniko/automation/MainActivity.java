@@ -232,6 +232,21 @@ public class MainActivity extends Activity {
             final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-sauvegarde.zip","application/zip",true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Sauvegarde échouée : "+e.getMessage();filesBusy=false;}});
     }
+    private void processVideo(java.io.File source,String fmt,long positionMs){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard resources=new ResourceGuard(this);
+        try{if(resources.snapshot(0).getInt("threads")<1){filesMessage="Ressources insuffisantes";return;}}
+        catch(Exception e){filesMessage="Mesure des ressources indisponible";return;}
+        filesBusy=true;filesMessage="Traitement vidéo local en cours";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile("niko-video-","."+fmt,getCacheDir());
+            VideoPro.process(source,f,fmt,positionMs,()->{try{return destroyed||resources.snapshot(0).getInt("threads")<1;}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Traitement annulé");
+            final java.io.File result=f;filesMessage="Traitement terminé ; choisir la destination";
+            String mime="mp4".equals(fmt)?"video/mp4":"jpg".equals(fmt)?"image/jpeg":"audio/"+fmt;
+            runOnUiThread(()->chooseDestination(result,"niko-video."+fmt,mime,true));
+        }catch(Exception e){if(f!=null)f.delete();filesMessage="Traitement vidéo échoué : "+e.getMessage();filesBusy=false;}});
+    }
     private void convertCraftImage(java.io.File source,String fmt,int side,int quality){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard resources=new ResourceGuard(this);
@@ -314,6 +329,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/process-video")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);String fmt=args.getString("format");long position=args.getLong("positionMs");
+                    if(args.length()!=3||!(args.opt("positionMs") instanceof Number)||args.getDouble("positionMs")!=position||position<0||position>600000||!java.util.Arrays.asList("mp4","jpg","wav","flac").contains(fmt))throw new IllegalArgumentException("Paramètres vidéo invalides");
+                    java.io.File source=inbox.payload(args.getString("id"));
+                    runOnUiThread(()->processVideo(source,fmt,position));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/convert-image")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();

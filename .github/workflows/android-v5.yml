@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC23 Craft Image, validation Android 13
+name: Code Mode X Pro — RC24 Video Pro, validation Android 13
 on:
   push:
-    branches: [android-rc23-craft-image]
+    branches: [android-rc24-video-pro]
     paths:
       - 'app/**'
       - 'tests/**'
@@ -14,11 +14,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc23-craft-image-apk
+  group: android-rc24-video-pro-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc23-craft-image'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc24-video-pro'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -92,7 +92,7 @@ jobs:
           fi
           ffmpeg -version
           ffmpeg -hide_banner -encoders > /tmp/niko-ffmpeg-encoders.txt
-          for encoder in libmp3lame libvorbis libopus aac; do
+          for encoder in libmp3lame libvorbis libopus aac libx264 libx265; do
             grep -E "[[:space:]]$encoder[[:space:]]" /tmp/niko-ffmpeg-encoders.txt
           done
           mkdir -p app/src/androidTest/assets/stream-codecs
@@ -100,6 +100,9 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=1' -c:a libvorbis app/src/androidTest/assets/stream-codecs/tone.ogg
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' -c:a libopus app/src/androidTest/assets/stream-codecs/tone.opus
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=1' -c:a aac app/src/androidTest/assets/stream-codecs/tone.m4a
+          mkdir -p app/src/androidTest/assets/video-pro
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/avc.mkv
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -c:v libx265 -threads 1 -pix_fmt yuv420p -x265-params 'pools=1:frame-threads=1:bframes=0:keyint=10' -tag:v hvc1 app/src/androidTest/assets/video-pro/hevc.mp4
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
