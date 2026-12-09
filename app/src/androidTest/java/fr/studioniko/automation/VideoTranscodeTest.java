@@ -1,0 +1,53 @@
+package fr.studioniko.automation;
+import android.content.Context;
+import androidx.media3.common.util.UnstableApi;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.json.JSONObject;
+import java.io.*;
+import java.nio.file.Files;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import static org.junit.Assert.*;
+@UnstableApi
+@RunWith(AndroidJUnit4.class)
+public class VideoTranscodeTest{
+    Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private File temp(String ext)throws Exception{return File.createTempFile("transcode-test-","."+ext,context.getCacheDir());}
+    private File fixture(String name)throws Exception{
+        File f=temp("mp4");
+        try(InputStream in=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("video-pro/"+name);FileOutputStream out=new FileOutputStream(f)){
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+        }return f;
+    }
+    private JSONObject resources(boolean eco)throws Exception{return new JSONObject().put("availableMiB",2400).put("threads",3).put("thermal",0).put("powerSave",eco);}
+    @Test public void actualResizeAndAudio()throws Exception{
+        File src=fixture("resize.mp4"),out=temp("mp4"),wav=temp("wav");
+        try{
+            byte[] before=Files.readAllBytes(src.toPath());
+            VideoTranscode.Prepared p=VideoTranscode.prepare(src,"avc",1080,2,resources(true));
+            assertEquals(640,p.plan.width);assertEquals(480,p.plan.height);assertEquals(480,p.plan.profile);
+            JSONObject report=VideoTranscode.export(context,src,out,p,()->false);
+            assertEquals(640,report.getInt("width"));assertEquals(480,report.getInt("height"));
+            assertNotEquals("remux",report.getString("encoder"));
+            assertTrue(report.getLong("actualDurationMs")>=1500);
+            StreamAudio.convert(out,wav,"wav",()->false);assertTrue(wav.length()>100000);
+            assertArrayEquals(before,Files.readAllBytes(src.toPath()));
+            try{VideoTranscode.export(context,src,src,p,()->false);fail("Original modified");}catch(IOException expected){}
+            try{VideoTranscode.export(context,src,temp("mp4"),p,()->true);fail("Cancellation ignored");}catch(IOException expected){}
+        }finally{src.delete();out.delete();wav.delete();}
+    }
+    @Test public void actualHevcToAvc()throws Exception{
+        File src=fixture("hevc.mp4"),out=temp("mp4");
+        try{
+            VideoTranscode.Prepared p=VideoTranscode.prepare(src,"avc",480,2,resources(false));
+            JSONObject report=VideoTranscode.export(context,src,out,p,()->false);
+            assertEquals("video/avc",report.getString("mime"));assertNotEquals("remux",report.getString("encoder"));
+            MediaExtractor ex=new MediaExtractor();
+            try{ex.setDataSource(out.getAbsolutePath());assertEquals(1,ex.getTrackCount());assertEquals("video/avc",ex.getTrackFormat(0).getString(MediaFormat.KEY_MIME));}
+            finally{ex.release();}
+        }finally{src.delete();out.delete();}
+    }
+}

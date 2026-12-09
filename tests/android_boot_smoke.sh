@@ -52,3 +52,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.VideoProTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-video-pro.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-video-pro.txt
 echo 'PASS: H.264/AAC and H.265 MP4 remux, actual frame and audio extraction.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.VideoTranscodeTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-video-transcode.txt
+grep -Fq 'OK (2 tests)' /tmp/niko-video-transcode.txt
+echo 'PASS: actual adaptive resize H.264 and HEVC to H.264 transcode on Android.'

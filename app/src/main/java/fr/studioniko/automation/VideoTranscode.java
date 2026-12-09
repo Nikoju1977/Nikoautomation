@@ -1,0 +1,126 @@
+package fr.studioniko.automation;
+
+import android.content.Context;
+import android.media.*;
+import android.net.Uri;
+import android.os.*;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.effect.Presentation;
+import androidx.media3.transformer.*;
+import org.json.JSONObject;
+import java.io.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+
+/** Actual offline Transformer export. Separate looper; serialized by MainActivity file admission. */
+@UnstableApi
+final class VideoTranscode{
+    private static final long INPUT_LIMIT=64L*1024*1024,OUTPUT_LIMIT=96L*1024*1024;
+    private static final class Source{
+        int width,height,rotation,audioRate,audioChannels;
+        long duration;
+        boolean audio;
+        String mime;
+        Source(File file)throws Exception{
+            MediaExtractor ex=new MediaExtractor();
+            try{
+                ex.setDataSource(file.getAbsolutePath());MediaFormat video=null,a=null;
+                for(int i=0;i<ex.getTrackCount();i++){
+                    MediaFormat f=ex.getTrackFormat(i);String type=f.getString(MediaFormat.KEY_MIME);
+                    if(type!=null&&type.startsWith("video/")){if(video!=null)throw new IOException("Plusieurs pistes vidéo");video=f;}
+                    else if(type!=null&&type.startsWith("audio/")){if(a!=null)throw new IOException("Plusieurs pistes audio");a=f;}
+                    else throw new IOException("Piste supplémentaire non prise en charge");
+                }
+                if(video==null)throw new IOException("Piste vidéo absente");
+                mime=video.getString(MediaFormat.KEY_MIME);width=video.getInteger(MediaFormat.KEY_WIDTH);height=video.getInteger(MediaFormat.KEY_HEIGHT);
+                rotation=video.containsKey(MediaFormat.KEY_ROTATION)?video.getInteger(MediaFormat.KEY_ROTATION):0;
+                if(!Arrays.asList(0,90,180,270).contains(rotation))throw new IOException("Rotation invalide");
+                if(rotation==90||rotation==270){int x=width;width=height;height=x;}
+                duration=video.getLong(MediaFormat.KEY_DURATION)/1000;
+                if(video.containsKey(MediaFormat.KEY_COLOR_TRANSFER)){
+                    int transfer=video.getInteger(MediaFormat.KEY_COLOR_TRANSFER);
+                    if(transfer==MediaFormat.COLOR_TRANSFER_ST2084||transfer==MediaFormat.COLOR_TRANSFER_HLG)throw new IOException("HDR signalé : transcodage SDR uniquement");
+                }
+                audio=a!=null;
+                if(audio){audioRate=a.getInteger(MediaFormat.KEY_SAMPLE_RATE);audioChannels=a.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                    if(audioChannels<1||audioChannels>2||audioRate<8000||audioRate>96000)throw new IOException("Audio mono/stéréo uniquement");}
+            }finally{ex.release();}
+        }
+    }
+    static final class Prepared{
+        final VideoPlan plan;final Source source;final String mime;
+        Prepared(VideoPlan p,Source s,String m){plan=p;source=s;mime=m;}
+        JSONObject report()throws Exception{
+            return new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
+                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("mime",mime).put("audio",source.audio).put("durationMs",source.duration);
+        }
+    }
+    static Prepared prepare(File source,String format,int profile,int quality,JSONObject resources)throws Exception{
+        if(Build.VERSION.SDK_INT<28)throw new IOException("Android 9 minimum");
+        if(!"avc".equals(format)&&!"hevc".equals(format))throw new IllegalArgumentException("Codec vidéo invalide");
+        if(source.length()<=0||source.length()>INPUT_LIMIT)throw new IOException("Source limitée à 64 Mio");
+        Source s=new Source(source);
+        VideoPlan p=VideoPlan.compute(s.width,s.height,s.duration,profile,quality,resources.getLong("availableMiB"),resources.getInt("threads"),resources.getInt("thermal"),resources.getBoolean("powerSave"));
+        String mime="avc".equals(format)?"video/avc":"video/hevc";
+        // Transformer uses landscape encoding with rotation metadata for portrait sources.
+        MediaFormat check=MediaFormat.createVideoFormat(mime,Math.max(p.width,p.height),Math.min(p.width,p.height));
+        check.setInteger(MediaFormat.KEY_BIT_RATE,p.bitrate);check.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+        if(new MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(check)==null)throw new IOException("Encodeur "+format+" indisponible pour le profil calculé");
+        return new Prepared(p,s,mime);
+    }
+    static JSONObject export(Context context,File source,File target,Prepared prepared,BooleanSupplier cancelled)throws Exception{
+        if(source.getCanonicalFile().equals(target.getCanonicalFile()))throw new IOException("Original protégé");
+        if(target.exists()&&target.length()!=0)throw new IOException("La destination temporaire doit être vide");
+        if(target.getParentFile().getUsableSpace()<OUTPUT_LIMIT+32L*1024*1024)throw new IOException("Espace disque insuffisant");
+        if(cancelled.getAsBoolean())throw new IOException("Conversion annulée avant démarrage");
+        VideoPlan p=prepared.plan;Source s=prepared.source;
+        HandlerThread thread=new HandlerThread("niko-video-transformer");thread.start();
+        Handler handler=new Handler(thread.getLooper());CountDownLatch done=new CountDownLatch(1);
+        AtomicReference<Transformer> active=new AtomicReference<>();AtomicReference<Throwable> error=new AtomicReference<>();AtomicReference<ExportResult> result=new AtomicReference<>();
+        handler.post(()->{try{
+            DefaultEncoderFactory encoders=new DefaultEncoderFactory.Builder(context.getApplicationContext())
+                .setEnableFallback(false).setRequestedVideoEncoderSettings(new VideoEncoderSettings.Builder().setBitrate(p.bitrate).build()).build();
+            Effects effects=new Effects(Collections.emptyList(),Collections.singletonList(Presentation.createForWidthAndHeight(p.width,p.height,Presentation.LAYOUT_SCALE_TO_FIT)));
+            EditedMediaItem item=new EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(source))).setEffects(effects).build();
+            Transformer t=new Transformer.Builder(context.getApplicationContext()).setLooper(thread.getLooper()).setEncoderFactory(encoders)
+                .setVideoMimeType(prepared.mime).setAudioMimeType("audio/mp4a-latm")
+                .addListener(new Transformer.Listener(){
+                    @Override public void onCompleted(Composition composition,ExportResult r){result.set(r);done.countDown();}
+                    @Override public void onError(Composition composition,ExportResult r,ExportException e){error.set(e);done.countDown();}
+                }).build();
+            active.set(t);t.start(item,target.getAbsolutePath());
+        }catch(Exception e){error.set(e);done.countDown();}});
+        boolean completed=false;
+        try{
+            long deadline=SystemClock.elapsedRealtime()+180000,last=-1000;
+            while(!done.await(250,TimeUnit.MILLISECONDS)){
+                long now=SystemClock.elapsedRealtime();
+                if(now>deadline||target.length()>OUTPUT_LIMIT)throw new IOException("Délai ou taille du transcodage dépassé");
+                if(now-last>=1000){last=now;if(cancelled.getAsBoolean())throw new IOException("Transcodage arrêté : ressources insuffisantes ou activité fermée");}
+            }
+            if(error.get()!=null)throw new IOException("Encodeur Android : "+error.get().getMessage(),error.get());
+            if(result.get()==null||result.get().videoFrameCount<=0||cancelled.getAsBoolean())throw new IOException("Export incomplet ou annulé");
+            if(target.length()<=0||target.length()>OUTPUT_LIMIT)throw new IOException("MP4 de sortie hors limites");
+            Source out=new Source(target);
+            if(!prepared.mime.equals(out.mime)||out.width!=p.width||out.height!=p.height||out.audio!=s.audio||
+                Math.abs(out.duration-s.duration)>Math.max(500,Math.min(1000,s.duration/10)))throw new IOException("Contrôle du format, dimensions, durée ou piste audio échoué");
+            if(s.audio&&out.audioChannels!=s.audioChannels)throw new IOException("Nombre de canaux audio modifié");
+            JSONObject report=prepared.report().put("encoder",result.get().videoEncoderName==null?"remux":result.get().videoEncoderName)
+                .put("actualBytes",target.length()).put("actualVideoBitrate",result.get().averageVideoBitrate).put("actualDurationMs",out.duration);
+            completed=true;return report;
+        }finally{
+            if(!completed){
+                CountDownLatch stopped=new CountDownLatch(1);
+                handler.post(()->{try{Transformer t=active.get();if(t!=null)t.cancel();}finally{stopped.countDown();}});
+                boolean interrupted=false;
+                try{stopped.await(10,TimeUnit.SECONDS);}catch(InterruptedException e){interrupted=true;}
+                finally{thread.quitSafely();if(interrupted)Thread.currentThread().interrupt();}
+            }else thread.quitSafely();
+        }
+    }
+}

@@ -9,3 +9,6 @@ java -cp "$out" fr.studioniko.automation.BundledModelTest
 java -cp "$out" fr.studioniko.automation.ResourcePolicyTest
 javac --release 8 -d "$out" app/src/main/java/fr/studioniko/automation/FileInbox.java tests/java/FileInboxTest.java
 java -cp "$out" fr.studioniko.automation.FileInboxTest
+
+javac --release 8 -d "$out" app/src/main/java/fr/studioniko/automation/VideoPlan.java tests/java/VideoPlanTest.java
+java -cp "$out" fr.studioniko.automation.VideoPlanTest

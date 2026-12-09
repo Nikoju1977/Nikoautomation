@@ -232,6 +232,20 @@ public class MainActivity extends Activity {
             final java.io.File result=f;runOnUiThread(()->chooseDestination(result,"niko-sauvegarde.zip","application/zip",true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Sauvegarde échouée : "+e.getMessage();filesBusy=false;}});
     }
+    private void transcodeVideo(java.io.File source,String codec,int profile,int quality){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard resources=new ResourceGuard(this);
+        filesBusy=true;filesMessage="Planification adaptative du transcodage";
+        init.execute(()->{java.io.File f=null;try{
+            VideoTranscode.Prepared prepared=VideoTranscode.prepare(source,codec,profile,quality,resources.snapshot(0));
+            filesMessage="Transcodage "+prepared.plan.width+"×"+prepared.plan.height+" · "+prepared.plan.reason;
+            f=java.io.File.createTempFile("niko-transcode-",".mp4",getCacheDir());
+            JSONObject report=VideoTranscode.export(this,source,f,prepared,()->{try{return destroyed||resources.snapshot(0).getInt("threads")<1;}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Transcodage annulé");
+            final java.io.File result=f;filesMessage="MP4 vérifié "+report.getInt("width")+"×"+report.getInt("height")+" · "+report.getString("encoder")+" ; choisir la destination";
+            runOnUiThread(()->chooseDestination(result,"niko-transcode.mp4","video/mp4",true));
+        }catch(Exception e){if(f!=null)f.delete();filesMessage="Transcodage échoué : "+e.getMessage();filesBusy=false;}});
+    }
     private void processVideo(java.io.File source,String fmt,long positionMs){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard resources=new ResourceGuard(this);
@@ -329,6 +343,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/video-plan")||path.equals("/api/inbox/transcode-video")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject args=new JSONObject(body);String codec=args.getString("codec");int profile=args.getInt("profile"),quality=args.getInt("quality");
+                    if(args.length()!=4||!(args.opt("profile") instanceof Number)||!(args.opt("quality") instanceof Number)||args.getDouble("profile")!=profile||args.getDouble("quality")!=quality||!(profile==480||profile==720||profile==1080)||quality<1||quality>3||!("avc".equals(codec)||"hevc".equals(codec)))throw new IllegalArgumentException("Paramètres transcodage invalides");
+                    java.io.File source=inbox.payload(args.getString("id"));
+                    if(path.equals("/api/inbox/video-plan")){
+                        JSONObject report=VideoTranscode.prepare(source,codec,profile,quality,new ResourceGuard(MainActivity.this).snapshot(0)).report();
+                        return new JSONObject().put("status",200).put("value",report).toString();
+                    }
+                    runOnUiThread(()->transcodeVideo(source,codec,profile,quality));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/process-video")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
