@@ -4,6 +4,7 @@
 #include <string>
 #include <memory>
 #include <cmath>
+#include <cstdint>
 struct Cancel {
     JavaVM * vm;
     jobject callback;
@@ -47,11 +48,22 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_fr_studioniko_automation_voice_Whis
         p.print_progress=false;p.print_realtime=false;p.print_timestamps=false;p.print_special=false;
         p.abort_callback=abort_run;p.abort_callback_user_data=&cancel;
         if(whisper_full(ctx.get(),p,pcm.data(),n)!=0||abort_run(&cancel))return nullptr;
-        std::string out;
-        for(int i=0;i<whisper_full_n_segments(ctx.get());++i){
-            const char* text=whisper_full_get_segment_text(ctx.get(),i);if(text)out+=text;
-            if(out.size()>65536)return nullptr;
+        const int count=whisper_full_n_segments(ctx.get());
+        if(count<0||count>200)return nullptr;
+        std::string out="NVT1";
+        auto put32=[&out](uint32_t x){for(int shift=24;shift>=0;shift-=8)out.push_back(static_cast<char>((x>>shift)&255));};
+        put32(static_cast<uint32_t>(count));
+        for(int i=0;i<count;++i){
+            const int64_t t0=whisper_full_get_segment_t0(ctx.get(),i),t1=whisper_full_get_segment_t1(ctx.get(),i);
+            const char* text=whisper_full_get_segment_text(ctx.get(),i);
+            if(!text)return nullptr;
+            const std::string value(text);
+            if(value.size()>65536||out.size()+12+value.size()>70000)return nullptr;
+            put32(t0>=0&&t0<=6000?static_cast<uint32_t>(t0):0xffffffffu);
+            put32(t1>=0&&t1<=6000?static_cast<uint32_t>(t1):0xffffffffu);
+            put32(static_cast<uint32_t>(value.size()));out+=value;
         }
+        if(abort_run(&cancel))return nullptr;
         auto result=env->NewByteArray(static_cast<jsize>(out.size()));
         if(result&&!out.empty())env->SetByteArrayRegion(result,0,static_cast<jsize>(out.size()),reinterpret_cast<const jbyte*>(out.data()));
         return result;
