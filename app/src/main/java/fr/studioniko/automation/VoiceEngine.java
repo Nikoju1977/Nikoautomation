@@ -14,20 +14,27 @@ final class VoiceEngine {
         verifyModel(model,cancel);
         return runVerified(model,wav,threads,translate,cancel);
     }
+    static final class MediaResult {
+        final VoiceSegments segments;final VoiceTimeline timeline;
+        MediaResult(VoiceSegments segments,VoiceTimeline timeline){this.segments=segments;this.timeline=timeline;}
+    }
     static VoiceSegments runMedia(File model,File source,File cache,int threads,boolean translate,BooleanSupplier cancel)throws Exception{
+        return runMediaWithTiming(model,source,cache,threads,translate,cancel).segments;
+    }
+    static MediaResult runMediaWithTiming(File model,File source,File cache,int threads,boolean translate,BooleanSupplier cancel)throws Exception{
         verifyModel(model,cancel);
         boolean direct;
         try(VoiceWav.Reader probe=new VoiceWav.Reader(source,VoiceWav.LONG_MAX)){direct=true;}
         catch(IOException unsupported){direct=false;}
-        if(direct)return runVerified(model,source,threads,translate,cancel);
+        if(direct)return new MediaResult(runVerified(model,source,threads,translate,cancel),null);
         File pcm=null,normalized=null;
         try{
             pcm=File.createTempFile("niko-voice-pcm-",".wav",cache);
             normalized=File.createTempFile("niko-voice-16k-",".wav",cache);
-            StreamAudio.decodeForVoice(source,pcm,cancel);
+            VoiceTimeline timeline=StreamAudio.decodeForVoice(source,pcm,cancel);
             VoicePcm.normalize(pcm,normalized,cancel);
             if(!pcm.delete())throw new IOException("Nettoyage PCM impossible");
-            return runVerified(model,normalized,threads,translate,cancel);
+            return new MediaResult(runVerified(model,normalized,threads,translate,cancel),timeline);
         }finally{if(pcm!=null)pcm.delete();if(normalized!=null)normalized.delete();}
     }
     private static void verifyModel(File model,BooleanSupplier cancel)throws Exception{
