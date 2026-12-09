@@ -70,4 +70,30 @@ public class VoiceEngineTest {
             assertTrue("No native cue after first window",late);
         }finally{if(model!=null)model.delete();if(wav!=null)wav.delete();dir.delete();}
     }
+
+    @Test public void actualCompressedMediaSpeech()throws Exception{
+        Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File dir=new File(ctx.getCacheDir(),"voice-media-"+java.util.UUID.randomUUID());assertTrue(dir.mkdirs());
+        File model=null,source=null;
+        try{
+            model=fixture("tiny.bin",dir);
+            for(String name:new String[]{"french.mp3","french.flac","french.mp4"}){
+                source=fixture(name,dir);
+                byte[] original=java.nio.file.Files.readAllBytes(source.toPath());
+                final long start=android.os.SystemClock.elapsedRealtime();
+                VoiceSegments result=VoiceEngine.runMedia(model,source,dir,2,false,()->android.os.SystemClock.elapsedRealtime()-start>180000);
+                String lower=result.text.toLowerCase(Locale.ROOT);
+                assertTrue(name+": "+result.text,lower.contains("bonjour")||lower.contains("monde"));
+                assertTrue(name+": no usable cue times",result.timed);
+                assertTrue(name+": empty cues",!result.cues.isEmpty());
+                assertArrayEquals(original,java.nio.file.Files.readAllBytes(source.toPath()));
+                String[] leftovers=dir.list((parent,file)->file.startsWith("niko-voice-"));
+                assertNotNull(leftovers);assertEquals(0,leftovers.length);
+                assertTrue(source.delete());source=null;
+            }
+        }finally{
+            if(source!=null)source.delete();if(model!=null)model.delete();
+            File[] files=dir.listFiles();if(files!=null)for(File file:files)file.delete();dir.delete();
+        }
+    }
 }
