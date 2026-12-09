@@ -47,4 +47,27 @@ public class VoiceEngineTest {
             catch(IOException expected){assertTrue(expected.getMessage().contains("Empreinte"));}
         }finally{if(model!=null)model.delete();if(wav!=null)wav.delete();dir.delete();}
     }
+
+    @Test public void actualLongSpeechWithOffsets()throws Exception{
+        Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File dir=new File(ctx.getCacheDir(),"voice-long-"+java.util.UUID.randomUUID());assertTrue(dir.mkdirs());
+        File model=null,wav=null;
+        try{
+            model=fixture("tiny.bin",dir);wav=fixture("french-long.wav",dir);
+            final int samples;
+            try(VoiceWav.Reader reader=new VoiceWav.Reader(wav,VoiceWav.LONG_MAX)){samples=reader.samples;}
+            assertEquals(1120000,samples);
+            final long start=android.os.SystemClock.elapsedRealtime();
+            VoiceSegments result=VoiceEngine.runTimed(model,wav,3,false,()->android.os.SystemClock.elapsedRealtime()-start>420000);
+            assertTrue("Long transcription missing",!result.text.isEmpty());
+            assertTrue("Invalid timing in long transcription",result.timed);
+            boolean late=false;int previous=0;
+            for(VoiceSegments.Cue cue:result.cues){
+                assertTrue(cue.startMs>=previous&&cue.endMs>cue.startMs&&cue.endMs<=70000);
+                assertEquals(0,cue.startMs%10);assertEquals(0,cue.endMs%10);
+                if(cue.startMs>=60000)late=true;previous=cue.endMs;
+            }
+            assertTrue("No native cue after first window",late);
+        }finally{if(model!=null)model.delete();if(wav!=null)wav.delete();dir.delete();}
+    }
 }
