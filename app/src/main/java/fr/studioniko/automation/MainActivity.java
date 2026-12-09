@@ -37,6 +37,21 @@ public class MainActivity extends Activity {
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
     private volatile String neuralReport="";
+    private volatile String documentReport="";
+    private void extractDocument(PyObject backend,String id,String format){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        documentReport="";
+        ResourceGuard guard=new ResourceGuard(this);
+        filesBusy=true;filesMessage="Extraction documentaire locale";
+        init.execute(()->{try{
+            JSONObject r=guard.snapshot(0);if(r.getInt("threads")<1||r.getLong("availableMiB")<768)throw new IOException("Ressources insuffisantes");
+            String report=backend.callAttr("extract_document",id,format).toString();
+            if(destroyed||Thread.currentThread().isInterrupted()||guard.snapshot(0).getInt("threads")<1)throw new IOException("Extraction annulée");
+            JSONObject value=new JSONObject(report);
+            if(value.getString("text").length()>32000)throw new IOException("Rapport trop volumineux");
+            documentReport=value.put("id",id).toString();filesMessage="Extraction documentaire terminée"+(value.getBoolean("truncated")?" (aperçu tronqué)":"");
+        }catch(Exception e){documentReport="";filesMessage="Extraction échouée : "+e.getMessage();}finally{filesBusy=false;}});
+    }
     private void material(java.io.File source,int grid,int height,int edge,int keep,int texture,int rough,int metal,String mode,boolean preview){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard guard=new ResourceGuard(this);
@@ -441,6 +456,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/document-report")){
+                    if(body!=null&&!body.isEmpty())throw new IllegalArgumentException("Rapport sans paramètres");
+                    String report=documentReport;
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("report",report.isEmpty()?JSONObject.NULL:new JSONObject(report))).toString();
+                }
+                if(path.equals("/api/inbox/document-extract")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject a=new JSONObject(body);String id=a.getString("id"),format=a.getString("format");
+                    if(a.length()!=2||!id.matches("[a-f0-9]{32}")||!java.util.Arrays.asList("docx","odt","pptx","odp","xlsx","ods").contains(format))throw new IllegalArgumentException("Paramètres documentaires invalides");
+                    inbox.payload(id);
+                    runOnUiThread(()->extractDocument(backend,id,format));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/material")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();

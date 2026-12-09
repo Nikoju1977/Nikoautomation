@@ -10,6 +10,7 @@ from smart_debug import diagnose
 from functional_test import functional_plan
 from mcp_local import LocalMCPClient, VERSION
 from file_inbox import FileInbox
+from document_engine import extract as extract_document
 from file_factory import catalog as file_catalog, create as make_file
 from smart_core import direct_route
 from snapshot import create_snapshot, stage_snapshot
@@ -33,6 +34,8 @@ class Bridge:
         with self.lock, tempfile.TemporaryDirectory(prefix='niko-verify-',dir=self.root) as temp:
             stage=stage_snapshot(archive,temp)
             return json.dumps({'documents':len(FileInbox(stage/'inbox').list()),'activated':False})
+    def extract_document(self, ident, fmt):
+        with self.lock:return json.dumps(extract_document(self.inbox,ident,fmt),ensure_ascii=False)
     def create_file(self, fmt, text):
         return make_file(fmt,text)
     def request(self, path, body=''):
