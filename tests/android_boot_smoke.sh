@@ -123,6 +123,10 @@ grep -Fq 'OK (1 test)' /tmp/niko-recovery.txt
 echo 'PASS: actual Android snapshot recovery into isolated workspace, switch and rollback.'
 
 adb shell am force-stop "$pkg"
-adb shell am instrument -w -r -e class fr.studioniko.automation.VoiceEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-voice.txt
+if ! adb shell am instrument -w -r -e class fr.studioniko.automation.VoiceEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-voice.txt; then
+  adb logcat -d -v threadtime -s NikoVoice:I || true
+  exit 1
+fi
+adb logcat -d -v threadtime -s NikoVoice:I || true
 grep -Fq 'OK (3 tests)' /tmp/niko-voice.txt
 echo 'PASS: actual short and long French Whisper inference, native timestamp offsets, SRT/VTT export, cancellation and corrupt-model rejection.'
