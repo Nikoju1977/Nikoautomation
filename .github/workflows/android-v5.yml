@@ -70,6 +70,7 @@ jobs:
           node --check app/src/main/assets/app.js
           node --check app/src/main/assets/cinema.js
           node tests/cinema.test.js
+          node tests/voice-timing.test.js
           bash tests/check_java.sh
           bash tests/check_progress.sh
           bash -n tests/android_boot_smoke.sh
