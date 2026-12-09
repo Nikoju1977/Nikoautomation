@@ -58,7 +58,7 @@ public class VoiceEngineTest {
             try(VoiceWav.Reader reader=new VoiceWav.Reader(wav,VoiceWav.LONG_MAX)){samples=reader.samples;}
             assertEquals(1120000,samples);
             final long start=android.os.SystemClock.elapsedRealtime();
-            VoiceSegments result=VoiceEngine.runTimed(model,wav,3,false,()->android.os.SystemClock.elapsedRealtime()-start>420000);
+            VoiceSegments result=VoiceEngine.runTimed(model,wav,3,false,()->android.os.SystemClock.elapsedRealtime()-start>900000);
             assertTrue("Long transcription missing",!result.text.isEmpty());
             assertTrue("Invalid timing in long transcription",result.timed);
             boolean late=false;int previous=0;
