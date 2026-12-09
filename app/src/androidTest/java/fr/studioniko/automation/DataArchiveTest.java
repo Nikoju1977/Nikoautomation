@@ -46,8 +46,8 @@ public class DataArchiveTest {
         JSONObject envelope=new JSONObject(bridge.callAttr("request","/api/files/registry","").toString());
         assertEquals(200,envelope.getInt("status"));
         JSONObject summary=envelope.getJSONObject("value").getJSONObject("summary");
-        assertEquals(80,summary.getInt("registered"));assertEquals(50,summary.getInt("operational"));
-        assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(29,summary.getInt("creation"));
+        assertEquals(85,summary.getInt("registered"));assertEquals(55,summary.getInt("operational"));
+        assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(34,summary.getInt("creation"));
         for(String fmt:new String[]{"tar","tar.xz","tar.bz2"}){
             byte[] data=bridge.callAttr("create_file",fmt,"{\"note.txt\":\"Studio Niko\"}").toJava(byte[].class);
             assertEquals(1,read(inbox,bridge,data,fmt).getInt("filesVerified"));
