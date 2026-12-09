@@ -110,7 +110,7 @@ final class ReliefEngine {
             success=true;
             return new JSONObject().put("gridWidth",w).put("gridHeight",h).put("verticesBefore",vertices)
                 .put("trianglesBefore",triangles).put("trianglesAfter",after).put("cutTriangles",possible-triangles)
-                .put("lodErrorPpm",error).put("relative",true).put("openSurface",true).put("format",to);
+                .put("spanX",spanX).put("spanY",spanY).put("lodErrorPpm",error).put("relative",true).put("openSurface",true).put("format",to);
         }finally{
             if(bitmap!=null)bitmap.recycle();if(depth!=null)depth.delete();if(ply!=null)ply.delete();if(!success)target.delete();
         }

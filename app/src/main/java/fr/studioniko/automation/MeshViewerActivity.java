@@ -64,6 +64,12 @@ public final class MeshViewerActivity extends Activity {
             Engine engine=Engine.create();
             viewer=new ModelViewer(surface,engine,new UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK),null);
             viewer.getView().setShadowingEnabled(false);
+            if(getIntent().getBooleanExtra("materialPreview",false)){
+                LightManager lm=engine.getLightManager();
+                int light=lm.getInstance(viewer.getLight());
+                lm.setDirection(light,-0.25f,-0.4f,-0.88f);
+                lm.setIntensity(light,80000f);
+            }
             Renderer.ClearOptions clear=new Renderer.ClearOptions();clear.clear=true;clear.clearColor=new float[]{0.035f,0.045f,0.06f,1f};viewer.getRenderer().setClearOptions(clear);
             viewer.loadModelGlb(ByteBuffer.wrap(raw));
             if(viewer.getAsset()==null)throw new IOException("Filament a refusé le modèle");

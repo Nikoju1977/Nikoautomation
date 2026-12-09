@@ -37,6 +37,24 @@ public class MainActivity extends Activity {
     private FileInbox inbox;
     private volatile boolean filesBusy=false;
     private volatile String neuralReport="";
+    private void material(java.io.File source,int grid,int height,int edge,int keep,int texture,int rough,int metal,String mode,boolean preview){
+        if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
+        ResourceGuard guard=new ResourceGuard(this);
+        filesBusy=true;filesMessage="Projection photographique locale";
+        init.execute(()->{java.io.File f=null;try{
+            f=java.io.File.createTempFile(preview?"niko-preview-":"niko-material-",".glb",getCacheDir());
+            JSONObject report=MaterialEngine.export(this,source,f,grid,height,edge,keep,texture,rough,metal,mode,guard.snapshot(32),()->{try{JSONObject r=guard.snapshot(32);return destroyed||r.getInt("threads")<1||r.getLong("availableMiB")<1000;}catch(Exception e){return true;}});
+            if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Matériau annulé");
+            final java.io.File result=f;filesMessage="GLB texturé · "+report.getInt("triangles")+" triangles · "+report.getInt("textureWidth")+" × "+report.getInt("textureHeight");
+            runOnUiThread(()->{
+                if(destroyed||isFinishing()){result.delete();filesBusy=false;return;}
+                if(preview){
+                    try{startActivityForResult(new Intent(this,MeshViewerActivity.class).putExtra("mesh",result.getName()).putExtra("materialPreview",true),VIEW_MESH);}
+                    catch(Exception e){result.delete();filesBusy=false;filesMessage="Aperçu indisponible : "+e.getMessage();}
+                }else{chooseDestination(result,"niko-material.glb","model/gltf-binary",true);}
+            });
+        }catch(Exception|LinkageError e){if(f!=null)f.delete();filesMessage="Matériau échoué : "+e.getMessage();filesBusy=false;}});
+    }
     private void relief(java.io.File source,String from,String to,int grid,int height,int edge,int keep,boolean preview){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard guard=new ResourceGuard(this);
@@ -423,6 +441,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String request(String path,String body){
             if(path==null||body==null||body.length()>1200000)return "{\"status\":400,\"value\":{\"error\":\"Requête invalide\"}}";
             try {
+                if(path.equals("/api/inbox/material")){
+                    if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
+                    if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                    JSONObject a=new JSONObject(body);String mode=a.getString("mode");
+                    if(a.length()!=10||!(a.opt("preview") instanceof Boolean))throw new IllegalArgumentException("Requête matériau invalide");
+                    for(String key:new String[]{"grid","height","edge","keep","texture","rough","metal"})if(!(a.opt(key) instanceof Number)||a.getDouble(key)!=a.getInt(key))throw new IllegalArgumentException("Paramètre matériau non entier");
+                    int grid=a.getInt("grid"),height=a.getInt("height"),edge=a.getInt("edge"),keep=a.getInt("keep"),texture=a.getInt("texture"),rough=a.getInt("rough"),metal=a.getInt("metal");
+                    boolean preview=a.getBoolean("preview");
+                    if(!MaterialEngine.valid(grid,height,edge,keep,texture,rough,metal,mode))throw new IllegalArgumentException("Paramètres matériau invalides");
+                    java.io.File source=inbox.payload(a.getString("id"));
+                    runOnUiThread(()->material(source,grid,height,edge,keep,texture,rough,metal,mode,preview));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
                 if(path.equals("/api/inbox/relief")){
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();

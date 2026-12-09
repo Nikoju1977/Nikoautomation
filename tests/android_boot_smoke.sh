@@ -87,3 +87,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.ReliefEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-relief.txt
 grep -Fq 'OK (3 tests)' /tmp/niko-relief.txt
 echo 'PASS: actual photo-to-depth-to-GLB, binary PLY, STL and OBJ, discontinuity cuts and native LOD.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.MaterialEngineTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-material.txt
+grep -Fq 'OK (2 tests)' /tmp/niko-material.txt
+echo 'PASS: actual photo relief GLB with embedded texture, UV, normals, PBR and Filament scene loading.'
