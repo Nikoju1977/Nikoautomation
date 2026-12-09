@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
                     private long last=-1000;
                     public synchronized boolean getAsBoolean(){
                         long now=android.os.SystemClock.elapsedRealtime();
-                        if(destroyed||voiceCancel.get()||now-start>180000){voiceCancel.set(true);return true;}
+                        if(destroyed||voiceCancel.get()||now-start>900000){voiceCancel.set(true);return true;}
                         if(now-last>=1000){last=now;try{if(guard.snapshot(0).getInt("threads")<threads)voiceCancel.set(true);}catch(Exception e){voiceCancel.set(true);}}
                         return voiceCancel.get();
                     }
