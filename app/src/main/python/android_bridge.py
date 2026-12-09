@@ -14,6 +14,8 @@ from document_engine import extract as extract_document
 from data_archive_engine import extract as extract_data_archive, FORMATS as DATA_FORMATS
 from file_factory import catalog as file_catalog, create as make_file
 from format_registry import registry as format_registry
+from studio_pro import catalog as studio_catalog, run as run_studio
+from data_archive_engine import parse_json as strict_json
 from smart_core import direct_route
 from snapshot import create_snapshot, stage_snapshot
 from knowledge_memory import KnowledgeMemory
@@ -64,6 +66,13 @@ class Bridge:
                 if path.endswith('/read') and set(data)=={'id'}:result=self.inbox.read(data['id'])
                 elif path.endswith('/search') and set(data)=={'query'}:result=self.inbox.search(data['query'])
                 else:raise ValueError('Format invalide')
+            elif path=='/api/studios/catalog' and not body:
+                result=studio_catalog()
+            elif path=='/api/studios/run' and body:
+                if len(body)>65000:raise ValueError('Requête studio hors limites')
+                data=strict_json(body)
+                if not isinstance(data,dict) or set(data)!={'studio','parameters'}:raise ValueError('Paramètres studio invalides')
+                result=run_studio(data['studio'],data['parameters'])
             elif path=='/api/files/registry' and not body:
                 result=format_registry()
             elif path=='/api/files/formats' and not body:

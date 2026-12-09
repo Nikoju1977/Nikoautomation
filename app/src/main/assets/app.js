@@ -142,7 +142,8 @@ renderSteps();refresh();setInterval(()=>{if(!running&&!skillWorking)refresh();},
 // File inbox, export and local MCP. Imported content is always plain text, never markup.
 let inboxDocs=[], formats=[], loadedFileText=null, fileBusy=false, filePollBusy=false, lastFileMessage="";
 let activeDocument=null,universalRegistry=null;
-function fileButtons(){registryActions();const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('backupExport').disabled=fileBusy||aiBusy;$('backupVerify').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileInspect').disabled=!doc||fileBusy||aiBusy;$('audioConvert').disabled=!doc||fileBusy||aiBusy;$('streamConvert').disabled=!doc||fileBusy||aiBusy;$('imageConvert').disabled=!doc||fileBusy||aiBusy;$('videoProcess').disabled=!doc||fileBusy||aiBusy;$('transcodePlan').disabled=!doc||fileBusy||aiBusy;$('transcodeRun').disabled=!doc||fileBusy||aiBusy;$('meshConvert').disabled=!doc||fileBusy||aiBusy;$('meshPreview').disabled=!doc||fileBusy||aiBusy;$('neuralTest').disabled=fileBusy||aiBusy;$('depthRun').disabled=!doc||fileBusy||aiBusy;$('reliefRun').disabled=!doc||fileBusy||aiBusy;$('reliefPreview').disabled=!doc||fileBusy||aiBusy;$('materialRun').disabled=!doc||fileBusy||aiBusy;$('documentExtract').disabled=!doc||fileBusy||aiBusy;$('documentRead').disabled=!doc||fileBusy||aiBusy;$('documentToSkill').disabled=!activeDocument||activeDocument.id!==$('fileList').value||fileBusy||aiBusy;$('documentToExport').disabled=$('documentToSkill').disabled;$('materialPreview').disabled=!doc||fileBusy||aiBusy;$('meshOptimize').disabled=!doc||fileBusy||aiBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
+let proCatalog=[],proReport=null,proInputSnapshot=null;
+function fileButtons(){registryActions();proButtons();const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('backupExport').disabled=fileBusy||aiBusy;$('backupVerify').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileInspect').disabled=!doc||fileBusy||aiBusy;$('audioConvert').disabled=!doc||fileBusy||aiBusy;$('streamConvert').disabled=!doc||fileBusy||aiBusy;$('imageConvert').disabled=!doc||fileBusy||aiBusy;$('videoProcess').disabled=!doc||fileBusy||aiBusy;$('transcodePlan').disabled=!doc||fileBusy||aiBusy;$('transcodeRun').disabled=!doc||fileBusy||aiBusy;$('meshConvert').disabled=!doc||fileBusy||aiBusy;$('meshPreview').disabled=!doc||fileBusy||aiBusy;$('neuralTest').disabled=fileBusy||aiBusy;$('depthRun').disabled=!doc||fileBusy||aiBusy;$('reliefRun').disabled=!doc||fileBusy||aiBusy;$('reliefPreview').disabled=!doc||fileBusy||aiBusy;$('materialRun').disabled=!doc||fileBusy||aiBusy;$('documentExtract').disabled=!doc||fileBusy||aiBusy;$('documentRead').disabled=!doc||fileBusy||aiBusy;$('documentToSkill').disabled=!activeDocument||activeDocument.id!==$('fileList').value||fileBusy||aiBusy;$('documentToExport').disabled=$('documentToSkill').disabled;$('materialPreview').disabled=!doc||fileBusy||aiBusy;$('meshOptimize').disabled=!doc||fileBusy||aiBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
 function showFile(){if(activeDocument&&activeDocument.id!==$('fileList').value){activeDocument=null;$('documentReport').textContent='';$('documentReport').hidden=true;}const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('fileDetails').textContent=doc?`${doc.name} · ${doc.bytes} octets · SHA-256 ${doc.sha256}`:'';fileButtons();}
 async function loadFiles(){try{const docs=await api('/api/inbox/list'),previous=$('fileList').value;inboxDocs=docs;$('fileList').replaceChildren();const blank=el('option','Choisir un fichier');blank.value='';$('fileList').append(blank);for(const d of docs){const opt=el('option',d.name);opt.value=d.id;$('fileList').append(opt);}if(docs.some(x=>x.id===previous))$('fileList').value=previous;showFile();}catch(e){$('fileStatus').textContent=e.message;}}
 async function pollFiles(){if(filePollBusy)return;filePollBusy=true;try{const status=await api('/api/inbox/status');const was=fileBusy;fileBusy=status.busy===true;if(status.message)$('fileStatus').textContent=status.message;if(!fileBusy&&(was||status.message!==lastFileMessage))await loadFiles();lastFileMessage=status.message;fileButtons();}catch(e){/* Desktop mocked bridges may not implement the inbox. */}finally{filePollBusy=false;}}
@@ -150,6 +151,32 @@ $('fileList').onchange=()=>{$('fileInspectResult').textContent='';$('transcodeRe
 $('fileRefresh').onclick=loadFiles;
 $('filePick').onclick=async()=>{if(aiBusy||fileBusy)return;try{await api('/api/inbox/pick');$('fileStatus').textContent='Sélection Android ouverte';}catch(e){$('fileStatus').textContent=e.message;}};
 $('fileInspect').onclick=async()=>{const id=$('fileList').value;if(!id||aiBusy||fileBusy)return;try{const r=await api('/api/inbox/inspect',{id});if($('fileList').value!==id)return;$('fileInspectResult').textContent=r.recognized?'Signature : '+r.extension+' · '+r.mime+' · '+r.family+' · '+r.bytesExamined+' octets examinés.':'Signature inconnue ; aucun format garanti.';}catch(e){if($('fileList').value===id)$('fileInspectResult').textContent=e.message;}};
+function proSelected(){return proCatalog.find(x=>x.id===$('proKind').value);}
+function proButtons(){
+  $('proExample').disabled=!proSelected()||fileBusy||aiBusy;
+  $('proRun').disabled=!proSelected()||fileBusy||aiBusy;
+  $('proExport').disabled=!proReport||proInputSnapshot!==$('proInput').value||proReport.studio!==$('proKind').value||fileBusy||aiBusy||!formats.some(f=>f.id==='json');
+}
+function proClear(){proReport=null;proInputSnapshot=null;$('proResult').hidden=true;$('proResult').textContent='';$('proStatus').textContent='';proButtons();}
+function proExample(){const f=proSelected();if(f){$('proDescription').textContent=f.description;$('proInput').value=JSON.stringify(f.example,null,2);}else{$('proDescription').textContent='';$('proInput').value='';}proClear();}
+$('proLoad').onclick=async()=>{try{
+  proCatalog=await api('/api/studios/catalog');
+  const select=$('proKind');select.replaceChildren();for(const f of proCatalog){const o=el('option',f.label);o.value=f.id;select.append(o);}
+  select.disabled=!proCatalog.length;proExample();
+}catch(e){proCatalog=[];$('proKind').replaceChildren();$('proKind').disabled=true;proClear();$('proStatus').textContent=e.message;}};
+$('proKind').onchange=proExample;$('proExample').onclick=proExample;$('proInput').oninput=proClear;
+$('proRun').onclick=async()=>{if($('proRun').disabled)return;const studio=$('proKind').value,source=$('proInput').value;proClear();try{
+  // Preserve the original JSON for strict duplicate-key validation in Python.
+  const parameters=JSON.parse(source);
+  if(!parameters||Array.isArray(parameters)||typeof parameters!=='object')throw Error('Objet JSON requis');
+  if(source.length>60000)throw Error('Paramètres hors limites');
+  const raw='{"studio":'+JSON.stringify(studio)+',"parameters":'+source+'}';
+  const response=JSON.parse(window.NikoNative.request('/api/studios/run',raw));
+  if(response.status!==200)throw Error(response.value.error||'Erreur studio');
+  if(studio!==$('proKind').value||source!==$('proInput').value)return;
+  proReport=response.value;proInputSnapshot=source;$('proResult').textContent=JSON.stringify(proReport,null,2);$('proResult').hidden=false;$('proStatus').textContent='Calcul local terminé ; rapport prêt.';
+}catch(e){$('proStatus').textContent=e.message;}proButtons();};
+$('proExport').onclick=()=>{if(!$('proExport').disabled){const raw=JSON.stringify(proReport,null,2);if(raw.length>80000){$('proStatus').textContent='Rapport trop volumineux pour cet export';return;}$('exportFormat').value='json';$('exportInput').value=raw;fileButtons();}};
 function registrySelected(){return universalRegistry?.formats.find(f=>f.id===$('registryFormat').value);}
 function registryActions(){
   const f=registrySelected();

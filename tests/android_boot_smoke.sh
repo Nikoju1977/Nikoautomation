@@ -97,3 +97,8 @@ adb shell am force-stop "$pkg"
 adb shell am instrument -w -r -e class fr.studioniko.automation.DataArchiveTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-data-archive.txt
 grep -Fq 'OK (2 tests)' /tmp/niko-data-archive.txt
 echo 'PASS: actual Android Python data, archive creation/analysis and format registry.'
+
+adb shell am force-stop "$pkg"
+adb shell am instrument -w -r -e class fr.studioniko.automation.ProfessionalStudioTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-studio-pro.txt
+grep -Fq 'OK (1 test)' /tmp/niko-studio-pro.txt
+echo 'PASS: actual Android Python execution and export of twelve professional studio reports.'
