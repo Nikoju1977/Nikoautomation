@@ -76,7 +76,7 @@ FAMILIES = {'txt':'Document','md':'Document','html':'Document','docx':'Document'
 
 FAMILIES.update({'srt':'Document','vtt':'Document','pbm':'Image','pgm':'Image','ppm':'Image'})
 
-FAMILIES.update({'tga':'Image','xbm':'Image'})
+FAMILIES.update({'tga':'Image','xbm':'Image','pcx':'Image','sgi':'Image','dds':'Image'})
 
 def registry():
     ids=set(SIGNATURES)|set(CREATE)|DOCUMENT|DATA|TEXT|IMAGE|PCM|STREAM|VIDEO|MESH
