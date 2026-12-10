@@ -51,6 +51,36 @@
       "source": "app/src/main/assets/licenses/meshoptimizer.txt",
       "blob": "a5c3b1ccca7bbe958d17644bde2ec1fc6f14c19d",
       "apk": "assets/licenses/meshoptimizer.txt"
+    },
+    {
+      "source": "app/src/main/assets/licenses/depth-anything-v2-small-Apache-2.0.txt",
+      "blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "apk": "assets/licenses/depth-anything-v2-small-Apache-2.0.txt"
+    },
+    {
+      "source": "app/src/main/assets/licenses/filament-Apache-2.0.txt",
+      "blob": "73774b41cafc7ca9171fa50ea9fd95da343be320",
+      "apk": "assets/licenses/filament-Apache-2.0.txt"
+    },
+    {
+      "source": "app/src/main/assets/licenses/meshoptimizer-MIT.txt",
+      "blob": "a5c3b1ccca7bbe958d17644bde2ec1fc6f14c19d",
+      "apk": "assets/licenses/meshoptimizer-MIT.txt"
+    },
+    {
+      "source": "app/src/main/assets/licenses/onnxruntime-MIT.txt",
+      "blob": "48bc6bb4996ac924359e8e28b9ae88970e5ed3fc",
+      "apk": "assets/licenses/onnxruntime-MIT.txt"
+    },
+    {
+      "source": "app/src/main/assets/licenses/open-generative-ai.txt",
+      "blob": "84757c5a0a50431775311bfe496c780d67e87baf",
+      "apk": "assets/licenses/open-generative-ai.txt"
+    },
+    {
+      "source": "app/src/main/assets/licenses/guava-Apache-2.0.txt",
+      "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "apk": "assets/licenses/guava-Apache-2.0.txt"
     }
   ]
 }
