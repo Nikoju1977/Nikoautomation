@@ -1,0 +1,10 @@
+# RC78 — Qualification consolidée
+Studio Niko Design · 10 décembre 2026.
+Version 5.32.0-rc78, versionCode 40, package historique fr.studioniko.automation.qwen.
+Commit effectivement qualifié : b98b4afb7743c37e46bf26883773e9865e7ba281.
+[CI 48658324904](https://github.com/Nikoju1977/Nikoautomation/actions/runs/48658324904) : success ; job 149552110056. Le run précédent a échoué à cause du changement de blob Gradle; l'inventaire a été actualisé après vérification que seules les deux lignes de version avaient changé. 13/13 entrées concordent.
+189 tests Python, tests Rust/C++/Java/JS, parcours Chromium, compilation APK et Android 13 x86_64 réussis. Inférence réelle, WebView, médias, 9 tests vidéo natifs (dont fondus), ONNX, 3D, 12 ateliers, MCP local, restauration isolée et Whisper court/long validés dans les limites des fixtures. Les bibliothèques ARM64 sont présentes; aucun essai physique ARM64 effectué.
+[Artefact de preuves 16463732246](https://github.com/Nikoju1977/Nikoautomation/actions/runs/48658324904/artifacts/16463732246), rétention un jour : cinq fichiers de qualification, aucun APK.
+Signature : les logs indiquent NIKO_SIGNING_MODE=debug temporaire, NIKO_EXPECTED_CERT_SHA256 vide, avertissement de continuité non épinglée. Les deux étapes de conservation de l'APK ont été ignorées par conception. L'APK compilé n'est pas récupérable via cet artefact.
+Décision : qualification émulateur réussie; livraison finale bloquée. Revue de redistribution et droits tiers non achevée, distribution_authorized=false. Vérifier la clé historique et le certificat de manière indépendante, sauvegarder et qualifier la migration sur le téléphone. Ne pas désinstaller l'application existante. Ne pas transmettre de secrets dans le chat ni le dépôt. Les objectifs fonctionnels incomplets, dont 8 formats opérationnels supplémentaires, demeurent ouverts. Aucune nouvelle clé, publication APK, fusion main, Vercel ni infrastructure payante. Ce relevé documentaire ne change pas le runtime.
+STUDIO NIKO DESIGN — Tous droits réservés pour ses contributions originales dans la mesure des droits détenus ; licences et attributions tierces préservées.
