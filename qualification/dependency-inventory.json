@@ -1,0 +1,327 @@
+{
+  "schema": 1,
+  "observed": "2026-12-10",
+  "scope": "Declared and locked source inputs, not resolved runtime SBOM or legal clearance",
+  "distribution_authorized": false,
+  "source_inputs": [
+    {
+      "path": "requirements-toolbox.txt",
+      "git_blob": "d5fbe8efbe4c6177d3d33b340b474ae8349158cc"
+    },
+    {
+      "path": "app/src/main/rust/Cargo.lock",
+      "git_blob": "415462c32ef855c672ac3afde31e4992b034f425"
+    },
+    {
+      "path": "app/src/main/rust/Cargo.toml",
+      "git_blob": "f77a04a990ecf8a67672a9db0fc6046164b80d0e"
+    },
+    {
+      "path": "app/src/main/rust/craft-sniff/Cargo.toml",
+      "git_blob": "c43d3ecc9bfe510667cfbf2ae64fe1f1336d601f"
+    },
+    {
+      "path": "app/src/main/rust/craft-audio-resample/Cargo.toml",
+      "git_blob": "5ceb92900af6074c034dd56fdd71ffab0259bfa3"
+    },
+    {
+      "path": "app/src/main/rust/craft-jpeg-probe/Cargo.toml",
+      "git_blob": "d613495b4ca79f72a13b841a144dab02e80b3241"
+    },
+    {
+      "path": "app/src/main/rust/craft-mesh/Cargo.toml",
+      "git_blob": "f979af438ec6c119f7054913b2aa07f111dc3a66"
+    },
+    {
+      "path": "build.gradle",
+      "git_blob": "b894ee9717379abe5e71c06cf0197fe488c14760"
+    },
+    {
+      "path": "settings.gradle",
+      "git_blob": "6941980cde5cf5894de04a2c678e2e2f96d287e6"
+    },
+    {
+      "path": "voice/build.gradle",
+      "git_blob": "6f70f78a1f515408ad48bb6a8cc0b5df44dbd19a"
+    },
+    {
+      "path": "app/src/main/cpp/CMakeLists.txt",
+      "git_blob": "59fbf6d597add500e905b68a9bf0e603dc4d0974"
+    },
+    {
+      "path": "voice/src/main/cpp/CMakeLists.txt",
+      "git_blob": "ad1b9af601ea1aeb656a22134246e2a63845a3aa"
+    },
+    {
+      "path": "app/build.gradle",
+      "git_blob": "f21a6e31fdd7726ebb62c787c8a7c25f2c59087e"
+    }
+  ],
+  "python": [
+    {
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "review": "pending"
+    },
+    {
+      "name": "et_xmlfile",
+      "version": "2.0.0",
+      "review": "pending"
+    },
+    {
+      "name": "mido",
+      "version": "1.3.3",
+      "review": "pending"
+    },
+    {
+      "name": "packaging",
+      "version": "25.0",
+      "review": "pending"
+    },
+    {
+      "name": "qrcode",
+      "version": "8.2",
+      "review": "pending"
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.2.0",
+      "review": "pending"
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "review": "pending"
+    }
+  ],
+  "gradle": [
+    {
+      "scope": "implementation",
+      "coordinate": "com.microsoft.onnxruntime:onnxruntime-android:1.20.0",
+      "review": "pending"
+    },
+    {
+      "scope": "implementation",
+      "coordinate": "com.google.android.filament:filament-utils-android:1.56.0",
+      "review": "pending"
+    },
+    {
+      "scope": "implementation",
+      "coordinate": "androidx.media3:media3-transformer:1.5.1",
+      "review": "pending"
+    },
+    {
+      "scope": "implementation",
+      "coordinate": "androidx.media3:media3-effect:1.5.1",
+      "review": "pending"
+    },
+    {
+      "scope": "androidTestImplementation",
+      "coordinate": "androidx.test:runner:1.6.2",
+      "review": "pending"
+    },
+    {
+      "scope": "androidTestImplementation",
+      "coordinate": "androidx.test.ext:junit:1.2.1",
+      "review": "pending"
+    }
+  ],
+  "rust": [
+    {
+      "name": "craft-audio-resample",
+      "version": "0.1.0",
+      "source": "local/vendored",
+      "checksum": null,
+      "review": "pending"
+    },
+    {
+      "name": "craft-jpeg-probe",
+      "version": "0.1.0",
+      "source": "local/vendored",
+      "checksum": null,
+      "review": "pending"
+    },
+    {
+      "name": "craft-mesh",
+      "version": "0.1.0",
+      "source": "local/vendored",
+      "checksum": null,
+      "review": "pending"
+    },
+    {
+      "name": "craft-sniff",
+      "version": "0.1.0",
+      "source": "local/vendored",
+      "checksum": null,
+      "review": "pending"
+    },
+    {
+      "name": "itoa",
+      "version": "1.0.18",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682",
+      "review": "pending"
+    },
+    {
+      "name": "memchr",
+      "version": "2.8.3",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+      "review": "pending"
+    },
+    {
+      "name": "niko-craft-bridge",
+      "version": "0.1.0",
+      "source": "local/vendored",
+      "checksum": null,
+      "review": "pending"
+    },
+    {
+      "name": "proc-macro2",
+      "version": "1.0.107",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+      "review": "pending"
+    },
+    {
+      "name": "quote",
+      "version": "1.0.47",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+      "review": "pending"
+    },
+    {
+      "name": "serde",
+      "version": "1.0.229",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
+      "review": "pending"
+    },
+    {
+      "name": "serde_core",
+      "version": "1.0.229",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
+      "review": "pending"
+    },
+    {
+      "name": "serde_derive",
+      "version": "1.0.229",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348",
+      "review": "pending"
+    },
+    {
+      "name": "serde_json",
+      "version": "1.0.154",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6",
+      "review": "pending"
+    },
+    {
+      "name": "syn",
+      "version": "3.0.6",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "8593e8e72159ed2257d083c7a454a85cbf854f37a0966d8d483aff8c8a3ebcee",
+      "review": "pending"
+    },
+    {
+      "name": "unicode-ident",
+      "version": "1.0.26",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954",
+      "review": "pending"
+    },
+    {
+      "name": "zmij",
+      "version": "1.0.23",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "checksum": "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b",
+      "review": "pending"
+    }
+  ],
+  "native": [
+    {
+      "name": "llama.cpp",
+      "source": "https://github.com/ggml-org/llama.cpp",
+      "revision": "a7a98e0fffed794396b3fbad4dcdbbc184963645",
+      "license": "MIT",
+      "notice": "assets/licenses/llama.cpp.txt"
+    },
+    {
+      "name": "whisper.cpp",
+      "source": "https://github.com/ggml-org/whisper.cpp",
+      "revision": "96ec4d9823e9d0211944172da35f9f29134af990",
+      "license": "MIT",
+      "notice": "assets/licenses/whisper.cpp.txt"
+    },
+    {
+      "name": "Meshoptimizer",
+      "source": "https://github.com/zeux/meshoptimizer",
+      "license": "MIT",
+      "notice": "assets/licenses/meshoptimizer.txt",
+      "revision": "vendored; exact upstream revision to verify"
+    }
+  ],
+  "models": [
+    {
+      "name": "Qwen2.5-Coder-0.5B-Instruct Q4_K_M",
+      "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/blob/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf",
+      "sha256": "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32",
+      "declared_license": "Apache-2.0",
+      "asset": "assets/qwen/qwen-0.5b.gguf",
+      "distribution": "embedded",
+      "evidence": "published-file-hash-matched",
+      "redistribution_review": "pending"
+    },
+    {
+      "name": "Qwen2.5-0.5B-Instruct Q4_K_M",
+      "source": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "declared_license": "Apache-2.0",
+      "asset": "assets/qwen/qwen-instruct-0.5b.gguf",
+      "distribution": "embedded",
+      "evidence": "published-file-hash-matched",
+      "redistribution_review": "pending"
+    },
+    {
+      "name": "SmolLM2-360M-Instruct Q4_K_M",
+      "source": "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/blob/main/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+      "sha256": "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2",
+      "declared_license": "Apache-2.0",
+      "asset": "assets/qwen/smollm2-360m.gguf",
+      "distribution": "embedded",
+      "evidence": "published-file-hash-matched",
+      "redistribution_review": "pending"
+    },
+    {
+      "name": "Depth Anything V2 Small quantized ONNX",
+      "source": "https://huggingface.co/onnx-community/depth-anything-v2-small/blob/main/onnx/model_quantized.onnx",
+      "sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "declared_license": "Apache-2.0",
+      "asset": "assets/neural/depth-small.onnx",
+      "distribution": "embedded",
+      "evidence": "published-main-file-hash-matched; pinned revision page not independently accessible",
+      "redistribution_review": "pending"
+    },
+    {
+      "name": "Whisper Tiny Q5_1",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/blob/0b364b566045a405be7225ee1e415a073e04da77/ggml-tiny-q5_1.bin",
+      "sha256": "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7",
+      "declared_license": "MIT",
+      "asset": null,
+      "distribution": "manual import; test APK only",
+      "evidence": "pinned model page and declared license checked; build digest from workflow",
+      "redistribution_review": "pending"
+    }
+  ],
+  "unresolved": [
+    "Complete Gradle resolved runtime graph and Maven licenses/NOTICES",
+    "Python wheel and Chaquopy runtime notices",
+    "All Rust registry and Craft vendored copyright texts",
+    "C/C++ transitive dependencies including ggml",
+    "Exact model copyright/NOTICE packaging and applicable redistribution conditions",
+    "Build/test tools separately from shipped components",
+    "Physical upgrade and independently trusted historical certificate"
+  ]
+}
