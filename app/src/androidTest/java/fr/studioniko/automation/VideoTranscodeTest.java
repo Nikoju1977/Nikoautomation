@@ -111,7 +111,7 @@ public class VideoTranscodeTest{
         String prefix="{\"codec\":\"avc\",\"profile\":480,\"quality\":2,\"look\":\"neutral\",\"clips\":";
         VideoAssemblyRequest req=VideoAssemblyRequest.parse(prefix+"["+clip+","+cut+"]}");
         assertEquals(2,req.size());assertEquals("avc",req.codec);assertEquals(480,req.profile);
-        assertEquals(VideoLook.NEUTRAL,req.look);assertNull(req.lutId);assertEquals(0,req.lutStrength);
+        assertEquals(VideoLook.NEUTRAL,req.look);assertNull(req.lutId);assertEquals(0,req.lutStrength);assertEquals(0,req.fadeInMs);assertEquals(0,req.fadeOutMs);
         String lut="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
         String valid=prefix+"["+clip+","+cut+"]}";
         assertEquals(lut,VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutId\":\""+lut+"\"}").lutId);
@@ -122,6 +122,14 @@ public class VideoTranscodeTest{
             try{VideoAssemblyRequest.parse(withLut+",\"lutStrength\":"+bad+"}");fail("Invalid LUT strength accepted");}catch(IllegalArgumentException expected){}
         }
         try{VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutStrength\":50}");fail("Strength without LUT accepted");}catch(IllegalArgumentException expected){}
+        String fadePrefix=valid.substring(0,valid.length()-1);
+        VideoAssemblyRequest faded=VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":600,\"fadeOutMs\":0}");
+        assertEquals(600,faded.fadeInMs);assertEquals(0,faded.fadeOutMs);
+        for(String bad:new String[]{"-1","5001","0.5","\"50\"","true","null"}){
+            try{VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":"+bad+",\"fadeOutMs\":0}");fail("Invalid fade accepted");}catch(IllegalArgumentException expected){}
+        }
+        try{VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":500}");fail("Unpaired fade accepted");}catch(IllegalArgumentException expected){}
+        try{VideoAssemblyRequest.parse(prefix+"["+cut+","+cut+"],\"fadeInMs\":900,\"fadeOutMs\":900}");fail("Overlapping fades accepted");}catch(IllegalArgumentException expected){}
         for(String bad:new String[]{"../outside",id,""}){
             try{VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutId\":\""+bad+"\"}");fail("Invalid LUT ID accepted");}catch(IllegalArgumentException expected){}
         }

@@ -8,7 +8,7 @@ const start=source.indexOf('function assemblyArgs(){');
 const end=source.indexOf('function refreshAssemblyLuts(){');
 assert.ok(start>=0&&end>start,'assembly argument validator missing');
 const a='a'.repeat(32),b='b'.repeat(32),c='c'.repeat(32);
-const values={assemblyCodec:'avc',assemblyProfile:'720',assemblyQuality:'2',assemblyLook:'warm',assemblyLut:'',assemblyLutStrength:'100'};
+const values={assemblyCodec:'avc',assemblyProfile:'720',assemblyQuality:'2',assemblyLook:'warm',assemblyLut:'',assemblyLutStrength:'100',assemblyFadeIn:'0',assemblyFadeOut:'0'};
 const ctx=vm.createContext({inboxDocs:[{id:a},{id:b},{id:c,name:'test.CUBE'}],assemblyClips:[],$:id=>({value:values[id]})});
 vm.runInContext(source.slice(start,end),ctx,{timeout:1000});
 const full=id=>({id,start:'',end:''});
@@ -29,4 +29,16 @@ values.assemblyLut='d'.repeat(32);assert.throws(()=>args([full(a),full(b)]));
 values.assemblyLut=a;assert.throws(()=>args([full(a),full(b)]));
 values.assemblyLut='../outside';assert.throws(()=>args([full(a),full(b)]));
 values.assemblyLut='';assert.equal('lutId' in args([full(a),full(b)]),false);
-console.log('PASS: assembly validation (4 valid plans, 18 invalid plans rejected, optional LUT omission and integer strength bounds).');
+const trimmed=[{id:a,start:'0',end:'800'},{id:b,start:'1100',end:'1900'}];
+assert.equal('fadeInMs' in args(trimmed),false);
+values.assemblyFadeIn='600';values.assemblyFadeOut='600';
+assert.equal(args(trimmed).fadeInMs,600);assert.equal(args(trimmed).fadeOutMs,600);
+values.assemblyFadeIn='0';assert.equal(args(trimmed).fadeInMs,0);
+values.assemblyFadeIn='1000';assert.equal(args(trimmed).fadeOutMs,600);
+values.assemblyFadeIn='1001';assert.throws(()=>args(trimmed));
+for(const v of ['-1','5001','1.5','','NaN','1e3','9007199254740992']){
+    values.assemblyFadeIn=v;assert.throws(()=>args([full(a),full(b)]));
+    values.assemblyFadeIn='0';values.assemblyFadeOut=v;assert.throws(()=>args([full(a),full(b)]));values.assemblyFadeOut='600';
+}
+values.assemblyFadeIn='5000';values.assemblyFadeOut='5000';assert.equal(args([full(a),full(b)]).fadeOutMs,5000);
+console.log('PASS: assembly validation, LUT bounds, 15 invalid fade requests rejected, valid zero/one-sided/paired/boundary fades.');
