@@ -1,0 +1,6 @@
+NIKOautomation — CODE MODE X PRO
+STUDIO NIKO DESIGN — Tous droits réservés.
+
+Cette mention concerne exclusivement les contributions originales de Studio Niko Design, dans la mesure des droits effectivement détenus. Elle n'étend pas ces droits aux composants, modèles, bibliothèques, documentations et contributions de tiers. Leurs licences, mentions de copyright, permissions et obligations d'origine restent applicables, y compris pour les portions dérivées. Aucune licence tierce n'est remplacée par cette mention. Aucun droit de redistribution supplémentaire n'est accordé sur les contributions originales par ce document.
+
+Identifiant Android : fr.studioniko.automation.qwen
