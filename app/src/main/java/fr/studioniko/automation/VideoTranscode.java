@@ -61,11 +61,19 @@ final class VideoTranscode{
     }
     static final class Prepared{
         final VideoPlan plan;final Source source;final String mime;final VideoLook look;final VideoClip clip;
-        Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c){plan=p;source=s;mime=m;look=l;clip=c;}
-        JSONObject report()throws Exception{
-            return new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
-                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("durationMs",clip.durationMs).put("sourceDurationMs",source.duration).put("startMs",clip.startMs).put("endMs",clip.endMs).put("trimmed",clip.trimmed);
+        final List<File> files;final VideoSequence sequence;
+        private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq){
+            plan=p;source=s;mime=m;look=l;clip=c;files=Collections.unmodifiableList(new ArrayList<>(f));sequence=seq;
         }
+        JSONObject report()throws Exception{
+            JSONObject report=new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
+                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio);
+            if(sequence==null)return report.put("durationMs",clip.durationMs).put("sourceDurationMs",source.duration).put("startMs",clip.startMs).put("endMs",clip.endMs).put("trimmed",clip.trimmed);
+            org.json.JSONArray segments=new org.json.JSONArray();
+            for(VideoSequence.Segment s:sequence.segments)segments.put(new JSONObject().put("startMs",s.clip.startMs).put("endMs",s.clip.endMs).put("durationMs",s.clip.durationMs));
+            return report.put("durationMs",sequence.durationMs).put("clipCount",sequence.segments.size()).put("segments",segments).put("inputBytes",sequence.totalBytes);
+        }
+        boolean acceptsDuration(long actual){return sequence==null?clip.acceptsDuration(actual):sequence.acceptsDuration(actual);}
     }
     static Prepared prepare(File source,String format,int profile,int quality,JSONObject resources)throws Exception{
         return prepare(source,format,profile,quality,resources,VideoLook.NEUTRAL);
@@ -81,15 +89,65 @@ final class VideoTranscode{
         Source s=new Source(source);
         VideoClip clip=VideoClip.of(s.duration,startMs,endMs);
         VideoPlan p=VideoPlan.compute(s.width,s.height,clip.durationMs,profile,quality,resources.getLong("availableMiB"),resources.getInt("threads"),resources.getInt("thermal"),resources.getBoolean("powerSave"));
+        String mime=checkEncoder(format,p);
+        return new Prepared(p,s,mime,look,clip,Collections.singletonList(source.getCanonicalFile()),null);
+    }
+    private static String checkEncoder(String format,VideoPlan p)throws IOException{
+        if(!"avc".equals(format)&&!"hevc".equals(format))throw new IllegalArgumentException("Codec vidéo invalide");
         String mime="avc".equals(format)?"video/avc":"video/hevc";
         // Transformer uses landscape encoding with rotation metadata for portrait sources.
         MediaFormat check=MediaFormat.createVideoFormat(mime,Math.max(p.width,p.height),Math.min(p.width,p.height));
         check.setInteger(MediaFormat.KEY_BIT_RATE,p.bitrate);check.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         if(new MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(check)==null)throw new IOException("Encodeur "+format+" indisponible pour le profil calculé");
-        return new Prepared(p,s,mime,look,clip);
+        return mime;
+    }
+    static Prepared prepareAssembly(List<File> input,long[] starts,long[] ends,String format,int profile,int quality,JSONObject resources,VideoLook look)throws Exception{
+        if(Build.VERSION.SDK_INT<28)throw new IOException("Android 9 minimum");
+        if(look==null||input==null||starts==null||ends==null||input.size()<2||input.size()>VideoSequence.MAX_CLIPS||starts.length!=input.size()||ends.length!=input.size())
+            throw new IllegalArgumentException("Montage : 2 à 4 plans et leurs plages requis");
+        List<File> files=new ArrayList<>(input);
+        List<VideoSequence.Segment> segments=new ArrayList<>();
+        long bytes=0;Source first=null;
+        for(int i=0;i<files.size();i++){
+            File f=files.get(i);if(f==null)throw new IllegalArgumentException("Source absente");
+            f=f.getCanonicalFile();files.set(i,f);
+            long length=f.length();
+            if(!f.isFile()||length<=0||length>INPUT_LIMIT||bytes+length>INPUT_LIMIT)throw new IOException("Sources cumulées limitées à 64 Mio");
+            bytes+=length;
+            Source s=new Source(f);if(first==null)first=s;
+            segments.add(new VideoSequence.Segment(s.width,s.height,s.rotation,s.audioRate,s.audioChannels,length,s.duration,starts[i],ends[i]));
+        }
+        VideoSequence sequence=VideoSequence.of(segments);
+        VideoPlan p=VideoPlan.compute(first.width,first.height,sequence.durationMs,profile,quality,resources.getLong("availableMiB"),resources.getInt("threads"),resources.getInt("thermal"),resources.getBoolean("powerSave"));
+        return new Prepared(p,first,checkEncoder(format,p),look,null,files,sequence);
     }
     static JSONObject export(Context context,File source,File target,Prepared prepared,BooleanSupplier cancelled)throws Exception{
-        if(source.getCanonicalFile().equals(target.getCanonicalFile()))throw new IOException("Original protégé");
+        if(prepared.sequence!=null||!prepared.files.get(0).equals(source.getCanonicalFile()))throw new IOException("Source différente du plan");
+        return exportPrepared(context,target,prepared,cancelled);
+    }
+    static JSONObject exportAssembly(Context context,File target,Prepared prepared,BooleanSupplier cancelled)throws Exception{
+        if(prepared.sequence==null)throw new IllegalArgumentException("Plan de montage requis");
+        return exportPrepared(context,target,prepared,cancelled);
+    }
+    private static EditedMediaItem buildItem(File source,VideoClip clip,VideoPlan p,VideoLook look){
+        List<Effect> filters=new ArrayList<>();
+        filters.add(Presentation.createForWidthAndHeight(p.width,p.height,Presentation.LAYOUT_SCALE_TO_FIT));
+        if(look.grayscale)filters.add(RgbFilter.createGrayscaleFilter());
+        if(look.hasColorScale())filters.add(new RgbAdjustment.Builder().setRedScale(look.red).setGreenScale(look.green).setBlueScale(look.blue).build());
+        if(look.brightness!=0f)filters.add(new Brightness(look.brightness));
+        if(look.contrast!=0f)filters.add(new Contrast(look.contrast));
+        MediaItem.Builder media=new MediaItem.Builder().setUri(Uri.fromFile(source));
+        if(clip.trimmed)media.setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(clip.startMs).setEndPositionMs(clip.endMs).setStartsAtKeyFrame(false).build());
+        return new EditedMediaItem.Builder(media.build()).setEffects(new Effects(Collections.emptyList(),filters)).build();
+    }
+    private static JSONObject exportPrepared(Context context,File target,Prepared prepared,BooleanSupplier cancelled)throws Exception{
+        File canonicalTarget=target.getCanonicalFile();
+        for(int i=0;i<prepared.files.size();i++){
+            File source=prepared.files.get(i);
+            if(source.equals(canonicalTarget))throw new IOException("Original protégé");
+            if(prepared.sequence!=null&&(!source.isFile()||source.length()!=prepared.sequence.segments.get(i).bytes))throw new IOException("Source de montage modifiée");
+        }
         if(target.exists()&&target.length()!=0)throw new IOException("La destination temporaire doit être vide");
         if(target.getParentFile().getUsableSpace()<OUTPUT_LIMIT+32L*1024*1024)throw new IOException("Espace disque insuffisant");
         if(cancelled.getAsBoolean())throw new IOException("Conversion annulée avant démarrage");
@@ -100,25 +158,21 @@ final class VideoTranscode{
         handler.post(()->{try{
             DefaultEncoderFactory encoders=new DefaultEncoderFactory.Builder(context.getApplicationContext())
                 .setEnableFallback(false).setRequestedVideoEncoderSettings(new VideoEncoderSettings.Builder().setBitrate(p.bitrate).build()).build();
-            List<Effect> filters=new ArrayList<>();
-            filters.add(Presentation.createForWidthAndHeight(p.width,p.height,Presentation.LAYOUT_SCALE_TO_FIT));
-            VideoLook look=prepared.look;
-            if(look.grayscale)filters.add(RgbFilter.createGrayscaleFilter());
-            if(look.hasColorScale())filters.add(new RgbAdjustment.Builder().setRedScale(look.red).setGreenScale(look.green).setBlueScale(look.blue).build());
-            if(look.brightness!=0f)filters.add(new Brightness(look.brightness));
-            if(look.contrast!=0f)filters.add(new Contrast(look.contrast));
-            Effects effects=new Effects(Collections.emptyList(),filters);
-            MediaItem.Builder media=new MediaItem.Builder().setUri(Uri.fromFile(source));
-            if(prepared.clip.trimmed)media.setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs(prepared.clip.startMs).setEndPositionMs(prepared.clip.endMs).setStartsAtKeyFrame(false).build());
-            EditedMediaItem item=new EditedMediaItem.Builder(media.build()).setEffects(effects).build();
+            List<EditedMediaItem> items=new ArrayList<>();
+            for(int i=0;i<prepared.files.size();i++){
+                VideoClip clip=prepared.sequence==null?prepared.clip:prepared.sequence.segments.get(i).clip;
+                items.add(buildItem(prepared.files.get(i),clip,p,prepared.look));
+            }
             Transformer t=new Transformer.Builder(context.getApplicationContext()).setLooper(thread.getLooper()).setEncoderFactory(encoders)
                 .setVideoMimeType(prepared.mime).setAudioMimeType("audio/mp4a-latm")
                 .addListener(new Transformer.Listener(){
                     @Override public void onCompleted(Composition composition,ExportResult r){result.set(r);done.countDown();}
                     @Override public void onError(Composition composition,ExportResult r,ExportException e){error.set(e);done.countDown();}
                 }).build();
-            active.set(t);t.start(item,target.getAbsolutePath());
+            active.set(t);
+            if(prepared.sequence==null)t.start(items.get(0),target.getAbsolutePath());
+            else t.start(new Composition.Builder(new EditedMediaItemSequence.Builder(items).build())
+                .setTransmuxVideo(false).setTransmuxAudio(false).build(),target.getAbsolutePath());
         }catch(Exception e){error.set(e);done.countDown();}});
         boolean completed=false;
         try{
@@ -130,11 +184,11 @@ final class VideoTranscode{
             }
             if(error.get()!=null)throw new IOException("Encodeur Android : "+error.get().getMessage(),error.get());
             if(result.get()==null||result.get().videoFrameCount<=0||cancelled.getAsBoolean())throw new IOException("Export incomplet ou annulé");
-            if(prepared.look!=VideoLook.NEUTRAL&&result.get().videoEncoderName==null)throw new IOException("Look vidéo non rendu : transcodage requis");
+            if((prepared.sequence!=null||prepared.look!=VideoLook.NEUTRAL)&&result.get().videoEncoderName==null)throw new IOException("Rendu vidéo non effectué : transcodage requis");
             if(target.length()<=0||target.length()>OUTPUT_LIMIT)throw new IOException("MP4 de sortie hors limites");
             Source out=new Source(target);
             if(!prepared.mime.equals(out.mime)||out.width!=p.width||out.height!=p.height||out.audio!=s.audio||
-                !prepared.clip.acceptsDuration(out.duration))throw new IOException("Contrôle du format, dimensions, durée ou piste audio échoué");
+                !prepared.acceptsDuration(out.duration))throw new IOException("Contrôle du format, dimensions, durée ou piste audio échoué");
             if(s.audio&&out.audioChannels!=s.audioChannels)throw new IOException("Nombre de canaux audio modifié");
             JSONObject report=prepared.report().put("encoder",result.get().videoEncoderName==null?"remux":result.get().videoEncoderName)
                 .put("actualBytes",target.length()).put("actualVideoBitrate",result.get().averageVideoBitrate).put("actualDurationMs",out.duration);

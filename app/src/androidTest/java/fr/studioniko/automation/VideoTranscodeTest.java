@@ -87,6 +87,23 @@ public class VideoTranscodeTest{
             try{VideoTranscode.prepare(src,"avc",480,2,resources(true),VideoLook.NEUTRAL,1900,1100);fail("Invalid range accepted");}catch(IllegalArgumentException expected){}
         }finally{src.delete();out.delete();}
     }
+    @Test public void actualAssemblyInRequestedOrder()throws Exception{
+        File a=fixture("trim.mp4"),b=fixture("trim.mp4"),out=temp("mp4");
+        try{
+            byte[] beforeA=Files.readAllBytes(a.toPath()),beforeB=Files.readAllBytes(b.toPath());
+            VideoTranscode.Prepared p=VideoTranscode.prepareAssembly(java.util.Arrays.asList(a,b),new long[]{1100,0},new long[]{1900,800},"avc",480,2,resources(true),VideoLook.NEUTRAL);
+            assertEquals(2,p.report().getInt("clipCount"));assertEquals(1600,p.report().getLong("durationMs"));
+            try{VideoTranscode.exportAssembly(context,a,p,()->false);fail("Original modified");}catch(IOException expected){}
+            try{VideoTranscode.exportAssembly(context,out,p,()->true);fail("Cancellation ignored");}catch(IOException expected){}
+            JSONObject report=VideoTranscode.exportAssembly(context,out,p,()->false);
+            assertTrue(report.getBoolean("audio"));assertEquals(2,report.getInt("clipCount"));
+            assertTrue(Math.abs(report.getLong("actualDurationMs")-1600)<=320);
+            int blue=centerColor(out,200000),red=centerColor(out,1200000);
+            assertTrue("first requested clip must be blue",android.graphics.Color.blue(blue)>180&&android.graphics.Color.red(blue)<60);
+            assertTrue("second requested clip must be red",android.graphics.Color.red(red)>180&&android.graphics.Color.blue(red)<60);
+            assertArrayEquals(beforeA,Files.readAllBytes(a.toPath()));assertArrayEquals(beforeB,Files.readAllBytes(b.toPath()));
+        }finally{a.delete();b.delete();out.delete();}
+    }
     @Test public void actualHevcToAvc()throws Exception{
         File src=fixture("hevc.mp4"),out=temp("mp4");
         try{
