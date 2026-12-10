@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC55 Rights and Signing qualification Android 13
+name: Code Mode X Pro — RC56 License Inventory qualification Android 13
 on:
   push:
-    branches: [android-rc55-rights-signing]
+    branches: [android-rc56-license-inventory]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -16,11 +16,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc55-rights-signing-apk
+  group: android-rc56-license-inventory-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc55-rights-signing'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc56-license-inventory'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -73,6 +73,8 @@ jobs:
           node tests/voice-timing.test.js
           python -m unittest discover -s tools -p test_license_notices.py -v
           python tools/check_license_notices.py
+          python -m unittest discover -s tools -p test_dependency_inventory.py -v
+          python tools/check_dependency_inventory.py
           c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
           "$RUNNER_TEMP/niko-voice-window-test"
           bash tests/check_java.sh
@@ -243,7 +245,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='31'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='32'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
