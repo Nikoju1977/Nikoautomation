@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC60 Rust Notices qualification Android 13
+name: Code Mode X Pro — RC61 Python Notices qualification Android 13
 on:
   push:
-    branches: [android-rc60-rust-notices]
+    branches: [android-rc61-python-notices]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc60-rust-notices-apk
+  group: android-rc61-python-notices-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc60-rust-notices'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc61-python-notices'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -80,6 +80,7 @@ jobs:
           python -m unittest discover -s tools -p test_runtime_inventory.py -v
           python -m unittest discover -s tools -p test_runtime_python_rust.py -v
           python -m unittest discover -s tools -p test_package_rust_notices.py -v
+          python -m unittest discover -s tools -p test_check_python_notices.py -v
           python tools/package_rust_notices.py --report qualification/rc59-python-rust-observed.json --metadata "$RUNNER_TEMP/niko-cargo-metadata.json" --output app/src/main/assets/licenses/rust
           c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
           "$RUNNER_TEMP/niko-voice-window-test"
@@ -238,7 +239,8 @@ jobs:
           test -s "$apk"
           python tools/check_license_notices.py --apk "$apk"
           python tools/package_rust_notices.py --report qualification/rc59-python-rust-observed.json --apk "$apk"
-          python tools/runtime_python_rust.py --apk "$apk" --cargo-metadata "$RUNNER_TEMP/niko-cargo-metadata.json"
+          python tools/runtime_python_rust.py --apk "$apk" --cargo-metadata "$RUNNER_TEMP/niko-cargo-metadata.json" | tee "$RUNNER_TEMP/niko-python-rust-observed.json"
+          python tools/check_python_notices.py --expected qualification/rc59-python-rust-observed.json --actual "$RUNNER_TEMP/niko-python-rust-observed.json"
           python tools/runtime_inventory.py --graph app/build/reports/niko-runtime-components.json --cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1" --apk "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > /tmp/niko-signature.txt
           [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest: ' /tmp/niko-signature.txt)" == 1 ]] || { echo 'Un signataire APK unique requis'; exit 1; }
