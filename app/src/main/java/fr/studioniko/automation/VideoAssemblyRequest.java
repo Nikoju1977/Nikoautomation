@@ -15,12 +15,12 @@ final class VideoAssemblyRequest {
     final VideoLook look;
     final String lutId;
     final int lutStrength;
-    final long fadeInMs,fadeOutMs;
+    final long fadeInMs,fadeOutMs;final boolean audioFades;
     private final String[] ids;
     private final long[] starts,ends;
-    private VideoAssemblyRequest(String codec,int profile,int quality,VideoLook look,String[] ids,long[] starts,long[] ends,String lutId,int lutStrength,long fadeInMs,long fadeOutMs){
+    private VideoAssemblyRequest(String codec,int profile,int quality,VideoLook look,String[] ids,long[] starts,long[] ends,String lutId,int lutStrength,long fadeInMs,long fadeOutMs,boolean audioFades){
         this.codec=codec;this.profile=profile;this.quality=quality;this.look=look;
-        this.ids=ids;this.starts=starts;this.ends=ends;this.lutId=lutId;this.lutStrength=lutStrength;this.fadeInMs=fadeInMs;this.fadeOutMs=fadeOutMs;
+        this.ids=ids;this.starts=starts;this.ends=ends;this.lutId=lutId;this.lutStrength=lutStrength;this.fadeInMs=fadeInMs;this.fadeOutMs=fadeOutMs;this.audioFades=audioFades;
     }
     private static String string(JSONObject o,String key){
         Object v=o.opt(key);if(!(v instanceof String))throw new IllegalArgumentException("Texte requis : "+key);
@@ -37,7 +37,7 @@ final class VideoAssemblyRequest {
         if(raw==null||raw.length()>4096)throw new IllegalArgumentException("Requête de montage trop longue");
         try{
             JSONObject o=new JSONObject(raw);
-            if(o.length()!=5+(o.has("lutId")?1:0)+(o.has("lutStrength")?1:0)+(o.has("fadeInMs")?1:0)+(o.has("fadeOutMs")?1:0))throw new IllegalArgumentException("Options de montage invalides");
+            if(o.length()!=5+(o.has("lutId")?1:0)+(o.has("lutStrength")?1:0)+(o.has("fadeInMs")?1:0)+(o.has("fadeOutMs")?1:0)+(o.has("audioFades")?1:0))throw new IllegalArgumentException("Options de montage invalides");
             String lutId=o.has("lutId")?string(o,"lutId"):null;
             if(lutId!=null&&!lutId.matches("[a-f0-9]{32}"))throw new IllegalArgumentException("Identifiant LUT invalide");
             if(o.has("lutStrength")&&lutId==null)throw new IllegalArgumentException("Intensité sans LUT");
@@ -46,6 +46,9 @@ final class VideoAssemblyRequest {
             if(o.has("fadeInMs")!=o.has("fadeOutMs"))throw new IllegalArgumentException("Deux durées de fondu requises");
             long fadeInMs=o.has("fadeInMs")?integer(o,"fadeInMs"):0;
             long fadeOutMs=o.has("fadeOutMs")?integer(o,"fadeOutMs"):0;
+            if(o.has("audioFades")&&!(o.opt("audioFades") instanceof Boolean))throw new IllegalArgumentException("Option audio booléenne requise");
+            boolean audioFades=o.optBoolean("audioFades",false);
+            if(audioFades&&fadeInMs==0&&fadeOutMs==0)throw new IllegalArgumentException("Durée de fondu audio requise");
             if(fadeInMs>5000||fadeOutMs>5000)throw new IllegalArgumentException("Fondus limités à 5000 ms chacun");
             String codec=string(o,"codec");
             int profile=(int)integer(o,"profile"),quality=(int)integer(o,"quality");
@@ -69,7 +72,7 @@ final class VideoAssemblyRequest {
             long knownDuration=0;boolean allTrimmed=true;
             for(int i=0;i<count;i++){if(starts[i]<0)allTrimmed=false;else knownDuration+=ends[i]-starts[i];}
             if(allTrimmed&&fadeInMs+fadeOutMs>knownDuration)throw new IllegalArgumentException("Fondus plus longs que le montage");
-            return new VideoAssemblyRequest(codec,profile,quality,look,ids,starts,ends,lutId,lutStrength,fadeInMs,fadeOutMs);
+            return new VideoAssemblyRequest(codec,profile,quality,look,ids,starts,ends,lutId,lutStrength,fadeInMs,fadeOutMs,audioFades);
         }catch(JSONException e){throw new IllegalArgumentException("JSON de montage invalide",e);}
     }
     int size(){return ids.length;}
@@ -83,6 +86,6 @@ final class VideoAssemblyRequest {
         VideoLut lut=lutId==null?null:VideoLut.read(inbox.payload(lutId));
         VideoTranscode.Prepared prepared=VideoTranscode.prepareAssembly(resolve(inbox),starts.clone(),ends.clone(),codec,profile,quality,resources,look);
         if(lut!=null)prepared=prepared.withLut(lut,lutStrength);
-        return fadeInMs==0&&fadeOutMs==0?prepared:prepared.withFade(fadeInMs,fadeOutMs);
+        return fadeInMs==0&&fadeOutMs==0?prepared:prepared.withFade(fadeInMs,fadeOutMs,audioFades);
     }
 }

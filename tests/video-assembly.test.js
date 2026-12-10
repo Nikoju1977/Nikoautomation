@@ -9,7 +9,7 @@ const end=source.indexOf('function refreshAssemblyLuts(){');
 assert.ok(start>=0&&end>start,'assembly argument validator missing');
 const a='a'.repeat(32),b='b'.repeat(32),c='c'.repeat(32);
 const values={assemblyCodec:'avc',assemblyProfile:'720',assemblyQuality:'2',assemblyLook:'warm',assemblyLut:'',assemblyLutStrength:'100',assemblyFadeIn:'0',assemblyFadeOut:'0'};
-const ctx=vm.createContext({inboxDocs:[{id:a},{id:b},{id:c,name:'test.CUBE'}],assemblyClips:[],$:id=>({value:values[id]})});
+const ctx=vm.createContext({inboxDocs:[{id:a},{id:b},{id:c,name:'test.CUBE'}],assemblyClips:[],$:id=>({value:values[id],checked:values[id]===true})});
 vm.runInContext(source.slice(start,end),ctx,{timeout:1000});
 const full=id=>({id,start:'',end:''});
 function args(clips){ctx.assemblyClips=clips;return JSON.parse(JSON.stringify(ctx.assemblyArgs()));}
@@ -41,4 +41,7 @@ for(const v of ['-1','5001','1.5','','NaN','1e3','9007199254740992']){
     values.assemblyFadeIn='0';values.assemblyFadeOut=v;assert.throws(()=>args([full(a),full(b)]));values.assemblyFadeOut='600';
 }
 values.assemblyFadeIn='5000';values.assemblyFadeOut='5000';assert.equal(args([full(a),full(b)]).fadeOutMs,5000);
+values.assemblyAudioFades=true;assert.equal(args([full(a),full(b)]).audioFades,true);
+values.assemblyFadeIn='0';values.assemblyFadeOut='0';assert.throws(()=>args([full(a),full(b)]));
+values.assemblyAudioFades=false;assert.equal('audioFades' in args([full(a),full(b)]),false);
 console.log('PASS: assembly validation, LUT bounds, 15 invalid fade requests rejected, valid zero/one-sided/paired/boundary fades.');

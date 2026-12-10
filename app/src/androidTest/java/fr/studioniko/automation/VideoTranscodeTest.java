@@ -124,7 +124,12 @@ public class VideoTranscodeTest{
         try{VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutStrength\":50}");fail("Strength without LUT accepted");}catch(IllegalArgumentException expected){}
         String fadePrefix=valid.substring(0,valid.length()-1);
         VideoAssemblyRequest faded=VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":600,\"fadeOutMs\":0}");
-        assertEquals(600,faded.fadeInMs);assertEquals(0,faded.fadeOutMs);
+        assertEquals(600,faded.fadeInMs);assertEquals(0,faded.fadeOutMs);assertFalse(faded.audioFades);
+        assertTrue(VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":600,\"fadeOutMs\":0,\"audioFades\":true}").audioFades);
+        for(String bad:new String[]{"1","\"true\"","null"}){
+            try{VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":600,\"fadeOutMs\":0,\"audioFades\":"+bad+"}");fail("Invalid audio option accepted");}catch(IllegalArgumentException expected){}
+        }
+        try{VideoAssemblyRequest.parse(fadePrefix+",\"audioFades\":true}");fail("Audio fade without duration");}catch(IllegalArgumentException expected){}
         for(String bad:new String[]{"-1","5001","0.5","\"50\"","true","null"}){
             try{VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":"+bad+",\"fadeOutMs\":0}");fail("Invalid fade accepted");}catch(IllegalArgumentException expected){}
         }
@@ -191,11 +196,11 @@ public class VideoTranscodeTest{
         try{
             byte[] beforeA=Files.readAllBytes(a.toPath()),beforeB=Files.readAllBytes(b.toPath());
             VideoTranscode.Prepared plain=VideoTranscode.prepareAssembly(java.util.Arrays.asList(a,b),new long[]{0,1100},new long[]{800,1900},"avc",480,2,resources(true),VideoLook.NEUTRAL);
-            VideoTranscode.Prepared graded=plain.withFade(600,600);
+            VideoTranscode.Prepared graded=plain.withFade(600,600,true);
             assertEquals(0,plain.report().getLong("fadeInMs"));assertEquals(600,graded.report().getLong("fadeOutMs"));
             try{plain.withFade(900,900);fail("Overlapping fades accepted");}catch(IllegalArgumentException expected){}
             JSONObject report=VideoTranscode.exportAssembly(context,out,graded,()->false);
-            assertEquals(600,report.getLong("fadeInMs"));assertEquals(600,report.getLong("fadeOutMs"));assertTrue(report.getBoolean("audio"));
+            assertTrue(report.getBoolean("audioFades"));assertEquals(600,report.getLong("fadeInMs"));assertEquals(600,report.getLong("fadeOutMs"));assertTrue(report.getBoolean("audio"));
             int start=centerColor(out,0),red=centerColor(out,700000),blue=centerColor(out,900000),end=centerColor(out,1500000);
             assertTrue("opening fades from black",Math.max(android.graphics.Color.red(start),Math.max(android.graphics.Color.green(start),android.graphics.Color.blue(start)))<75);
             assertTrue("middle red scene remains visible",android.graphics.Color.red(red)>160&&android.graphics.Color.blue(red)<80);
