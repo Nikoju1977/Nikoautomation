@@ -2,7 +2,7 @@
 
 **STUDIO NIKO DESIGN — Tous droits réservés pour ses contributions originales, dans la mesure des droits détenus.** Les licences, copyrights et obligations des composants tiers restent intégralement applicables. Voir [droits, notices et signature de livraison](RC55_RIGHTS_SIGNING.md).
 
-**État : RC55 en préparation, base RC54 validée sur émulateur Android 13.** Pas de livraison finale ni de preuve de continuité de la signature historique. Ne pas désinstaller l'application installée.
+**État : RC78 en qualification, dernière base RC74 validée sur émulateur Android 13.** Pas de livraison finale ni de preuve de continuité de la signature historique. Ne pas désinstaller l'application installée. Voir [cahier des charges consolidé](CAHIER_DES_CHARGES_FINAL.md).
 
 ---
 

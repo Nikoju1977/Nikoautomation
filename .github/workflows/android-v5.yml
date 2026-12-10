@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC74 Consolidated LUT Editor qualification Android 13
+name: Code Mode X Pro — RC78 Final candidate qualification Android 13
 on:
   push:
-    branches: [android-rc74-lut-intensity]
+    branches: [android-rc78-final-qualification]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc74-lut-intensity-apk
+  group: android-rc78-final-qualification-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc74-lut-intensity'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-final-qualification'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -272,7 +272,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='39'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='40'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
@@ -306,3 +306,40 @@ jobs:
           heap-size: 512M
           disable-animations: true
           script: bash tests/android_boot_smoke.sh
+      - name: Préparer le dossier de qualification et empreintes
+        if: success()
+        shell: bash
+        env:
+          NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/niko-qualification"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          sha256sum "$apk" | awk '{print $1 "  Nikoautomation-5.32.0-rc78.apk"}' > "$RUNNER_TEMP/niko-qualification/SHA256SUMS.txt"
+          printf '%s\n' "commit=$GITHUB_SHA" "run=$GITHUB_RUN_ID" "signing=$NIKO_SIGNING_MODE" "status=qualification emulator only; physical and migration gates remain open" > "$RUNNER_TEMP/niko-qualification/STATUS.txt"
+          cp /tmp/niko-signature.txt /tmp/niko-badging.txt /tmp/niko-permissions.txt "$RUNNER_TEMP/niko-qualification/"
+      - name: Conserver les preuves de qualification
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nikoautomation-RC78-qualification
+          path: ${{ runner.temp }}/niko-qualification/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Préparer APK de qualification à signature permanente
+        if: success() && steps.build_apk.outputs.signing_mode == 'clé permanente' && vars.NIKO_EXPECTED_CERT_SHA256 != '' && vars.NIKO_ALLOW_CANDIDATE_ARTIFACT == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/niko-candidate"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/niko-candidate/Nikoautomation-5.32.0-rc78.apk"
+          cp "$RUNNER_TEMP/niko-qualification/"{SHA256SUMS.txt,STATUS.txt} "$RUNNER_TEMP/niko-candidate/"
+          (cd "$RUNNER_TEMP/niko-candidate" && sha256sum -c SHA256SUMS.txt)
+      - name: Conserver APK candidat (pas une release)
+        if: success() && steps.build_apk.outputs.signing_mode == 'clé permanente' && vars.NIKO_EXPECTED_CERT_SHA256 != '' && vars.NIKO_ALLOW_CANDIDATE_ARTIFACT == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nikoautomation-RC78-APK-CANDIDAT
+          path: ${{ runner.temp }}/niko-candidate/
+          if-no-files-found: error
+          retention-days: 1
