@@ -126,6 +126,27 @@ public class VideoTranscodeTest{
             try{VideoAssemblyRequest.parse(bad);fail("Invalid bridge request accepted: "+bad);}catch(IllegalArgumentException expected){}
         }
     }
+    @Test public void actualCubeChannelSwap()throws Exception{
+        File src=fixture("trim.mp4"),out=temp("mp4");
+        try{
+            byte[] original=Files.readAllBytes(src.toPath());
+            int first=centerColor(src,200000),second=centerColor(src,1400000);
+            assertTrue(android.graphics.Color.red(first)>180&&android.graphics.Color.blue(first)<60);
+            assertTrue(android.graphics.Color.blue(second)>180&&android.graphics.Color.red(second)<60);
+            StringBuilder cube=new StringBuilder("LUT_3D_SIZE 2\n");
+            for(int b=0;b<2;b++)for(int g=0;g<2;g++)for(int r=0;r<2;r++)cube.append(b).append(' ').append(g).append(' ').append(r).append('\n');
+            VideoLut lut=VideoLut.parse(cube.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            VideoTranscode.Prepared plain=VideoTranscode.prepare(src,"avc",480,2,resources(true),VideoLook.NEUTRAL);
+            VideoTranscode.Prepared graded=plain.withLut(lut);
+            assertEquals(0,plain.report().getInt("lutSize"));assertEquals(2,graded.report().getInt("lutSize"));
+            JSONObject report=VideoTranscode.export(context,src,out,graded,()->false);
+            assertEquals(2,report.getInt("lutSize"));assertNotEquals("remux",report.getString("encoder"));assertTrue(report.getBoolean("audio"));
+            int blue=centerColor(out,200000),red=centerColor(out,1400000);
+            assertTrue("red source becomes blue",android.graphics.Color.blue(blue)>180&&android.graphics.Color.red(blue)<60);
+            assertTrue("blue source becomes red",android.graphics.Color.red(red)>180&&android.graphics.Color.blue(red)<60);
+            assertArrayEquals(original,Files.readAllBytes(src.toPath()));
+        }finally{src.delete();out.delete();}
+    }
     @Test public void actualHevcToAvc()throws Exception{
         File src=fixture("hevc.mp4"),out=temp("mp4");
         try{

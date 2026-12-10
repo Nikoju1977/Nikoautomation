@@ -12,6 +12,7 @@ import androidx.media3.effect.Brightness;
 import androidx.media3.effect.Contrast;
 import androidx.media3.effect.RgbFilter;
 import androidx.media3.effect.RgbAdjustment;
+import androidx.media3.effect.SingleColorLut;
 import androidx.media3.transformer.*;
 import org.json.JSONObject;
 import java.io.*;
@@ -61,13 +62,20 @@ final class VideoTranscode{
     }
     static final class Prepared{
         final VideoPlan plan;final Source source;final String mime;final VideoLook look;final VideoClip clip;
-        final List<File> files;final VideoSequence sequence;
+        final List<File> files;final VideoSequence sequence;final VideoLut lut;
         private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq){
-            plan=p;source=s;mime=m;look=l;clip=c;files=Collections.unmodifiableList(new ArrayList<>(f));sequence=seq;
+            this(p,s,m,l,c,f,seq,null);
+        }
+        private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq,VideoLut lut){
+            plan=p;source=s;mime=m;look=l;clip=c;files=Collections.unmodifiableList(new ArrayList<>(f));sequence=seq;this.lut=lut;
+        }
+        Prepared withLut(VideoLut lut){
+            if(lut==null)throw new IllegalArgumentException("LUT absente");
+            return new Prepared(plan,source,mime,look,clip,files,sequence,lut);
         }
         JSONObject report()throws Exception{
             JSONObject report=new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
-                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio);
+                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("lutSize",lut==null?0:lut.size);
             if(sequence==null)return report.put("durationMs",clip.durationMs).put("sourceDurationMs",source.duration).put("startMs",clip.startMs).put("endMs",clip.endMs).put("trimmed",clip.trimmed);
             org.json.JSONArray segments=new org.json.JSONArray();
             for(VideoSequence.Segment s:sequence.segments)segments.put(new JSONObject().put("startMs",s.clip.startMs).put("endMs",s.clip.endMs).put("durationMs",s.clip.durationMs));
@@ -129,13 +137,14 @@ final class VideoTranscode{
         if(prepared.sequence==null)throw new IllegalArgumentException("Plan de montage requis");
         return exportPrepared(context,target,prepared,cancelled);
     }
-    private static EditedMediaItem buildItem(File source,VideoClip clip,VideoPlan p,VideoLook look){
+    private static EditedMediaItem buildItem(File source,VideoClip clip,VideoPlan p,VideoLook look,VideoLut lut){
         List<Effect> filters=new ArrayList<>();
         filters.add(Presentation.createForWidthAndHeight(p.width,p.height,Presentation.LAYOUT_SCALE_TO_FIT));
         if(look.grayscale)filters.add(RgbFilter.createGrayscaleFilter());
         if(look.hasColorScale())filters.add(new RgbAdjustment.Builder().setRedScale(look.red).setGreenScale(look.green).setBlueScale(look.blue).build());
         if(look.brightness!=0f)filters.add(new Brightness(look.brightness));
         if(look.contrast!=0f)filters.add(new Contrast(look.contrast));
+        if(lut!=null)filters.add(SingleColorLut.createFromCube(lut.cube()));
         MediaItem.Builder media=new MediaItem.Builder().setUri(Uri.fromFile(source));
         if(clip.trimmed)media.setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(clip.startMs).setEndPositionMs(clip.endMs).setStartsAtKeyFrame(false).build());
@@ -161,7 +170,7 @@ final class VideoTranscode{
             List<EditedMediaItem> items=new ArrayList<>();
             for(int i=0;i<prepared.files.size();i++){
                 VideoClip clip=prepared.sequence==null?prepared.clip:prepared.sequence.segments.get(i).clip;
-                items.add(buildItem(prepared.files.get(i),clip,p,prepared.look));
+                items.add(buildItem(prepared.files.get(i),clip,p,prepared.look,prepared.lut));
             }
             Transformer t=new Transformer.Builder(context.getApplicationContext()).setLooper(thread.getLooper()).setEncoderFactory(encoders)
                 .setVideoMimeType(prepared.mime).setAudioMimeType("audio/mp4a-latm")
@@ -184,7 +193,7 @@ final class VideoTranscode{
             }
             if(error.get()!=null)throw new IOException("Encodeur Android : "+error.get().getMessage(),error.get());
             if(result.get()==null||result.get().videoFrameCount<=0||cancelled.getAsBoolean())throw new IOException("Export incomplet ou annulé");
-            if((prepared.sequence!=null||prepared.look!=VideoLook.NEUTRAL)&&result.get().videoEncoderName==null)throw new IOException("Rendu vidéo non effectué : transcodage requis");
+            if((prepared.sequence!=null||prepared.look!=VideoLook.NEUTRAL||prepared.lut!=null)&&result.get().videoEncoderName==null)throw new IOException("Rendu vidéo non effectué : transcodage requis");
             if(target.length()<=0||target.length()>OUTPUT_LIMIT)throw new IOException("MP4 de sortie hors limites");
             Source out=new Source(target);
             if(!prepared.mime.equals(out.mime)||out.width!=p.width||out.height!=p.height||out.audio!=s.audio||
