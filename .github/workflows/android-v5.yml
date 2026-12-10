@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC63 Raster Writers qualification Android 13
+name: Code Mode X Pro — RC64 Exchange Writers qualification Android 13
 on:
   push:
-    branches: [android-rc63-raster-writers]
+    branches: [android-rc64-exchange-writers]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc63-raster-writers-apk
+  group: android-rc64-exchange-writers-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc63-raster-writers'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc64-exchange-writers'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -256,7 +256,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='33'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='34'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
