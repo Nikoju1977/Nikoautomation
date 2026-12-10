@@ -78,6 +78,8 @@ FAMILIES.update({'srt':'Document','vtt':'Document','pbm':'Image','pgm':'Image','
 
 FAMILIES.update({'tga':'Image','xbm':'Image','pcx':'Image','sgi':'Image','dds':'Image'})
 
+FAMILIES.update({'ini':'Data','toml':'Data','gpx':'Geospatial','kml':'Geospatial','geojson':'Geospatial','cube':'Image','edl':'Video','off':'Model','mtl':'Model'})
+
 def registry():
     ids=set(SIGNATURES)|set(CREATE)|DOCUMENT|DATA|TEXT|IMAGE|PCM|STREAM|VIDEO|MESH
     rows=[]
