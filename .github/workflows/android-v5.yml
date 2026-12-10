@@ -1,11 +1,12 @@
-name: Code Mode X Pro — RC56 License Inventory qualification Android 13
+name: Code Mode X Pro — RC57 Runtime Inventory qualification Android 13
 on:
   push:
-    branches: [android-rc56-license-inventory]
+    branches: [android-rc57-runtime-inventory]
     paths:
       - 'app/**'
       - 'voice/**'
       - 'tools/**'
+      - 'qualification/**'
       - 'tests/**'
       - 'build.gradle'
       - 'settings.gradle'
@@ -16,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc56-license-inventory-apk
+  group: android-rc57-runtime-inventory-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc56-license-inventory'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc57-runtime-inventory'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -75,6 +76,7 @@ jobs:
           python tools/check_license_notices.py
           python -m unittest discover -s tools -p test_dependency_inventory.py -v
           python tools/check_dependency_inventory.py
+          python -m unittest discover -s tools -p test_runtime_inventory.py -v
           c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
           "$RUNNER_TEMP/niko-voice-window-test"
           bash tests/check_java.sh
@@ -186,7 +188,7 @@ jobs:
               if ! curl --fail --silent --show-error --location --connect-timeout 10 --max-time 25 -o /dev/null "${NIKO_CENTRAL_MAVEN}${path}"; then
                 echo "::warning::Chaquopy POM probe failed; Gradle will report resolution status."
               fi
-              if gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$log"; then
+              if gradle --no-daemon --init-script tools/runtime-inventory.init.gradle :app:assembleDebug :app:assembleDebugAndroidTest :app:nikoRuntimeInventory 2>&1 | tee "$log"; then
                 rm -f -- "$log"
                 return 0
               fi
@@ -231,6 +233,7 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           python tools/check_license_notices.py --apk "$apk"
+          python tools/runtime_inventory.py --graph app/build/reports/niko-runtime-components.json --cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1" --apk "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > /tmp/niko-signature.txt
           [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest: ' /tmp/niko-signature.txt)" == 1 ]] || { echo 'Un signataire APK unique requis'; exit 1; }
           cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/niko-signature.txt | tr '[:upper:]' '[:lower:]')"
