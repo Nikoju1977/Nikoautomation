@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC57 Runtime Inventory qualification Android 13
+name: Code Mode X Pro — RC58 Runtime Notices qualification Android 13
 on:
   push:
-    branches: [android-rc57-runtime-inventory]
+    branches: [android-rc58-runtime-notices]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc57-runtime-inventory-apk
+  group: android-rc58-runtime-notices-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc57-runtime-inventory'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc58-runtime-notices'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
