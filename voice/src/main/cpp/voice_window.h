@@ -6,10 +6,10 @@
 namespace niko_voice {
 constexpr int MIN_SAMPLES = 1600;
 constexpr int SHORT_LIMIT = 960000;
-constexpr int LONG_WINDOW = 480000;
+constexpr int LONG_WINDOW = 160000;
 constexpr int TOTAL_LIMIT = 9600000;
 
-// 30 s windows for long recordings, preserving the established short path.
+// 10 s windows for long recordings, preserving the established short path.
 // Move a short final tail into its own valid window, on the 10 ms sample grid.
 inline int next_window(int total, int offset) {
     if (total < MIN_SAMPLES || total > TOTAL_LIMIT || offset < 0 || offset >= total || offset % 160 != 0) return 0;
