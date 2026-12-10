@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC58 Runtime Notices qualification Android 13
+name: Code Mode X Pro — RC59 Python Rust Audit qualification Android 13
 on:
   push:
-    branches: [android-rc58-runtime-notices]
+    branches: [android-rc59-python-rust-audit]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc58-runtime-notices-apk
+  group: android-rc59-python-rust-audit-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc58-runtime-notices'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc59-python-rust-audit'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -53,6 +53,7 @@ jobs:
             exit 1
           fi
           cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
+          cargo metadata --offline --locked --format-version 1 --manifest-path app/src/main/rust/Cargo.toml > "$RUNNER_TEMP/niko-cargo-metadata.json"
       - name: Meshoptimizer — vrai moteur C++ sur hôte
         run: |
           set -euo pipefail
@@ -77,6 +78,7 @@ jobs:
           python -m unittest discover -s tools -p test_dependency_inventory.py -v
           python tools/check_dependency_inventory.py
           python -m unittest discover -s tools -p test_runtime_inventory.py -v
+          python -m unittest discover -s tools -p test_runtime_python_rust.py -v
           c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
           "$RUNNER_TEMP/niko-voice-window-test"
           bash tests/check_java.sh
@@ -233,6 +235,7 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           python tools/check_license_notices.py --apk "$apk"
+          python tools/runtime_python_rust.py --apk "$apk" --cargo-metadata "$RUNNER_TEMP/niko-cargo-metadata.json"
           python tools/runtime_inventory.py --graph app/build/reports/niko-runtime-components.json --cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1" --apk "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > /tmp/niko-signature.txt
           [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest: ' /tmp/niko-signature.txt)" == 1 ]] || { echo 'Un signataire APK unique requis'; exit 1; }
