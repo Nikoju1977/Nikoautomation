@@ -430,6 +430,31 @@ public class MainActivity extends Activity {
             runOnUiThread(()->chooseDestination(result,"niko-transcode.mp4","video/mp4",true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Transcodage échoué : "+e.getMessage();filesBusy=false;}});
     }
+    private void assembleVideo(FileInbox workspace,VideoAssemblyRequest request){
+        synchronized(ai){
+            if(destroyed||switchingWorkspace||workspace!=inbox||filesBusy||filePickerOpen||functionalDialog!=null||pendingExport!=null||ai.busy()){
+                filesMessage="Montage : une opération incompatible est active";return;
+            }
+            ResourceGuard guard=new ResourceGuard(this);
+            filesBusy=true;filesMessage="Vérification du montage";
+            try{init.execute(()->{
+                java.io.File f=null;
+                try{
+                    VideoTranscode.Prepared prepared=request.prepare(workspace,guard.snapshot(0));
+                    filesMessage="Assemblage de "+request.size()+" plans · "+prepared.plan.width+"×"+prepared.plan.height;
+                    f=java.io.File.createTempFile("niko-montage-",".mp4",getCacheDir());
+                    JSONObject report=VideoTranscode.exportAssembly(this,f,prepared,()->{
+                        try{return destroyed||switchingWorkspace||Thread.currentThread().isInterrupted()||guard.snapshot(0).getInt("threads")<1;}
+                        catch(Exception e){return true;}
+                    });
+                    if(destroyed||Thread.currentThread().isInterrupted())throw new IOException("Montage annulé");
+                    final java.io.File result=f;
+                    filesMessage="Montage MP4 vérifié · "+report.getLong("actualDurationMs")+" ms ; choisir la destination";
+                    runOnUiThread(()->chooseDestination(result,"niko-montage.mp4","video/mp4",true));
+                }catch(Exception|LinkageError e){if(f!=null)f.delete();filesMessage="Montage échoué : "+e.getMessage();filesBusy=false;}
+            });}catch(java.util.concurrent.RejectedExecutionException e){filesBusy=false;filesMessage="Montage indisponible";}
+        }
+    }
     private void processVideo(java.io.File source,String fmt,long positionMs){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard resources=new ResourceGuard(this);
@@ -633,6 +658,25 @@ public class MainActivity extends Activity {
                     CraftMesh.kind(from);
                     java.io.File source=inbox.payload(args.getString("id"));
                     runOnUiThread(()->convertMesh(source,from,to,0,0,false));
+                    return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
+                }
+                if(path.equals("/api/inbox/assembly-plan")||path.equals("/api/inbox/assemble-video")){
+                    FileInbox workspace=inbox;
+                    if(workspace==null)throw new IllegalStateException("Dépôt indisponible");
+                    VideoAssemblyRequest req=VideoAssemblyRequest.parse(body);
+                    synchronized(ai){
+                        if(destroyed||switchingWorkspace||workspace!=inbox||ai.busy()||filesBusy)
+                            return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
+                        if(path.equals("/api/inbox/assembly-plan")){
+                            try{
+                                JSONObject report=req.prepare(workspace,new ResourceGuard(MainActivity.this).snapshot(0)).report();
+                                return new JSONObject().put("status",200).put("value",report).toString();
+                            }catch(Exception e){return new JSONObject().put("status",400).put("value",new JSONObject().put("error",e.getMessage()==null?"Plan de montage indisponible":e.getMessage())).toString();}
+                        }
+                        // Resolve IDs again under native export admission; no path is accepted from the UI.
+                        req.resolve(workspace);
+                    }
+                    runOnUiThread(()->assembleVideo(workspace,req));
                     return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
                 }
                 if(path.equals("/api/inbox/video-plan")||path.equals("/api/inbox/transcode-video")){

@@ -104,6 +104,28 @@ public class VideoTranscodeTest{
             assertArrayEquals(beforeA,Files.readAllBytes(a.toPath()));assertArrayEquals(beforeB,Files.readAllBytes(b.toPath()));
         }finally{a.delete();b.delete();out.delete();}
     }
+    @Test public void strictAssemblyBridgeRequest()throws Exception{
+        String id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        String clip="{\"id\":\""+id+"\"}";
+        String cut="{\"id\":\""+id+"\",\"startMs\":1100,\"endMs\":1900}";
+        String prefix="{\"codec\":\"avc\",\"profile\":480,\"quality\":2,\"look\":\"neutral\",\"clips\":";
+        VideoAssemblyRequest req=VideoAssemblyRequest.parse(prefix+"["+clip+","+cut+"]}");
+        assertEquals(2,req.size());assertEquals("avc",req.codec);assertEquals(480,req.profile);
+        assertEquals(VideoLook.NEUTRAL,req.look);
+        for(String bad:new String[]{
+            prefix+"["+clip+"]}",
+            prefix+"["+clip+","+clip+","+clip+","+clip+","+clip+"]}",
+            prefix+"["+clip+",{\"id\":\"../outside\"}]}",
+            prefix+"["+clip+",{\"id\":\""+id+"\",\"startMs\":0}]}",
+            prefix+"["+clip+",{\"id\":\""+id+"\",\"startMs\":\"0\",\"endMs\":800}]}",
+            prefix+"["+clip+",{\"id\":\""+id+"\",\"startMs\":0,\"endMs\":499}]}",
+            prefix+"["+clip+",{\"id\":\""+id+"\",\"startMs\":1.5,\"endMs\":800}]}",
+            (prefix+"["+clip+","+clip+"]}").replace("\"neutral\"","\"unknown\""),
+            (prefix+"["+clip+","+clip+"]}").replace("\"profile\":480","\"profile\":480,\"path\":\"/tmp/other\"")
+        }){
+            try{VideoAssemblyRequest.parse(bad);fail("Invalid bridge request accepted: "+bad);}catch(IllegalArgumentException expected){}
+        }
+    }
     @Test public void actualHevcToAvc()throws Exception{
         File src=fixture("hevc.mp4"),out=temp("mp4");
         try{
