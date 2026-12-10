@@ -37,6 +37,20 @@
     {
       "source": "third_party/mediaskills/LICENSE",
       "blob": "213e04164ff02878b5b55c5d8acba9f4deee4f79"
+    },
+    {
+      "source": "app/src/main/assets/licenses/llama.cpp.txt",
+      "blob": "acb96ce78e0486e9dc7602cdcdd2f491c34f335a",
+      "apk": "assets/licenses/llama.cpp.txt"
+    },
+    {
+      "source": "app/src/main/cpp/meshoptimizer/LICENSE.md",
+      "blob": "a5c3b1ccca7bbe958d17644bde2ec1fc6f14c19d"
+    },
+    {
+      "source": "app/src/main/assets/licenses/meshoptimizer.txt",
+      "blob": "a5c3b1ccca7bbe958d17644bde2ec1fc6f14c19d",
+      "apk": "assets/licenses/meshoptimizer.txt"
     }
   ]
 }
