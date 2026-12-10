@@ -101,6 +101,7 @@ def route(fmt, data):
         require(isinstance(p, list) and len(p) == 2)
         number(p[0], -180, 180)
         number(p[1], -90, 90)
+        require(fmt != 'gpx' or float(f'{p[0]:.8f}') < 180)
     if fmt == 'geojson':
         return json.dumps({'type': 'Feature', 'properties': {'name': name}, 'geometry': {'type': 'LineString', 'coordinates': points}}, ensure_ascii=False, allow_nan=False).encode('utf-8')
     if fmt == 'gpx':
