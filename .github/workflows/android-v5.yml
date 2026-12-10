@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC78 Final candidate qualification Android 13
+name: Code Mode X Pro — RC78 encrypted owner test delivery Android 13
 on:
   push:
-    branches: [android-rc78-final-qualification]
+    branches: [android-rc78-private-download]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc78-final-qualification-apk
+  group: android-rc78-private-download-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-final-qualification'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-private-download'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -326,20 +326,25 @@ jobs:
           path: ${{ runner.temp }}/niko-qualification/
           if-no-files-found: error
           retention-days: 1
-      - name: Préparer APK de qualification à signature permanente
-        if: success() && steps.build_apk.outputs.signing_mode == 'clé permanente' && vars.NIKO_EXPECTED_CERT_SHA256 != '' && vars.NIKO_ALLOW_CANDIDATE_ARTIFACT == 'true'
+      - name: Chiffrer le candidat privé du propriétaire après qualification
+        if: success()
         shell: bash
+        env:
+          NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/niko-candidate"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/niko-candidate/Nikoautomation-5.32.0-rc78.apk"
-          cp "$RUNNER_TEMP/niko-qualification/"{SHA256SUMS.txt,STATUS.txt} "$RUNNER_TEMP/niko-candidate/"
-          (cd "$RUNNER_TEMP/niko-candidate" && sha256sum -c SHA256SUMS.txt)
-      - name: Conserver APK candidat (pas une release)
-        if: success() && steps.build_apk.outputs.signing_mode == 'clé permanente' && vars.NIKO_EXPECTED_CERT_SHA256 != '' && vars.NIKO_ALLOW_CANDIDATE_ARTIFACT == 'true'
+          mkdir -p "$RUNNER_TEMP/niko-encrypted"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          openssl cms -encrypt -binary -stream -aes-256-gcm -in "$apk" -outform DER -out "$RUNNER_TEMP/niko-encrypted/Nikoautomation-5.32.0-rc78.apk.cms" qualification/owner-transport-cert.pem
+          test -s "$RUNNER_TEMP/niko-encrypted/Nikoautomation-5.32.0-rc78.apk.cms"
+          cp "$RUNNER_TEMP/niko-qualification/"{SHA256SUMS.txt,STATUS.txt} "$RUNNER_TEMP/niko-encrypted/"
+          printf '%s\n' 'Private owner test only. No public APK. Do not uninstall or replace an existing installation with a temporary signature.' > "$RUNNER_TEMP/niko-encrypted/IMPORTANT.txt"
+      - name: Conserver uniquement le candidat chiffré
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Nikoautomation-RC78-APK-CANDIDAT
-          path: ${{ runner.temp }}/niko-candidate/
+          name: Nikoautomation-RC78-TEST-PRIVE-CHIFFRE
+          path: ${{ runner.temp }}/niko-encrypted/
           if-no-files-found: error
+          compression-level: 0
           retention-days: 1
