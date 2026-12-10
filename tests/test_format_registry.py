@@ -25,7 +25,7 @@ class RegistryTests(unittest.TestCase):
     def test_counts_and_coverage(self):
         r=registry();rows={x['id']:x for x in r['formats']};s=r['summary']
         self.assertEqual(len(rows),len(r['formats']))
-        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(87,60,27,39,40))
+        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(90,64,26,43,36))
         self.assertEqual(set(FORMATS),{k for k,v in rows.items() if any(o['kind']=='create' for o in v['operations'])})
         self.assertTrue(DOCUMENT|DATA <= set(rows))
         self.assertEqual(DATA,{k for k,v in rows.items() if any(o['kind']=='analyze' for o in v['operations'])})
@@ -36,6 +36,10 @@ class RegistryTests(unittest.TestCase):
         for fmt in ('tga','tif','qoi','ico','xbm'):
             self.assertEqual(rows[fmt]['tier'],'operational')
             self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create','convert-in'] if fmt in {'tga','tif','qoi'} else ['create'])
+        for fmt in ('psd','pcx','sgi','dds'):
+            self.assertEqual(rows[fmt]['family'],'Image')
+            self.assertEqual(rows[fmt]['tier'],'operational')
+            self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create'])
         for fmt in ('pbm','pgm','ppm'):
             self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create','convert-in'])
         self.assertTrue(any(o['conditional'] for o in rows['heic']['operations']))
