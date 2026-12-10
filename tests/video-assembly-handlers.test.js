@@ -5,11 +5,11 @@ async function main(){
     const start=source.indexOf('function assemblyArgs(){'),end=source.indexOf('function transcodeArgs(){');
     assert.ok(start>=0&&end>start,'missing assembly handlers');
     const part=source.slice(start,end);
-    const ids=['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut','assemblyLutStrength','assemblyLutStrengthValue','assemblyFadeIn','assemblyFadeOut','assemblyAdd','assemblyClips','fileList','assemblyPlan','assemblyRun','assemblyReport'];
+    const ids=['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut','assemblyLutStrength','assemblyLutStrengthValue','assemblyFadeIn','assemblyFadeOut','assemblyAudioFades','assemblyAdd','assemblyClips','fileList','assemblyPlan','assemblyRun','assemblyReport'];
     const elms=Object.fromEntries(ids.map(k=>[k,{value:'',disabled:false,textContent:'',querySelectorAll:()=>[]}]));
     for(const [key,value] of Object.entries({assemblyCodec:'avc',assemblyProfile:'720',assemblyQuality:'2',assemblyLook:'neutral',assemblyLutStrength:'100',assemblyFadeIn:'0',assemblyFadeOut:'0'}))elms[key].value=value;
     const a='a'.repeat(32),b='b'.repeat(32);
-    let calls=[],report={clipCount:2,durationMs:1600,width:640,height:480,estimatedBytes:2097152,reason:'OK',lutSize:0,lutStrength:0,fadeInMs:0,fadeOutMs:0},deferred=null;
+    let calls=[],report={clipCount:2,durationMs:1600,width:640,height:480,estimatedBytes:2097152,reason:'OK',lutSize:0,lutStrength:0,fadeInMs:0,fadeOutMs:0,audioFades:false},deferred=null;
     const api=async(path,args)=>{
         calls.push({path,args});
         if(path==='/api/inbox/assembly-plan')return deferred?await deferred:report;
@@ -25,6 +25,9 @@ async function main(){
     await elms.assemblyRun.onclick();assert.equal(calls.length,1);
     await elms.assemblyPlan.onclick();assert.equal(elms.assemblyRun.disabled,true);
     report={...report,fadeInMs:600};await elms.assemblyPlan.onclick();assert.equal(elms.assemblyRun.disabled,false);
+    elms.assemblyAudioFades.checked=true;elms.assemblyAudioFades.oninput();assert.equal(elms.assemblyRun.disabled,true);
+    await elms.assemblyPlan.onclick();assert.equal(elms.assemblyRun.disabled,true);
+    report={...report,audioFades:true};await elms.assemblyPlan.onclick();assert.equal(elms.assemblyRun.disabled,false);
     state.setBusy(true);assert.equal(elms.assemblyRun.disabled,true);
     await elms.assemblyRun.onclick();assert.equal(exports(),0);state.setBusy(false);
     await elms.assemblyRun.onclick();assert.equal(elms.assemblyRun.disabled,true);assert.equal(exports(),1);

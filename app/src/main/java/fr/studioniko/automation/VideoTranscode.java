@@ -63,26 +63,30 @@ final class VideoTranscode{
     }
     static final class Prepared{
         final VideoPlan plan;final Source source;final String mime;final VideoLook look;final VideoClip clip;
-        final List<File> files;final VideoSequence sequence;final VideoLut lut;final int lutStrength;final VideoFade fade;
+        final List<File> files;final VideoSequence sequence;final VideoLut lut;final int lutStrength;final VideoFade fade;final boolean audioFades;
         private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq){
-            this(p,s,m,l,c,f,seq,null,0,null);
+            this(p,s,m,l,c,f,seq,null,0,null,false);
         }
-        private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq,VideoLut lut,int lutStrength,VideoFade fade){
-            plan=p;source=s;mime=m;look=l;clip=c;files=Collections.unmodifiableList(new ArrayList<>(f));sequence=seq;this.lut=lut;this.lutStrength=lutStrength;this.fade=fade;
+        private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq,VideoLut lut,int lutStrength,VideoFade fade,boolean audioFades){
+            plan=p;source=s;mime=m;look=l;clip=c;files=Collections.unmodifiableList(new ArrayList<>(f));sequence=seq;this.lut=lut;this.lutStrength=lutStrength;this.fade=fade;this.audioFades=audioFades;
         }
         Prepared withLut(VideoLut lut){return withLut(lut,100);}
         Prepared withLut(VideoLut lut,int strength){
             if(lut==null||strength<0||strength>100)throw new IllegalArgumentException("LUT ou intensité invalide");
-            return new Prepared(plan,source,mime,look,clip,files,sequence,lut,strength,fade);
+            return new Prepared(plan,source,mime,look,clip,files,sequence,lut,strength,fade,audioFades);
         }
         Prepared withFade(long inMs,long outMs){
+            return withFade(inMs,outMs,false);
+        }
+        Prepared withFade(long inMs,long outMs,boolean audioFades){
             if(sequence==null)throw new IllegalArgumentException("Fondus : montage séquentiel requis");
             VideoFade f=VideoFade.of(sequence.durationMs,inMs,outMs);
-            return new Prepared(plan,source,mime,look,clip,files,sequence,lut,lutStrength,f.enabled()?f:null);
+            if(audioFades&&(!source.audio||!f.enabled()))throw new IllegalArgumentException("Fondus audio : piste et durée requises");
+            return new Prepared(plan,source,mime,look,clip,files,sequence,lut,lutStrength,f.enabled()?f:null,audioFades);
         }
         JSONObject report()throws Exception{
             JSONObject report=new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
-                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("lutSize",lut==null?0:lut.size).put("lutStrength",lutStrength).put("fadeInMs",fade==null?0:fade.inMs).put("fadeOutMs",fade==null?0:fade.outMs);
+                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("lutSize",lut==null?0:lut.size).put("lutStrength",lutStrength).put("fadeInMs",fade==null?0:fade.inMs).put("fadeOutMs",fade==null?0:fade.outMs).put("audioFades",audioFades);
             if(sequence==null)return report.put("durationMs",clip.durationMs).put("sourceDurationMs",source.duration).put("startMs",clip.startMs).put("endMs",clip.endMs).put("trimmed",clip.trimmed);
             org.json.JSONArray segments=new org.json.JSONArray();
             for(VideoSequence.Segment s:sequence.segments)segments.put(new JSONObject().put("startMs",s.clip.startMs).put("endMs",s.clip.endMs).put("durationMs",s.clip.durationMs));
@@ -195,7 +199,7 @@ final class VideoTranscode{
                         if(useHdr)throw new IllegalArgumentException("Fondu SDR uniquement");
                         return prepared.fade.matrix(timeUs);
                     };
-                    composition.setEffects(new Effects(Collections.emptyList(),Collections.singletonList(fade)));
+                    composition.setEffects(new Effects(prepared.audioFades?Collections.singletonList(new AudioFadeProcessor(prepared.fade)):Collections.emptyList(),Collections.singletonList(fade)));
                 }
                 t.start(composition.build(),target.getAbsolutePath());
             }
@@ -211,6 +215,7 @@ final class VideoTranscode{
             if(error.get()!=null)throw new IOException("Encodeur Android : "+error.get().getMessage(),error.get());
             if(result.get()==null||result.get().videoFrameCount<=0||cancelled.getAsBoolean())throw new IOException("Export incomplet ou annulé");
             if((prepared.sequence!=null||prepared.look!=VideoLook.NEUTRAL||(prepared.lut!=null&&prepared.lutStrength>0))&&result.get().videoEncoderName==null)throw new IOException("Rendu vidéo non effectué : transcodage requis");
+            if(prepared.audioFades&&result.get().audioEncoderName==null)throw new IOException("Rendu audio non effectué");
             if(target.length()<=0||target.length()>OUTPUT_LIMIT)throw new IOException("MP4 de sortie hors limites");
             Source out=new Source(target);
             if(!prepared.mime.equals(out.mime)||out.width!=p.width||out.height!=p.height||out.audio!=s.audio||

@@ -258,6 +258,7 @@ function assemblyArgs(){
     const fadeInMs=readFade('assemblyFadeIn'),fadeOutMs=readFade('assemblyFadeOut');
     if(clips.every(c=>c.startMs!==undefined)&&fadeInMs+fadeOutMs>clips.reduce((n,c)=>n+c.endMs-c.startMs,0))throw Error('Fondus plus longs que le montage.');
     if(fadeInMs||fadeOutMs){args.fadeInMs=fadeInMs;args.fadeOutMs=fadeOutMs;}
+    if($('assemblyAudioFades').checked){if(!fadeInMs&&!fadeOutMs)throw Error('Indiquer une durée de fondu.');args.audioFades=true;}
     return args;
 }
 function refreshAssemblyLuts(){
@@ -274,7 +275,7 @@ function assemblyButtons(){
     $('assemblyPlan').disabled=locked||!key;
     $('assemblyRun').disabled=locked||!key||key!==assemblyPlanKey;
     for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut'])$(id).disabled=locked;
-    for(const id of ['assemblyFadeIn','assemblyFadeOut'])$(id).disabled=locked;
+    for(const id of ['assemblyFadeIn','assemblyFadeOut','assemblyAudioFades'])$(id).disabled=locked;
     $('assemblyLutStrength').disabled=locked||!$('assemblyLut').value;
     $('assemblyLutStrengthValue').textContent=$('assemblyLutStrength').value+' %';
     for(const control of $('assemblyClips').querySelectorAll('[data-assembly-control]'))control.disabled=locked||control.dataset.limit==='true';
@@ -310,7 +311,7 @@ function renderAssembly(){
 $('assemblyAdd').onclick=()=>{const id=$('fileList').value;if(assemblyWorking||fileBusy||aiBusy||assemblyClips.length>=4||!inboxDocs.some(d=>d.id===id))return;assemblyClips.push({id,start:'',end:''});renderAssembly();invalidateAssembly();};
 for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut'])$(id).onchange=()=>invalidateAssembly();
 $('assemblyLutStrength').oninput=()=>invalidateAssembly();
-for(const id of ['assemblyFadeIn','assemblyFadeOut'])$(id).oninput=()=>invalidateAssembly();
+for(const id of ['assemblyFadeIn','assemblyFadeOut','assemblyAudioFades'])$(id).oninput=()=>invalidateAssembly();
 $('assemblyPlan').onclick=async()=>{
     if(assemblyWorking||fileBusy||aiBusy)return;
     let a;try{a=assemblyArgs();}catch(e){invalidateAssembly(e.message);return;}
@@ -320,8 +321,9 @@ $('assemblyPlan').onclick=async()=>{
         if(JSON.stringify(assemblyArgs())!==key)return;
         if(p.clipCount!==a.clips.length||!Number.isSafeInteger(p.durationMs)||p.durationMs<1000||p.durationMs>120000)throw Error('Rapport de montage invalide.');
         if(a.lutId?(!Number.isInteger(p.lutSize)||p.lutSize<2||p.lutSize>33||p.lutStrength!==a.lutStrength):(p.lutSize!==0||p.lutStrength!==0))throw Error('Rapport LUT invalide.');
+        if((p.audioFades!==undefined&&p.audioFades!==Boolean(a.audioFades))||(a.audioFades&&p.audioFades!==true))throw Error('Rapport des fondus audio invalide.');
         if(p.fadeInMs!==(a.fadeInMs||0)||p.fadeOutMs!==(a.fadeOutMs||0)||p.fadeInMs+p.fadeOutMs>p.durationMs)throw Error('Rapport des fondus invalide.');
-        assemblyPlanKey=key;$('assemblyReport').textContent=(p.fadeInMs||p.fadeOutMs?'Fondus '+p.fadeInMs+' / '+p.fadeOutMs+' ms · ':'')+(p.lutSize?'LUT '+p.lutSize+'³ à '+p.lutStrength+' % · ':'')+p.clipCount+' plans · '+p.durationMs+' ms · '+p.width+' × '+p.height+' · '+Math.round(p.estimatedBytes/1048576)+' Mio estimés · '+p.reason;
+        assemblyPlanKey=key;$('assemblyReport').textContent=(p.fadeInMs||p.fadeOutMs?(p.audioFades?'Fondus audio/vidéo ':'Fondus vidéo ')+p.fadeInMs+' / '+p.fadeOutMs+' ms · ':'')+(p.lutSize?'LUT '+p.lutSize+'³ à '+p.lutStrength+' % · ':'')+p.clipCount+' plans · '+p.durationMs+' ms · '+p.width+' × '+p.height+' · '+Math.round(p.estimatedBytes/1048576)+' Mio estimés · '+p.reason;
     }catch(e){$('assemblyReport').textContent=e.message;}finally{assemblyWorking=false;assemblyButtons();}
 };
 $('assemblyRun').onclick=async()=>{

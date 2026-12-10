@@ -124,7 +124,12 @@ public class VideoTranscodeTest{
         try{VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutStrength\":50}");fail("Strength without LUT accepted");}catch(IllegalArgumentException expected){}
         String fadePrefix=valid.substring(0,valid.length()-1);
         VideoAssemblyRequest faded=VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":600,\"fadeOutMs\":0}");
-        assertEquals(600,faded.fadeInMs);assertEquals(0,faded.fadeOutMs);
+        assertEquals(600,faded.fadeInMs);assertEquals(0,faded.fadeOutMs);assertFalse(faded.audioFades);
+        assertTrue(VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":600,\"fadeOutMs\":0,\"audioFades\":true}").audioFades);
+        for(String bad:new String[]{"1","\"true\"","null"}){
+            try{VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":600,\"fadeOutMs\":0,\"audioFades\":"+bad+"}");fail("Invalid audio option accepted");}catch(IllegalArgumentException expected){}
+        }
+        try{VideoAssemblyRequest.parse(fadePrefix+",\"audioFades\":true}");fail("Audio fade without duration");}catch(IllegalArgumentException expected){}
         for(String bad:new String[]{"-1","5001","0.5","\"50\"","true","null"}){
             try{VideoAssemblyRequest.parse(fadePrefix+",\"fadeInMs\":"+bad+",\"fadeOutMs\":0}");fail("Invalid fade accepted");}catch(IllegalArgumentException expected){}
         }
@@ -191,11 +196,11 @@ public class VideoTranscodeTest{
         try{
             byte[] beforeA=Files.readAllBytes(a.toPath()),beforeB=Files.readAllBytes(b.toPath());
             VideoTranscode.Prepared plain=VideoTranscode.prepareAssembly(java.util.Arrays.asList(a,b),new long[]{0,1100},new long[]{800,1900},"avc",480,2,resources(true),VideoLook.NEUTRAL);
-            VideoTranscode.Prepared graded=plain.withFade(600,600);
+            VideoTranscode.Prepared graded=plain.withFade(600,600,true);
             assertEquals(0,plain.report().getLong("fadeInMs"));assertEquals(600,graded.report().getLong("fadeOutMs"));
             try{plain.withFade(900,900);fail("Overlapping fades accepted");}catch(IllegalArgumentException expected){}
             JSONObject report=VideoTranscode.exportAssembly(context,out,graded,()->false);
-            assertEquals(600,report.getLong("fadeInMs"));assertEquals(600,report.getLong("fadeOutMs"));assertTrue(report.getBoolean("audio"));
+            assertTrue(report.getBoolean("audioFades"));assertEquals(600,report.getLong("fadeInMs"));assertEquals(600,report.getLong("fadeOutMs"));assertTrue(report.getBoolean("audio"));
             int start=centerColor(out,0),red=centerColor(out,700000),blue=centerColor(out,900000),end=centerColor(out,1500000);
             assertTrue("opening fades from black",Math.max(android.graphics.Color.red(start),Math.max(android.graphics.Color.green(start),android.graphics.Color.blue(start)))<75);
             assertTrue("middle red scene remains visible",android.graphics.Color.red(red)>160&&android.graphics.Color.blue(red)<80);
@@ -203,6 +208,62 @@ public class VideoTranscodeTest{
             assertTrue("closing fades toward black",android.graphics.Color.blue(end)<android.graphics.Color.blue(blue)*0.7);
             assertArrayEquals(beforeA,Files.readAllBytes(a.toPath()));assertArrayEquals(beforeB,Files.readAllBytes(b.toPath()));
         }finally{a.delete();b.delete();out.delete();}
+    }
+    /** Read only the fixed PCM16 WAV layout produced by StreamAudio, not arbitrary WAV files. */
+    private static final class DecodedPcm{
+        final int rate,channels;final long frames;final byte[] pcm;
+        DecodedPcm(File wav)throws Exception{
+            byte[] data=Files.readAllBytes(wav.toPath());
+            assertTrue("WAV header",data.length>=44);
+            java.nio.ByteBuffer h=java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            assertEquals("RIFF",new String(data,0,4,java.nio.charset.StandardCharsets.US_ASCII));
+            assertEquals("WAVEfmt ",new String(data,8,8,java.nio.charset.StandardCharsets.US_ASCII));
+            assertEquals(16,h.getInt(16));assertEquals(1,h.getShort(20));assertEquals(16,h.getShort(34));
+            assertEquals("data",new String(data,36,4,java.nio.charset.StandardCharsets.US_ASCII));
+            channels=h.getShort(22);rate=h.getInt(24);
+            assertTrue(channels==1||channels==2);assertTrue(rate>=8000&&rate<=96000);
+            assertEquals(channels*2,h.getShort(32));assertEquals(data.length-44,h.getInt(40));
+            assertEquals(0,(data.length-44)%(channels*2));frames=(data.length-44)/(channels*2);
+            pcm=data;
+        }
+        long durationMs(){return frames*1000/rate;}
+        double rms(int startMs,int endMs){
+            long start=(long)startMs*rate/1000,end=(long)endMs*rate/1000;
+            assertTrue("Complete measurement window",start>=0&&end>start&&end<=frames);
+            java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(pcm).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            b.position(44+(int)(start*channels*2));
+            double squares=0;
+            for(long i=start;i<end;i++)for(int c=0;c<channels;c++){double x=b.getShort()/32768.0;squares+=x*x;}
+            return Math.sqrt(squares/((end-start)*channels));
+        }
+    }
+    private static void assertFadeWindow(DecodedPcm reference,DecodedPcm actual,int start,int end,double min,double max){
+        double baseline=reference.rms(start,end);
+        assertTrue("Reference tone must be audible",baseline>0.02);
+        double ratio=actual.rms(start,end)/baseline;
+        assertTrue("Audio RMS ratio "+start+"-"+end+" ms: "+ratio,ratio>=min&&ratio<=max);
+    }
+    @Test public void actualAssemblyDecodedAudioFadeEnvelope()throws Exception{
+        File a=fixture("trim.mp4"),b=fixture("trim.mp4"),plainMp4=temp("mp4"),fadeMp4=temp("mp4"),plainWav=temp("wav"),fadeWav=temp("wav");
+        try{
+            VideoTranscode.Prepared plain=VideoTranscode.prepareAssembly(java.util.Arrays.asList(a,b),new long[]{0,1100},new long[]{800,1900},"avc",480,2,resources(true),VideoLook.NEUTRAL);
+            JSONObject reference=VideoTranscode.exportAssembly(context,plainMp4,plain.withFade(600,600),()->false);
+            JSONObject actual=VideoTranscode.exportAssembly(context,fadeMp4,plain.withFade(600,600,true),()->false);
+            assertFalse(reference.getBoolean("audioFades"));assertTrue(actual.getBoolean("audioFades"));
+            StreamAudio.convert(plainMp4,plainWav,"wav",()->false);
+            StreamAudio.convert(fadeMp4,fadeWav,"wav",()->false);
+            DecodedPcm ref=new DecodedPcm(plainWav),fade=new DecodedPcm(fadeWav);
+            assertEquals(ref.channels,fade.channels);assertEquals(ref.rate,fade.rate);
+            assertTrue("Audio duration preserved",Math.abs(ref.durationMs()-fade.durationMs())<=100);
+            assertTrue("Decoded audio within 100 ms of planned timeline",Math.abs(fade.durationMs()-1600)<=100);
+            assertTrue("Audio/video duration difference",Math.abs(fade.durationMs()-actual.getLong("actualDurationMs"))<=100);
+            assertFadeWindow(ref,fade,80,160,0,0.45);
+            assertFadeWindow(ref,fade,280,360,0.25,0.80);
+            assertFadeWindow(ref,fade,650,750,0.75,1.25);
+            assertFadeWindow(ref,fade,850,950,0.75,1.25);
+            assertFadeWindow(ref,fade,1240,1320,0.25,0.80);
+            assertFadeWindow(ref,fade,1440,1520,0,0.45);
+        }finally{a.delete();b.delete();plainMp4.delete();fadeMp4.delete();plainWav.delete();fadeWav.delete();}
     }
     @Test public void actualHevcToAvc()throws Exception{
         File src=fixture("hevc.mp4"),out=temp("mp4");
