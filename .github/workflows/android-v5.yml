@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC54 Voice Windows qualification Android 13
+name: Code Mode X Pro — RC55 Rights and Signing qualification Android 13
 on:
   push:
-    branches: [android-rc54-voice-windows]
+    branches: [android-rc55-rights-signing]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -16,11 +16,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc54-voice-windows-apk
+  group: android-rc55-rights-signing-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc54-voice-windows'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc55-rights-signing'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -71,6 +71,8 @@ jobs:
           node --check app/src/main/assets/cinema.js
           node tests/cinema.test.js
           node tests/voice-timing.test.js
+          python -m unittest discover -s tools -p test_license_notices.py -v
+          python tools/check_license_notices.py
           c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
           "$RUNNER_TEMP/niko-voice-window-test"
           bash tests/check_java.sh
@@ -219,26 +221,29 @@ jobs:
       - name: Contrôler APK et bibliothèques
         env:
           NIKO_EXPECTED_CERT_SHA256: ${{ vars.NIKO_EXPECTED_CERT_SHA256 }}
+          NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
           NIKO_REQUIRE_STABLE_SIGNING: ${{ vars.NIKO_REQUIRE_STABLE_SIGNING }}
         shell: bash
         run: |
           set -euo pipefail
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
+          python tools/check_license_notices.py --apk "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > /tmp/niko-signature.txt
+          [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest: ' /tmp/niko-signature.txt)" == 1 ]] || { echo 'Un signataire APK unique requis'; exit 1; }
           cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/niko-signature.txt | tr '[:upper:]' '[:lower:]')"
           [[ "$cert" =~ ^[0-9a-f]{64}$ ]]
           if [[ -n "$NIKO_EXPECTED_CERT_SHA256" ]]; then
             expected="$(printf '%s' "$NIKO_EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
             [[ "$expected" =~ ^[0-9a-f]{64}$ && "$cert" == "$expected" ]] || { echo 'Certificat APK inattendu'; exit 1; }
             echo 'Empreinte du certificat APK vérifiée.'
-          elif [[ "$NIKO_REQUIRE_STABLE_SIGNING" == 'true' ]]; then
+          elif [[ "$NIKO_REQUIRE_STABLE_SIGNING" == 'true' || "$NIKO_SIGNING_MODE" == 'clé permanente' ]]; then
             echo 'Empreinte de certificat permanente requise'; exit 1
           else
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='30'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='31'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
