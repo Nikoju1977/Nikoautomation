@@ -178,6 +178,24 @@ public class VideoTranscodeTest{
             assertArrayEquals(original,Files.readAllBytes(src.toPath()));
         }finally{src.delete();out.delete();}
     }
+    @Test public void actualAssemblyOpeningClosingFade()throws Exception{
+        File a=fixture("trim.mp4"),b=fixture("trim.mp4"),out=temp("mp4");
+        try{
+            byte[] beforeA=Files.readAllBytes(a.toPath()),beforeB=Files.readAllBytes(b.toPath());
+            VideoTranscode.Prepared plain=VideoTranscode.prepareAssembly(java.util.Arrays.asList(a,b),new long[]{0,1100},new long[]{800,1900},"avc",480,2,resources(true),VideoLook.NEUTRAL);
+            VideoTranscode.Prepared graded=plain.withFade(600,600);
+            assertEquals(0,plain.report().getLong("fadeInMs"));assertEquals(600,graded.report().getLong("fadeOutMs"));
+            try{plain.withFade(900,900);fail("Overlapping fades accepted");}catch(IllegalArgumentException expected){}
+            JSONObject report=VideoTranscode.exportAssembly(context,out,graded,()->false);
+            assertEquals(600,report.getLong("fadeInMs"));assertEquals(600,report.getLong("fadeOutMs"));assertTrue(report.getBoolean("audio"));
+            int start=centerColor(out,0),red=centerColor(out,700000),blue=centerColor(out,900000),end=centerColor(out,1500000);
+            assertTrue("opening fades from black",Math.max(android.graphics.Color.red(start),Math.max(android.graphics.Color.green(start),android.graphics.Color.blue(start)))<75);
+            assertTrue("middle red scene remains visible",android.graphics.Color.red(red)>160&&android.graphics.Color.blue(red)<80);
+            assertTrue("middle blue scene remains visible",android.graphics.Color.blue(blue)>160&&android.graphics.Color.red(blue)<80);
+            assertTrue("closing fades toward black",android.graphics.Color.blue(end)<android.graphics.Color.blue(blue)*0.7);
+            assertArrayEquals(beforeA,Files.readAllBytes(a.toPath()));assertArrayEquals(beforeB,Files.readAllBytes(b.toPath()));
+        }finally{a.delete();b.delete();out.delete();}
+    }
     @Test public void actualHevcToAvc()throws Exception{
         File src=fixture("hevc.mp4"),out=temp("mp4");
         try{

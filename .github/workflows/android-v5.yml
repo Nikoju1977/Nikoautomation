@@ -97,6 +97,8 @@ jobs:
           java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoLutTest
           javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoLutMix.java tools/VideoLutMixTest.java
           java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoLutMixTest
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoFade.java tools/VideoFadeTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoFadeTest
           bash tests/check_progress.sh
           bash -n tests/android_boot_smoke.sh
       - name: Qualité fonctionnelle navigateur

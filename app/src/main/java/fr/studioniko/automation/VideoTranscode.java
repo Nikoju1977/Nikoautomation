@@ -13,6 +13,7 @@ import androidx.media3.effect.Contrast;
 import androidx.media3.effect.RgbFilter;
 import androidx.media3.effect.RgbAdjustment;
 import androidx.media3.effect.SingleColorLut;
+import androidx.media3.effect.RgbMatrix;
 import androidx.media3.transformer.*;
 import org.json.JSONObject;
 import java.io.*;
@@ -62,21 +63,26 @@ final class VideoTranscode{
     }
     static final class Prepared{
         final VideoPlan plan;final Source source;final String mime;final VideoLook look;final VideoClip clip;
-        final List<File> files;final VideoSequence sequence;final VideoLut lut;final int lutStrength;
+        final List<File> files;final VideoSequence sequence;final VideoLut lut;final int lutStrength;final VideoFade fade;
         private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq){
-            this(p,s,m,l,c,f,seq,null,0);
+            this(p,s,m,l,c,f,seq,null,0,null);
         }
-        private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq,VideoLut lut,int lutStrength){
-            plan=p;source=s;mime=m;look=l;clip=c;files=Collections.unmodifiableList(new ArrayList<>(f));sequence=seq;this.lut=lut;this.lutStrength=lutStrength;
+        private Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c,List<File> f,VideoSequence seq,VideoLut lut,int lutStrength,VideoFade fade){
+            plan=p;source=s;mime=m;look=l;clip=c;files=Collections.unmodifiableList(new ArrayList<>(f));sequence=seq;this.lut=lut;this.lutStrength=lutStrength;this.fade=fade;
         }
         Prepared withLut(VideoLut lut){return withLut(lut,100);}
         Prepared withLut(VideoLut lut,int strength){
             if(lut==null||strength<0||strength>100)throw new IllegalArgumentException("LUT ou intensité invalide");
-            return new Prepared(plan,source,mime,look,clip,files,sequence,lut,strength);
+            return new Prepared(plan,source,mime,look,clip,files,sequence,lut,strength,fade);
+        }
+        Prepared withFade(long inMs,long outMs){
+            if(sequence==null)throw new IllegalArgumentException("Fondus : montage séquentiel requis");
+            VideoFade f=VideoFade.of(sequence.durationMs,inMs,outMs);
+            return new Prepared(plan,source,mime,look,clip,files,sequence,lut,lutStrength,f.enabled()?f:null);
         }
         JSONObject report()throws Exception{
             JSONObject report=new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
-                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("lutSize",lut==null?0:lut.size).put("lutStrength",lutStrength);
+                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("lutSize",lut==null?0:lut.size).put("lutStrength",lutStrength).put("fadeInMs",fade==null?0:fade.inMs).put("fadeOutMs",fade==null?0:fade.outMs);
             if(sequence==null)return report.put("durationMs",clip.durationMs).put("sourceDurationMs",source.duration).put("startMs",clip.startMs).put("endMs",clip.endMs).put("trimmed",clip.trimmed);
             org.json.JSONArray segments=new org.json.JSONArray();
             for(VideoSequence.Segment s:sequence.segments)segments.put(new JSONObject().put("startMs",s.clip.startMs).put("endMs",s.clip.endMs).put("durationMs",s.clip.durationMs));
@@ -181,8 +187,18 @@ final class VideoTranscode{
                 }).build();
             active.set(t);
             if(prepared.sequence==null)t.start(items.get(0),target.getAbsolutePath());
-            else t.start(new Composition.Builder(new EditedMediaItemSequence.Builder(items).build())
-                .setTransmuxVideo(false).setTransmuxAudio(false).build(),target.getAbsolutePath());
+            else{
+                Composition.Builder composition=new Composition.Builder(new EditedMediaItemSequence.Builder(items).build())
+                    .setTransmuxVideo(false).setTransmuxAudio(false);
+                if(prepared.fade!=null){
+                    RgbMatrix fade=(timeUs,useHdr)->{
+                        if(useHdr)throw new IllegalArgumentException("Fondu SDR uniquement");
+                        return prepared.fade.matrix(timeUs);
+                    };
+                    composition.setEffects(new Effects(Collections.emptyList(),Collections.singletonList(fade)));
+                }
+                t.start(composition.build(),target.getAbsolutePath());
+            }
         }catch(Exception e){error.set(e);done.countDown();}});
         boolean completed=false;
         try{
