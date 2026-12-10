@@ -25,7 +25,7 @@ class RegistryTests(unittest.TestCase):
     def test_counts_and_coverage(self):
         r=registry();rows={x['id']:x for x in r['formats']};s=r['summary']
         self.assertEqual(len(rows),len(r['formats']))
-        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(99,74,25,53,26))
+        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(107,82,25,61,18))
         self.assertEqual(set(FORMATS),{k for k,v in rows.items() if any(o['kind']=='create' for o in v['operations'])})
         self.assertTrue(DOCUMENT|DATA <= set(rows))
         self.assertEqual(DATA,{k for k,v in rows.items() if any(o['kind']=='analyze' for o in v['operations'])})
@@ -36,6 +36,8 @@ class RegistryTests(unittest.TestCase):
         for fmt in ('tga','tif','qoi','ico','xbm'):
             self.assertEqual(rows[fmt]['tier'],'operational')
             self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create','convert-in'] if fmt in {'tga','tif','qoi'} else ['create'])
+        for fmt in ('ass','lrc','au','caf','pam','xpm','ics','vcf'):
+            self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create'])
         for fmt in ('ini','toml','plist','gpx','kml','geojson','cube','edl','off','mtl'):
             self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create'])
         for fmt in ('psd','pcx','sgi','dds'):

@@ -2,6 +2,7 @@ import bz2,lzma,csv,gzip,io,json,pathlib,sys,tarfile,unittest,wave,zipfile,xml.e
 ROOT=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'app/src/main/python'))
 from file_factory import create,catalog,NATIVE
 from exchange_writers import FORMATS as EXCHANGE_FORMATS,create as create_exchange
+from media_exchange_writers import FORMATS as MEDIA_EXCHANGE_FORMATS,create as create_media_exchange
 class ExportTests(unittest.TestCase):
     def test_every_local_format(self):
         import mido,openpyxl
@@ -33,6 +34,7 @@ class ExportTests(unittest.TestCase):
                     with Image.open(io.BytesIO(b)) as image:image.load();self.assertEqual(image.size,(json.loads(f['example'])['width'],json.loads(f['example'])['height']))
                 elif key in ('srt','vtt'):
                     self.assertIn('Bonjour Niko',b.decode('utf-8'));self.assertEqual(b.count(b' --> '),2)
+                elif key in MEDIA_EXCHANGE_FORMATS:self.assertEqual(b,create_media_exchange(key,f['example']))
                 elif key in EXCHANGE_FORMATS:self.assertEqual(b,create_exchange(key,f['example']))
                 elif key=='png':
                     with Image.open(io.BytesIO(b)) as image:image.verify()

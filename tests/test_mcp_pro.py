@@ -60,7 +60,7 @@ class MCPProTests(unittest.TestCase):
         with self.assertRaises(ValueError):c.read('https://example.com')
         self.assertEqual(len(c.resources()),2)
         formats=json.loads(c.read('niko://catalog/formats')['contents'][0]['text'])
-        self.assertEqual(formats['summary']['operational'],74)
+        self.assertEqual(formats['summary']['operational'],82)
         self.assertEqual(len(json.loads(c.read('niko://catalog/studios')['contents'][0]['text'])),12)
     def test_stdio(self):
         msgs=[{'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':VERSION,'clientInfo':{'name':'test','version':'1'},'capabilities':{}}},{'jsonrpc':'2.0','method':'notifications/initialized'},{'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':'uppercase','arguments':{'input':'Niko'}}}]
