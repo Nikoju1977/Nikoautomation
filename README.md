@@ -1,6 +1,8 @@
-# NIKOautomation — Code Mode X Pro Mobile
+# NIKOautomation — CODE MODE X PRO
 
-**État actuel : RC42, branche de préparation.** Le runtime est celui de la RC41 (5.11.0-rc41). Voir [matrice d'acceptation et qualification physique](QUALIFICATION_RC42.md), [RC41](RC41_STATUS.md) et [Superpowers RC42](RC42_STATUS.md). Les documents historiques ci-dessous ne décrivent pas l'état actuel et sont conservés pour traçabilité. Pas de release finale ni de validation physique démontrée.
+**STUDIO NIKO DESIGN — Tous droits réservés pour ses contributions originales, dans la mesure des droits détenus.** Les licences, copyrights et obligations des composants tiers restent intégralement applicables. Voir [droits, notices et signature de livraison](RC55_RIGHTS_SIGNING.md).
+
+**État : RC55 en préparation, base RC54 validée sur émulateur Android 13.** Pas de livraison finale ni de preuve de continuité de la signature historique. Ne pas désinstaller l'application installée.
 
 ---
 
