@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC68 Consolidated Video Grading qualification Android 13
+name: Code Mode X Pro — RC69 Consolidated Video Trim qualification Android 13
 on:
   push:
-    branches: [android-rc68-video-grading]
+    branches: [android-rc69-video-trim]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc68-video-grading-apk
+  group: android-rc69-video-trim-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc68-video-grading'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc69-video-trim'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -262,7 +262,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='36'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='37'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
