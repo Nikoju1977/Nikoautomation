@@ -65,6 +65,28 @@ public class VideoTranscodeTest{
             assertArrayEquals(before,Files.readAllBytes(src.toPath()));
         }finally{src.delete();out.delete();}
     }
+    private int centerColor(File file,long atUs)throws Exception{
+        android.media.MediaMetadataRetriever r=new android.media.MediaMetadataRetriever();android.graphics.Bitmap b=null;
+        try{r.setDataSource(file.getAbsolutePath());b=r.getFrameAtTime(atUs,android.media.MediaMetadataRetriever.OPTION_CLOSEST);assertNotNull(b);return b.getPixel(b.getWidth()/2,b.getHeight()/2);}
+        finally{if(b!=null)b.recycle();r.release();}
+    }
+    @Test public void actualTrimSecondScene()throws Exception{
+        File src=fixture("trim.mp4"),out=temp("mp4");
+        try{
+            byte[] before=Files.readAllBytes(src.toPath());
+            int a=centerColor(src,200000),b=centerColor(src,1400000);
+            assertTrue(android.graphics.Color.red(a)>180&&android.graphics.Color.blue(a)<60);
+            assertTrue(android.graphics.Color.blue(b)>180&&android.graphics.Color.red(b)<60);
+            VideoTranscode.Prepared p=VideoTranscode.prepare(src,"avc",480,2,resources(true),VideoLook.NEUTRAL,1100,1900);
+            assertTrue(p.report().getBoolean("trimmed"));assertEquals(800,p.report().getLong("durationMs"));
+            JSONObject report=VideoTranscode.export(context,src,out,p,()->false);
+            assertTrue(report.getBoolean("audio"));assertTrue(Math.abs(report.getLong("actualDurationMs")-800)<=200);
+            int color=centerColor(out,200000);
+            assertTrue("second scene must be blue",android.graphics.Color.blue(color)>180&&android.graphics.Color.red(color)<60);
+            assertArrayEquals(before,Files.readAllBytes(src.toPath()));
+            try{VideoTranscode.prepare(src,"avc",480,2,resources(true),VideoLook.NEUTRAL,1900,1100);fail("Invalid range accepted");}catch(IllegalArgumentException expected){}
+        }finally{src.delete();out.delete();}
+    }
     @Test public void actualHevcToAvc()throws Exception{
         File src=fixture("hevc.mp4"),out=temp("mp4");
         try{

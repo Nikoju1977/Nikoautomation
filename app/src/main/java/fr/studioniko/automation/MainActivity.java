@@ -416,12 +416,12 @@ public class MainActivity extends Activity {
             runOnUiThread(()->chooseDestination(result,"niko-mesh."+to,mime,true));
         }catch(Exception e){if(f!=null)f.delete();filesMessage="Conversion 3D échouée : "+e.getMessage();filesBusy=false;}});
     }
-    private void transcodeVideo(java.io.File source,String codec,int profile,int quality,VideoLook look){
+    private void transcodeVideo(java.io.File source,String codec,int profile,int quality,VideoLook look,long startMs,long endMs){
         if(destroyed||filesBusy||filePickerOpen||ai.busy()){filesMessage="Une opération est déjà active";return;}
         ResourceGuard resources=new ResourceGuard(this);
         filesBusy=true;filesMessage="Planification adaptative du transcodage";
         init.execute(()->{java.io.File f=null;try{
-            VideoTranscode.Prepared prepared=VideoTranscode.prepare(source,codec,profile,quality,resources.snapshot(0),look);
+            VideoTranscode.Prepared prepared=VideoTranscode.prepare(source,codec,profile,quality,resources.snapshot(0),look,startMs,endMs);
             filesMessage="Transcodage "+prepared.plan.width+"×"+prepared.plan.height+" · "+prepared.plan.reason;
             f=java.io.File.createTempFile("niko-transcode-",".mp4",getCacheDir());
             JSONObject report=VideoTranscode.export(this,source,f,prepared,()->{try{return destroyed||resources.snapshot(0).getInt("threads")<1;}catch(Exception e){return true;}});
@@ -639,7 +639,7 @@ public class MainActivity extends Activity {
                     if(inbox==null)throw new IllegalStateException("Dépôt indisponible");
                     if(ai.busy()||filesBusy)return new JSONObject().put("status",409).put("value",new JSONObject().put("error","Opération incompatible en cours")).toString();
                     JSONObject args=new JSONObject(body);String codec=args.getString("codec");int profile=args.getInt("profile"),quality=args.getInt("quality");
-                    if(args.length()!=(args.has("look")?5:4)||!(args.opt("profile") instanceof Number)||!(args.opt("quality") instanceof Number)||args.getDouble("profile")!=profile||args.getDouble("quality")!=quality||!(profile==480||profile==720||profile==1080)||quality<1||quality>3||!("avc".equals(codec)||"hevc".equals(codec)))throw new IllegalArgumentException("Paramètres transcodage invalides");
+                    if(args.length()!=4+(args.has("look")?1:0)+(args.has("startMs")?1:0)+(args.has("endMs")?1:0)||!(args.opt("profile") instanceof Number)||!(args.opt("quality") instanceof Number)||args.getDouble("profile")!=profile||args.getDouble("quality")!=quality||!(profile==480||profile==720||profile==1080)||quality<1||quality>3||!("avc".equals(codec)||"hevc".equals(codec)))throw new IllegalArgumentException("Paramètres transcodage invalides");
                     java.io.File source=inbox.payload(args.getString("id"));
                     VideoLook look=VideoLook.NEUTRAL;
                     if(args.has("look")){
@@ -647,11 +647,15 @@ public class MainActivity extends Activity {
                         look=VideoLook.parse(args.getString("look"));
                     }
                     final VideoLook selectedLook=look;
+                    if(args.has("startMs")!=args.has("endMs"))throw new IllegalArgumentException("Début et fin requis ensemble");
+                    final long startMs=args.has("startMs")?args.getLong("startMs"):-1;
+                    final long endMs=args.has("endMs")?args.getLong("endMs"):-1;
+                    if(args.has("startMs")&&(!(args.opt("startMs") instanceof Number)||!(args.opt("endMs") instanceof Number)||args.getDouble("startMs")!=startMs||args.getDouble("endMs")!=endMs||startMs<0||endMs>120000||endMs<=startMs||endMs-startMs<500))throw new IllegalArgumentException("Plage de découpage invalide");
                     if(path.equals("/api/inbox/video-plan")){
-                        JSONObject report=VideoTranscode.prepare(source,codec,profile,quality,new ResourceGuard(MainActivity.this).snapshot(0),selectedLook).report();
+                        JSONObject report=VideoTranscode.prepare(source,codec,profile,quality,new ResourceGuard(MainActivity.this).snapshot(0),selectedLook,startMs,endMs).report();
                         return new JSONObject().put("status",200).put("value",report).toString();
                     }
-                    runOnUiThread(()->transcodeVideo(source,codec,profile,quality,selectedLook));
+                    runOnUiThread(()->transcodeVideo(source,codec,profile,quality,selectedLook,startMs,endMs));
                     return new JSONObject().put("status",200).put("value",new JSONObject().put("requested",true)).toString();
                 }
                 if(path.equals("/api/inbox/process-video")){

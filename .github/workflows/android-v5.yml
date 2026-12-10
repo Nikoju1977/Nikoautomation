@@ -88,6 +88,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/niko-video-look"
           javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoLook.java tools/VideoLookTest.java
           java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoLookTest
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoClip.java tools/VideoClipTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoClipTest
           bash tests/check_progress.sh
           bash -n tests/android_boot_smoke.sh
       - name: Qualité fonctionnelle navigateur
@@ -144,6 +146,7 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/avc.mkv
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -c:v libx265 -threads 1 -pix_fmt yuv420p -x265-params 'pools=1:frame-threads=1:bframes=0:keyint=10' -tag:v hvc1 app/src/androidTest/assets/video-pro/hevc.mp4
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=960x720:rate=10:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/resize.mp4
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=red:size=960x720:r=10:d=1' -f lavfi -i 'color=c=blue:size=960x720:r=10:d=1' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0[v]' -map '[v]' -map 2:a -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/trim.mp4
       - name: Générer les graphes ONNX embarqués
         run: |
           python tools/generate_neural_probe.py

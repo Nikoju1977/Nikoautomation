@@ -60,29 +60,33 @@ final class VideoTranscode{
         }
     }
     static final class Prepared{
-        final VideoPlan plan;final Source source;final String mime;final VideoLook look;
-        Prepared(VideoPlan p,Source s,String m,VideoLook l){plan=p;source=s;mime=m;look=l;}
+        final VideoPlan plan;final Source source;final String mime;final VideoLook look;final VideoClip clip;
+        Prepared(VideoPlan p,Source s,String m,VideoLook l,VideoClip c){plan=p;source=s;mime=m;look=l;clip=c;}
         JSONObject report()throws Exception{
             return new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
-                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("durationMs",source.duration);
+                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("durationMs",clip.durationMs).put("sourceDurationMs",source.duration).put("startMs",clip.startMs).put("endMs",clip.endMs).put("trimmed",clip.trimmed);
         }
     }
     static Prepared prepare(File source,String format,int profile,int quality,JSONObject resources)throws Exception{
         return prepare(source,format,profile,quality,resources,VideoLook.NEUTRAL);
     }
     static Prepared prepare(File source,String format,int profile,int quality,JSONObject resources,VideoLook look)throws Exception{
+        return prepare(source,format,profile,quality,resources,look,-1,-1);
+    }
+    static Prepared prepare(File source,String format,int profile,int quality,JSONObject resources,VideoLook look,long startMs,long endMs)throws Exception{
         if(look==null)throw new IllegalArgumentException("Look vidéo absent");
         if(Build.VERSION.SDK_INT<28)throw new IOException("Android 9 minimum");
         if(!"avc".equals(format)&&!"hevc".equals(format))throw new IllegalArgumentException("Codec vidéo invalide");
         if(source.length()<=0||source.length()>INPUT_LIMIT)throw new IOException("Source limitée à 64 Mio");
         Source s=new Source(source);
-        VideoPlan p=VideoPlan.compute(s.width,s.height,s.duration,profile,quality,resources.getLong("availableMiB"),resources.getInt("threads"),resources.getInt("thermal"),resources.getBoolean("powerSave"));
+        VideoClip clip=VideoClip.of(s.duration,startMs,endMs);
+        VideoPlan p=VideoPlan.compute(s.width,s.height,clip.durationMs,profile,quality,resources.getLong("availableMiB"),resources.getInt("threads"),resources.getInt("thermal"),resources.getBoolean("powerSave"));
         String mime="avc".equals(format)?"video/avc":"video/hevc";
         // Transformer uses landscape encoding with rotation metadata for portrait sources.
         MediaFormat check=MediaFormat.createVideoFormat(mime,Math.max(p.width,p.height),Math.min(p.width,p.height));
         check.setInteger(MediaFormat.KEY_BIT_RATE,p.bitrate);check.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         if(new MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(check)==null)throw new IOException("Encodeur "+format+" indisponible pour le profil calculé");
-        return new Prepared(p,s,mime,look);
+        return new Prepared(p,s,mime,look,clip);
     }
     static JSONObject export(Context context,File source,File target,Prepared prepared,BooleanSupplier cancelled)throws Exception{
         if(source.getCanonicalFile().equals(target.getCanonicalFile()))throw new IOException("Original protégé");
@@ -104,7 +108,10 @@ final class VideoTranscode{
             if(look.brightness!=0f)filters.add(new Brightness(look.brightness));
             if(look.contrast!=0f)filters.add(new Contrast(look.contrast));
             Effects effects=new Effects(Collections.emptyList(),filters);
-            EditedMediaItem item=new EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(source))).setEffects(effects).build();
+            MediaItem.Builder media=new MediaItem.Builder().setUri(Uri.fromFile(source));
+            if(prepared.clip.trimmed)media.setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(prepared.clip.startMs).setEndPositionMs(prepared.clip.endMs).setStartsAtKeyFrame(false).build());
+            EditedMediaItem item=new EditedMediaItem.Builder(media.build()).setEffects(effects).build();
             Transformer t=new Transformer.Builder(context.getApplicationContext()).setLooper(thread.getLooper()).setEncoderFactory(encoders)
                 .setVideoMimeType(prepared.mime).setAudioMimeType("audio/mp4a-latm")
                 .addListener(new Transformer.Listener(){
@@ -127,7 +134,7 @@ final class VideoTranscode{
             if(target.length()<=0||target.length()>OUTPUT_LIMIT)throw new IOException("MP4 de sortie hors limites");
             Source out=new Source(target);
             if(!prepared.mime.equals(out.mime)||out.width!=p.width||out.height!=p.height||out.audio!=s.audio||
-                Math.abs(out.duration-s.duration)>Math.max(500,Math.min(1000,s.duration/10)))throw new IOException("Contrôle du format, dimensions, durée ou piste audio échoué");
+                !prepared.clip.acceptsDuration(out.duration))throw new IOException("Contrôle du format, dimensions, durée ou piste audio échoué");
             if(s.audio&&out.audioChannels!=s.audioChannels)throw new IOException("Nombre de canaux audio modifié");
             JSONObject report=prepared.report().put("encoder",result.get().videoEncoderName==null?"remux":result.get().videoEncoderName)
                 .put("actualBytes",target.length()).put("actualVideoBitrate",result.get().averageVideoBitrate).put("actualDurationMs",out.duration);
