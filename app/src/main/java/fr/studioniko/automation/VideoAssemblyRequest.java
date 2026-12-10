@@ -14,11 +14,12 @@ final class VideoAssemblyRequest {
     final int profile,quality;
     final VideoLook look;
     final String lutId;
+    final int lutStrength;
     private final String[] ids;
     private final long[] starts,ends;
-    private VideoAssemblyRequest(String codec,int profile,int quality,VideoLook look,String[] ids,long[] starts,long[] ends,String lutId){
+    private VideoAssemblyRequest(String codec,int profile,int quality,VideoLook look,String[] ids,long[] starts,long[] ends,String lutId,int lutStrength){
         this.codec=codec;this.profile=profile;this.quality=quality;this.look=look;
-        this.ids=ids;this.starts=starts;this.ends=ends;this.lutId=lutId;
+        this.ids=ids;this.starts=starts;this.ends=ends;this.lutId=lutId;this.lutStrength=lutStrength;
     }
     private static String string(JSONObject o,String key){
         Object v=o.opt(key);if(!(v instanceof String))throw new IllegalArgumentException("Texte requis : "+key);
@@ -35,9 +36,12 @@ final class VideoAssemblyRequest {
         if(raw==null||raw.length()>4096)throw new IllegalArgumentException("Requête de montage trop longue");
         try{
             JSONObject o=new JSONObject(raw);
-            if(o.length()!=(o.has("lutId")?6:5))throw new IllegalArgumentException("Options de montage invalides");
+            if(o.length()!=5+(o.has("lutId")?1:0)+(o.has("lutStrength")?1:0))throw new IllegalArgumentException("Options de montage invalides");
             String lutId=o.has("lutId")?string(o,"lutId"):null;
             if(lutId!=null&&!lutId.matches("[a-f0-9]{32}"))throw new IllegalArgumentException("Identifiant LUT invalide");
+            if(o.has("lutStrength")&&lutId==null)throw new IllegalArgumentException("Intensité sans LUT");
+            int lutStrength=lutId==null?0:o.has("lutStrength")?(int)integer(o,"lutStrength"):100;
+            if(lutStrength>100)throw new IllegalArgumentException("Intensité LUT limitée à 100 %");
             String codec=string(o,"codec");
             int profile=(int)integer(o,"profile"),quality=(int)integer(o,"quality");
             if(!("avc".equals(codec)||"hevc".equals(codec))||!(profile==480||profile==720||profile==1080)||quality<1||quality>3)
@@ -57,7 +61,7 @@ final class VideoAssemblyRequest {
                     if(ends[i]-starts[i]<500)throw new IllegalArgumentException("Plan : 500 ms minimum");
                 }
             }
-            return new VideoAssemblyRequest(codec,profile,quality,look,ids,starts,ends,lutId);
+            return new VideoAssemblyRequest(codec,profile,quality,look,ids,starts,ends,lutId,lutStrength);
         }catch(JSONException e){throw new IllegalArgumentException("JSON de montage invalide",e);}
     }
     int size(){return ids.length;}
@@ -70,6 +74,6 @@ final class VideoAssemblyRequest {
     VideoTranscode.Prepared prepare(FileInbox inbox,JSONObject resources)throws Exception{
         VideoLut lut=lutId==null?null:VideoLut.read(inbox.payload(lutId));
         VideoTranscode.Prepared prepared=VideoTranscode.prepareAssembly(resolve(inbox),starts.clone(),ends.clone(),codec,profile,quality,resources,look);
-        return lut==null?prepared:prepared.withLut(lut);
+        return lut==null?prepared:prepared.withLut(lut,lutStrength);
     }
 }

@@ -246,7 +246,9 @@ function assemblyArgs(){
     const lutId=$('assemblyLut').value;
     if(lutId){
         if(!/^[a-f0-9]{32}$/.test(lutId)||!inboxDocs.some(d=>d.id===lutId&&typeof d.name==='string'&&d.name.toLowerCase().endsWith('.cube'))||clips.some(c=>c.id===lutId))throw Error('LUT indisponible ou incompatible.');
-        args.lutId=lutId;
+        const raw=$('assemblyLutStrength').value;
+        if(!/^\d+$/.test(raw)||!Number.isInteger(Number(raw))||Number(raw)<0||Number(raw)>100)throw Error('Intensité LUT invalide.');
+        args.lutId=lutId;args.lutStrength=Number(raw);
     }
     return args;
 }
@@ -264,6 +266,8 @@ function assemblyButtons(){
     $('assemblyPlan').disabled=locked||!key;
     $('assemblyRun').disabled=locked||!key||key!==assemblyPlanKey;
     for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut'])$(id).disabled=locked;
+    $('assemblyLutStrength').disabled=locked||!$('assemblyLut').value;
+    $('assemblyLutStrengthValue').textContent=$('assemblyLutStrength').value+' %';
     for(const control of $('assemblyClips').querySelectorAll('[data-assembly-control]'))control.disabled=locked||control.dataset.limit==='true';
 }
 function invalidateAssembly(message='Montage modifié : vérifier le plan.'){
@@ -296,6 +300,7 @@ function renderAssembly(){
 }
 $('assemblyAdd').onclick=()=>{const id=$('fileList').value;if(assemblyWorking||fileBusy||aiBusy||assemblyClips.length>=4||!inboxDocs.some(d=>d.id===id))return;assemblyClips.push({id,start:'',end:''});renderAssembly();invalidateAssembly();};
 for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut'])$(id).onchange=()=>invalidateAssembly();
+$('assemblyLutStrength').oninput=()=>invalidateAssembly();
 $('assemblyPlan').onclick=async()=>{
     if(assemblyWorking||fileBusy||aiBusy)return;
     let a;try{a=assemblyArgs();}catch(e){invalidateAssembly(e.message);return;}
@@ -304,8 +309,8 @@ $('assemblyPlan').onclick=async()=>{
         const p=await api('/api/inbox/assembly-plan',a);
         if(JSON.stringify(assemblyArgs())!==key)return;
         if(p.clipCount!==a.clips.length||!Number.isSafeInteger(p.durationMs)||p.durationMs<1000||p.durationMs>120000)throw Error('Rapport de montage invalide.');
-        if(a.lutId?(!Number.isInteger(p.lutSize)||p.lutSize<2||p.lutSize>33):p.lutSize!==0)throw Error('Rapport LUT invalide.');
-        assemblyPlanKey=key;$('assemblyReport').textContent=(p.lutSize?'LUT '+p.lutSize+'³ · ':'')+p.clipCount+' plans · '+p.durationMs+' ms · '+p.width+' × '+p.height+' · '+Math.round(p.estimatedBytes/1048576)+' Mio estimés · '+p.reason;
+        if(a.lutId?(!Number.isInteger(p.lutSize)||p.lutSize<2||p.lutSize>33||p.lutStrength!==a.lutStrength):(p.lutSize!==0||p.lutStrength!==0))throw Error('Rapport LUT invalide.');
+        assemblyPlanKey=key;$('assemblyReport').textContent=(p.lutSize?'LUT '+p.lutSize+'³ à '+p.lutStrength+' % · ':'')+p.clipCount+' plans · '+p.durationMs+' ms · '+p.width+' × '+p.height+' · '+Math.round(p.estimatedBytes/1048576)+' Mio estimés · '+p.reason;
     }catch(e){$('assemblyReport').textContent=e.message;}finally{assemblyWorking=false;assemblyButtons();}
 };
 $('assemblyRun').onclick=async()=>{

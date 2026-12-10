@@ -111,10 +111,17 @@ public class VideoTranscodeTest{
         String prefix="{\"codec\":\"avc\",\"profile\":480,\"quality\":2,\"look\":\"neutral\",\"clips\":";
         VideoAssemblyRequest req=VideoAssemblyRequest.parse(prefix+"["+clip+","+cut+"]}");
         assertEquals(2,req.size());assertEquals("avc",req.codec);assertEquals(480,req.profile);
-        assertEquals(VideoLook.NEUTRAL,req.look);assertNull(req.lutId);
+        assertEquals(VideoLook.NEUTRAL,req.look);assertNull(req.lutId);assertEquals(0,req.lutStrength);
         String lut="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
         String valid=prefix+"["+clip+","+cut+"]}";
         assertEquals(lut,VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutId\":\""+lut+"\"}").lutId);
+        String withLut=valid.substring(0,valid.length()-1)+",\"lutId\":\""+lut+"\"";
+        assertEquals(100,VideoAssemblyRequest.parse(withLut+"}").lutStrength);
+        for(int p:new int[]{0,50,100})assertEquals(p,VideoAssemblyRequest.parse(withLut+",\"lutStrength\":"+p+"}").lutStrength);
+        for(String bad:new String[]{"-1","101","0.5","\"50\"","true","null"}){
+            try{VideoAssemblyRequest.parse(withLut+",\"lutStrength\":"+bad+"}");fail("Invalid LUT strength accepted");}catch(IllegalArgumentException expected){}
+        }
+        try{VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutStrength\":50}");fail("Strength without LUT accepted");}catch(IllegalArgumentException expected){}
         for(String bad:new String[]{"../outside",id,""}){
             try{VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutId\":\""+bad+"\"}");fail("Invalid LUT ID accepted");}catch(IllegalArgumentException expected){}
         }
@@ -150,6 +157,24 @@ public class VideoTranscodeTest{
             int blue=centerColor(out,200000),red=centerColor(out,1400000);
             assertTrue("red source becomes blue",android.graphics.Color.blue(blue)>180&&android.graphics.Color.red(blue)<60);
             assertTrue("blue source becomes red",android.graphics.Color.red(red)>180&&android.graphics.Color.blue(red)<60);
+            assertArrayEquals(original,Files.readAllBytes(src.toPath()));
+        }finally{src.delete();out.delete();}
+    }
+    @Test public void actualCubeHalfMix()throws Exception{
+        File src=fixture("trim.mp4"),out=temp("mp4");
+        try{
+            byte[] original=Files.readAllBytes(src.toPath());
+            StringBuilder cube=new StringBuilder("LUT_3D_SIZE 2\n");
+            for(int b=0;b<2;b++)for(int g=0;g<2;g++)for(int r=0;r<2;r++)cube.append(b).append(' ').append(g).append(' ').append(r).append('\n');
+            VideoLut lut=VideoLut.parse(cube.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            VideoTranscode.Prepared plain=VideoTranscode.prepare(src,"avc",480,2,resources(true),VideoLook.NEUTRAL);
+            assertEquals(0,plain.report().getInt("lutStrength"));
+            assertEquals(0,plain.withLut(lut,0).report().getInt("lutStrength"));
+            assertEquals(100,plain.withLut(lut).report().getInt("lutStrength"));
+            JSONObject report=VideoTranscode.export(context,src,out,plain.withLut(lut,50),()->false);
+            assertEquals(50,report.getInt("lutStrength"));assertNotEquals("remux",report.getString("encoder"));
+            int pixel=centerColor(out,200000),r=android.graphics.Color.red(pixel),g=android.graphics.Color.green(pixel),b=android.graphics.Color.blue(pixel);
+            assertTrue("50 percent LUT should mix red and blue",r>80&&b>80&&Math.abs(r-b)<45&&g<70);
             assertArrayEquals(original,Files.readAllBytes(src.toPath()));
         }finally{src.delete();out.delete();}
     }
