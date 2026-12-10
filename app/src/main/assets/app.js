@@ -147,7 +147,7 @@ let voiceCaptionReady=false;
 let proCatalog=[],proReport=null,proInputSnapshot=null;
 function fileButtons(){assemblyButtons();voiceCaptionButtons();const subtitleReady=!!activeDocument&&activeDocument.id===$('fileList').value&&activeDocument.format===$('documentFormat').value&&activeDocument.extraction==='subtitle-cues'&&!activeDocument.truncated;$('subtitleTools').hidden=!subtitleReady;$('subtitlePrepare').disabled=!subtitleReady||fileBusy||aiBusy;$('voiceStart').disabled=aiBusy||fileBusy||!$('voiceModel').value||!$('fileList').value;registryActions();proButtons();mcpProButtons();recoveryButtons();const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('filePick').disabled=fileBusy||aiBusy;$('backupExport').disabled=fileBusy||aiBusy;$('backupVerify').disabled=fileBusy||aiBusy;$('fileRead').disabled=!doc||fileBusy;$('fileInspect').disabled=!doc||fileBusy||aiBusy;$('audioConvert').disabled=!doc||fileBusy||aiBusy;$('streamConvert').disabled=!doc||fileBusy||aiBusy;$('imageConvert').disabled=!doc||fileBusy||aiBusy;$('videoProcess').disabled=!doc||fileBusy||aiBusy;$('transcodePlan').disabled=!doc||fileBusy||aiBusy;$('transcodeRun').disabled=!doc||fileBusy||aiBusy;$('meshConvert').disabled=!doc||fileBusy||aiBusy;$('meshPreview').disabled=!doc||fileBusy||aiBusy;$('neuralTest').disabled=fileBusy||aiBusy;$('depthRun').disabled=!doc||fileBusy||aiBusy;$('reliefRun').disabled=!doc||fileBusy||aiBusy;$('reliefPreview').disabled=!doc||fileBusy||aiBusy;$('materialRun').disabled=!doc||fileBusy||aiBusy;$('documentExtract').disabled=!doc||fileBusy||aiBusy;$('documentRead').disabled=!doc||fileBusy||aiBusy;$('documentToSkill').disabled=!activeDocument||activeDocument.id!==$('fileList').value||fileBusy||aiBusy;$('documentToExport').disabled=$('documentToSkill').disabled;$('materialPreview').disabled=!doc||fileBusy||aiBusy;$('meshOptimize').disabled=!doc||fileBusy||aiBusy;$('fileExport').disabled=!doc||fileBusy||aiBusy;$('exportCreate').disabled=fileBusy||aiBusy||!$('exportFormat').value;$('fileToSkill').disabled=loadedFileText===null;}
 function showFile(){if(activeDocument&&activeDocument.id!==$('fileList').value){activeDocument=null;$('documentReport').textContent='';$('documentReport').hidden=true;}const doc=inboxDocs.find(x=>x.id===$('fileList').value);$('fileDetails').textContent=doc?`${doc.name} · ${doc.bytes} octets · SHA-256 ${doc.sha256}`:'';fileButtons();}
-async function loadFiles(){try{const docs=await api('/api/inbox/list'),previous=$('fileList').value;inboxDocs=docs;const retained=assemblyClips.filter(c=>docs.some(d=>d.id===c.id));if(retained.length!==assemblyClips.length){assemblyClips=retained;assemblyPlanKey='';renderAssembly();$('assemblyReport').textContent='Source indisponible : montage à revérifier.';}const vp=$('voiceModel').value;$('voiceModel').replaceChildren();const vb=el('option','Choisir le modèle Tiny Q5_1');vb.value='';$('voiceModel').append(vb);for(const d of docs){if(d.name.toLowerCase().endsWith('.bin')){const v=el('option',d.name);v.value=d.id;$('voiceModel').append(v);}}if(docs.some(d=>d.id===vp))$('voiceModel').value=vp;$('fileList').replaceChildren();const blank=el('option','Choisir un fichier');blank.value='';$('fileList').append(blank);for(const d of docs){const opt=el('option',d.name);opt.value=d.id;$('fileList').append(opt);}if(docs.some(x=>x.id===previous))$('fileList').value=previous;showFile();}catch(e){$('fileStatus').textContent=e.message;}}
+async function loadFiles(){try{const docs=await api('/api/inbox/list'),previous=$('fileList').value;inboxDocs=docs;refreshAssemblyLuts();const retained=assemblyClips.filter(c=>docs.some(d=>d.id===c.id));if(retained.length!==assemblyClips.length){assemblyClips=retained;assemblyPlanKey='';renderAssembly();$('assemblyReport').textContent='Source indisponible : montage à revérifier.';}const vp=$('voiceModel').value;$('voiceModel').replaceChildren();const vb=el('option','Choisir le modèle Tiny Q5_1');vb.value='';$('voiceModel').append(vb);for(const d of docs){if(d.name.toLowerCase().endsWith('.bin')){const v=el('option',d.name);v.value=d.id;$('voiceModel').append(v);}}if(docs.some(d=>d.id===vp))$('voiceModel').value=vp;$('fileList').replaceChildren();const blank=el('option','Choisir un fichier');blank.value='';$('fileList').append(blank);for(const d of docs){const opt=el('option',d.name);opt.value=d.id;$('fileList').append(opt);}if(docs.some(x=>x.id===previous))$('fileList').value=previous;showFile();}catch(e){$('fileStatus').textContent=e.message;}}
 async function pollFiles(){if(filePollBusy)return;filePollBusy=true;try{const status=await api('/api/inbox/status');const was=fileBusy;fileBusy=status.busy===true;if(status.message)$('fileStatus').textContent=status.message;if(!fileBusy&&(was||status.message!==lastFileMessage))await loadFiles();lastFileMessage=status.message;fileButtons();}catch(e){/* Desktop mocked bridges may not implement the inbox. */}finally{filePollBusy=false;}}
 $('fileList').onchange=()=>{$('fileInspectResult').textContent='';$('transcodeReport').textContent='';$('transcodeStart').value='';$('transcodeEnd').value='';loadedFileText=null;$('fileText').hidden=true;showFile();};
 $('fileRefresh').onclick=loadFiles;
@@ -242,7 +242,20 @@ function assemblyArgs(){
         if(!Number.isSafeInteger(startMs)||!Number.isSafeInteger(endMs)||startMs<0||endMs>120000||endMs-startMs<500)throw Error('Plage invalide : 500 ms minimum, 120 s maximum.');
         return {id:c.id,startMs,endMs};
     });
-    return {clips,codec:$('assemblyCodec').value,profile:Number($('assemblyProfile').value),quality:Number($('assemblyQuality').value),look:$('assemblyLook').value};
+    const args={clips,codec:$('assemblyCodec').value,profile:Number($('assemblyProfile').value),quality:Number($('assemblyQuality').value),look:$('assemblyLook').value};
+    const lutId=$('assemblyLut').value;
+    if(lutId){
+        if(!/^[a-f0-9]{32}$/.test(lutId)||!inboxDocs.some(d=>d.id===lutId&&typeof d.name==='string'&&d.name.toLowerCase().endsWith('.cube'))||clips.some(c=>c.id===lutId))throw Error('LUT indisponible ou incompatible.');
+        args.lutId=lutId;
+    }
+    return args;
+}
+function refreshAssemblyLuts(){
+    const select=$('assemblyLut'),previous=select.value;
+    select.replaceChildren();const blank=el('option','Aucune LUT');blank.value='';select.append(blank);
+    for(const d of inboxDocs)if(typeof d.name==='string'&&d.name.toLowerCase().endsWith('.cube')){const opt=el('option',d.name);opt.value=d.id;select.append(opt);}
+    if(previous&&Array.from(select.options).some(o=>o.value===previous))select.value=previous;
+    else if(previous){assemblyPlanKey='';$('assemblyReport').textContent='LUT indisponible : sélectionner de nouveau et vérifier.';}
 }
 function assemblyButtons(){
     const locked=assemblyWorking||fileBusy||aiBusy;
@@ -250,7 +263,7 @@ function assemblyButtons(){
     let key='';try{key=JSON.stringify(assemblyArgs());}catch(e){}
     $('assemblyPlan').disabled=locked||!key;
     $('assemblyRun').disabled=locked||!key||key!==assemblyPlanKey;
-    for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook'])$(id).disabled=locked;
+    for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut'])$(id).disabled=locked;
     for(const control of $('assemblyClips').querySelectorAll('[data-assembly-control]'))control.disabled=locked||control.dataset.limit==='true';
 }
 function invalidateAssembly(message='Montage modifié : vérifier le plan.'){
@@ -282,7 +295,7 @@ function renderAssembly(){
     assemblyButtons();
 }
 $('assemblyAdd').onclick=()=>{const id=$('fileList').value;if(assemblyWorking||fileBusy||aiBusy||assemblyClips.length>=4||!inboxDocs.some(d=>d.id===id))return;assemblyClips.push({id,start:'',end:''});renderAssembly();invalidateAssembly();};
-for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook'])$(id).onchange=()=>invalidateAssembly();
+for(const id of ['assemblyCodec','assemblyProfile','assemblyQuality','assemblyLook','assemblyLut'])$(id).onchange=()=>invalidateAssembly();
 $('assemblyPlan').onclick=async()=>{
     if(assemblyWorking||fileBusy||aiBusy)return;
     let a;try{a=assemblyArgs();}catch(e){invalidateAssembly(e.message);return;}
@@ -291,7 +304,8 @@ $('assemblyPlan').onclick=async()=>{
         const p=await api('/api/inbox/assembly-plan',a);
         if(JSON.stringify(assemblyArgs())!==key)return;
         if(p.clipCount!==a.clips.length||!Number.isSafeInteger(p.durationMs)||p.durationMs<1000||p.durationMs>120000)throw Error('Rapport de montage invalide.');
-        assemblyPlanKey=key;$('assemblyReport').textContent=p.clipCount+' plans · '+p.durationMs+' ms · '+p.width+' × '+p.height+' · '+Math.round(p.estimatedBytes/1048576)+' Mio estimés · '+p.reason;
+        if(a.lutId?(!Number.isInteger(p.lutSize)||p.lutSize<2||p.lutSize>33):p.lutSize!==0)throw Error('Rapport LUT invalide.');
+        assemblyPlanKey=key;$('assemblyReport').textContent=(p.lutSize?'LUT '+p.lutSize+'³ · ':'')+p.clipCount+' plans · '+p.durationMs+' ms · '+p.width+' × '+p.height+' · '+Math.round(p.estimatedBytes/1048576)+' Mio estimés · '+p.reason;
     }catch(e){$('assemblyReport').textContent=e.message;}finally{assemblyWorking=false;assemblyButtons();}
 };
 $('assemblyRun').onclick=async()=>{

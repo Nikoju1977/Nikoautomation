@@ -13,11 +13,12 @@ final class VideoAssemblyRequest {
     final String codec;
     final int profile,quality;
     final VideoLook look;
+    final String lutId;
     private final String[] ids;
     private final long[] starts,ends;
-    private VideoAssemblyRequest(String codec,int profile,int quality,VideoLook look,String[] ids,long[] starts,long[] ends){
+    private VideoAssemblyRequest(String codec,int profile,int quality,VideoLook look,String[] ids,long[] starts,long[] ends,String lutId){
         this.codec=codec;this.profile=profile;this.quality=quality;this.look=look;
-        this.ids=ids;this.starts=starts;this.ends=ends;
+        this.ids=ids;this.starts=starts;this.ends=ends;this.lutId=lutId;
     }
     private static String string(JSONObject o,String key){
         Object v=o.opt(key);if(!(v instanceof String))throw new IllegalArgumentException("Texte requis : "+key);
@@ -34,7 +35,9 @@ final class VideoAssemblyRequest {
         if(raw==null||raw.length()>4096)throw new IllegalArgumentException("Requête de montage trop longue");
         try{
             JSONObject o=new JSONObject(raw);
-            if(o.length()!=5)throw new IllegalArgumentException("Options de montage invalides");
+            if(o.length()!=(o.has("lutId")?6:5))throw new IllegalArgumentException("Options de montage invalides");
+            String lutId=o.has("lutId")?string(o,"lutId"):null;
+            if(lutId!=null&&!lutId.matches("[a-f0-9]{32}"))throw new IllegalArgumentException("Identifiant LUT invalide");
             String codec=string(o,"codec");
             int profile=(int)integer(o,"profile"),quality=(int)integer(o,"quality");
             if(!("avc".equals(codec)||"hevc".equals(codec))||!(profile==480||profile==720||profile==1080)||quality<1||quality>3)
@@ -46,7 +49,7 @@ final class VideoAssemblyRequest {
             for(int i=0;i<count;i++){
                 JSONObject c=clips.getJSONObject(i);
                 ids[i]=string(c,"id");
-                if(!ids[i].matches("[a-f0-9]{32}"))throw new IllegalArgumentException("Identifiant de plan invalide");
+                if(!ids[i].matches("[a-f0-9]{32}")||ids[i].equals(lutId))throw new IllegalArgumentException("Identifiant de plan invalide");
                 if(c.length()==1){starts[i]=-1;ends[i]=-1;}
                 else{
                     if(c.length()!=3)throw new IllegalArgumentException("Début et fin requis ensemble");
@@ -54,7 +57,7 @@ final class VideoAssemblyRequest {
                     if(ends[i]-starts[i]<500)throw new IllegalArgumentException("Plan : 500 ms minimum");
                 }
             }
-            return new VideoAssemblyRequest(codec,profile,quality,look,ids,starts,ends);
+            return new VideoAssemblyRequest(codec,profile,quality,look,ids,starts,ends,lutId);
         }catch(JSONException e){throw new IllegalArgumentException("JSON de montage invalide",e);}
     }
     int size(){return ids.length;}
@@ -65,6 +68,8 @@ final class VideoAssemblyRequest {
         return files;
     }
     VideoTranscode.Prepared prepare(FileInbox inbox,JSONObject resources)throws Exception{
-        return VideoTranscode.prepareAssembly(resolve(inbox),starts.clone(),ends.clone(),codec,profile,quality,resources,look);
+        VideoLut lut=lutId==null?null:VideoLut.read(inbox.payload(lutId));
+        VideoTranscode.Prepared prepared=VideoTranscode.prepareAssembly(resolve(inbox),starts.clone(),ends.clone(),codec,profile,quality,resources,look);
+        return lut==null?prepared:prepared.withLut(lut);
     }
 }

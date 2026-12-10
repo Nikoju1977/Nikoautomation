@@ -111,7 +111,13 @@ public class VideoTranscodeTest{
         String prefix="{\"codec\":\"avc\",\"profile\":480,\"quality\":2,\"look\":\"neutral\",\"clips\":";
         VideoAssemblyRequest req=VideoAssemblyRequest.parse(prefix+"["+clip+","+cut+"]}");
         assertEquals(2,req.size());assertEquals("avc",req.codec);assertEquals(480,req.profile);
-        assertEquals(VideoLook.NEUTRAL,req.look);
+        assertEquals(VideoLook.NEUTRAL,req.look);assertNull(req.lutId);
+        String lut="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        String valid=prefix+"["+clip+","+cut+"]}";
+        assertEquals(lut,VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutId\":\""+lut+"\"}").lutId);
+        for(String bad:new String[]{"../outside",id,""}){
+            try{VideoAssemblyRequest.parse(valid.substring(0,valid.length()-1)+",\"lutId\":\""+bad+"\"}");fail("Invalid LUT ID accepted");}catch(IllegalArgumentException expected){}
+        }
         for(String bad:new String[]{
             prefix+"["+clip+"]}",
             prefix+"["+clip+","+clip+","+clip+","+clip+","+clip+"]}",

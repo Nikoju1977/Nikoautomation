@@ -1,5 +1,9 @@
 package fr.studioniko.automation;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.CodingErrorAction;
@@ -20,6 +24,17 @@ final class VideoLut {
         double v=Double.parseDouble(s);require(Double.isFinite(v));return v;
     }
     private static int channel(String s){double v=number(s);require(v>=0&&v<=1);return (int)Math.round(v*255);}
+    static VideoLut read(File source)throws IOException{
+        if(source==null||!source.isFile()||source.length()<1||source.length()>MAX_BYTES)throw new IOException("Fichier LUT limité à 2 Mio");
+        try(FileInputStream in=new FileInputStream(source);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] block=new byte[8192];int count;
+            while((count=in.read(block))!=-1){
+                if(count>MAX_BYTES-out.size())throw new IOException("Fichier LUT trop volumineux");
+                out.write(block,0,count);
+            }
+            return parse(out.toByteArray());
+        }
+    }
     static VideoLut parse(byte[] raw){
         require(raw!=null&&raw.length>0&&raw.length<=MAX_BYTES);
         String text;
