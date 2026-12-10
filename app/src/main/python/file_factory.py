@@ -4,6 +4,7 @@ from xml.sax.saxutils import escape
 from format_extensions import FORMATS as EXTENDED_FORMATS, create as create_extended
 from image_writers import FORMATS as IMAGE_WRITERS, create as create_image
 from raster_writers import FORMATS as RASTER_WRITERS, create as create_raster
+from exchange_writers import FORMATS as EXCHANGE_WRITERS, create as create_exchange
 
 MAX_INPUT=80000
 MAX_OUTPUT=8_000_000
@@ -41,6 +42,7 @@ FORMATS={
 FORMATS.update(EXTENDED_FORMATS)
 FORMATS.update(IMAGE_WRITERS)
 FORMATS.update(RASTER_WRITERS)
+FORMATS.update(EXCHANGE_WRITERS)
 NATIVE={'pdf','mp4','m4a'}
 
 def catalog():
@@ -109,7 +111,8 @@ def qr(s,fmt):
 
 def create(fmt,s):
     if fmt not in FORMATS or fmt in NATIVE or not isinstance(s,str) or not 1<=len(s)<=MAX_INPUT:raise ValueError('Format ou contenu invalide')
-    if fmt in RASTER_WRITERS:out=create_raster(fmt,s)
+    if fmt in EXCHANGE_WRITERS:out=create_exchange(fmt,s)
+    elif fmt in RASTER_WRITERS:out=create_raster(fmt,s)
     elif fmt in IMAGE_WRITERS:out=create_image(fmt,s)
     elif fmt in EXTENDED_FORMATS:out=create_extended(fmt,s)
     elif fmt in {'txt','md','py','js','css','sql'}:out=s.encode()
