@@ -29,7 +29,7 @@ class ExchangeTests(unittest.TestCase):
 
     def test_route_coordinates(self):
         name = 'Niko & <test>'
-        points = [[-1.55, 47.22], [180, -90]]
+        points = [[-1.55, 47.22], [179.99999999, -90]]
         text = json.dumps({'name': name, 'points': points})
         gpx = ET.fromstring(create('gpx', text))
         ns = {'g': 'http://www.topografix.com/GPX/1/1'}
@@ -43,6 +43,12 @@ class ExchangeTests(unittest.TestCase):
         geo = json.loads(create('geojson', text))
         self.assertEqual(geo['geometry'], {'type': 'LineString', 'coordinates': points})
         self.assertEqual(geo['properties']['name'], name)
+
+    def test_gpx_exclusive_longitude_bound(self):
+        for lon in (180, 179.999999999):
+            with self.assertRaises(ValueError):
+                create('gpx', json.dumps({'name':'test','points':[[0,0],[lon,0]]}))
+        self.assertIn(b'lon="-180.00000000"', create('gpx', '{"name":"test","points":[[0,0],[-180,0]]}'))
 
     def test_cube_order_and_ffmpeg(self):
         raw = create('cube', '{"size":2,"gamma":[1,1,1]}')
