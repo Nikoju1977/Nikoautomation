@@ -46,8 +46,8 @@ public class DataArchiveTest {
         JSONObject envelope=new JSONObject(bridge.callAttr("request","/api/files/registry","").toString());
         assertEquals(200,envelope.getInt("status"));
         JSONObject summary=envelope.getJSONObject("value").getJSONObject("summary");
-        assertEquals(107,summary.getInt("registered"));assertEquals(82,summary.getInt("operational"));
-        assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(61,summary.getInt("creation"));
+        assertEquals(114,summary.getInt("registered"));assertEquals(90,summary.getInt("operational"));
+        assertEquals(58,summary.getInt("signatureKinds"));assertEquals(56,summary.getInt("signatureExtensions"));assertEquals(69,summary.getInt("creation"));
         String cfg="{\"studio\":{\"name\":\"Niko\"}}";
         assertEquals("[studio]\nname = Niko\n\n",new String(bridge.callAttr("create_file","ini",cfg).toJava(byte[].class),StandardCharsets.UTF_8));
         assertEquals("[studio]\nname = \"Niko\"\n\n",new String(bridge.callAttr("create_file","toml",cfg).toJava(byte[].class),StandardCharsets.UTF_8));
@@ -61,7 +61,7 @@ public class DataArchiveTest {
         assertTrue(new String(bridge.callAttr("create_file","edl","{\"fps\":24,\"record_start\":0,\"shots\":[{\"reel\":\"A\",\"start\":0,\"end\":24}]}").toJava(byte[].class),StandardCharsets.US_ASCII).contains("00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00"));
         assertEquals("OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n",new String(bridge.callAttr("create_file","off","{\"vertices\":[[0,0,0],[1,0,0],[0,1,0]],\"faces\":[[0,1,2]]}").toJava(byte[].class),StandardCharsets.US_ASCII));
         assertTrue(new String(bridge.callAttr("create_file","mtl","{\"name\":\"Niko\",\"diffuse\":[1,0,0],\"specular\":[0,0,0],\"shininess\":32,\"opacity\":1}").toJava(byte[].class),StandardCharsets.US_ASCII).startsWith("newmtl Niko\n"));
-        for(String fmt:new String[]{"ass","lrc","au","caf","pam","xpm","ics","vcf"}){
+        for(String fmt:new String[]{"ass","lrc","au","caf","pam","xpm","ics","vcf","hdr","ora","fits","icns","xml","rtf","xmp","dxf"}){
             org.json.JSONArray catalog=new JSONObject(bridge.callAttr("request","/api/files/formats","").toString()).getJSONArray("value");
             String example=null;for(int n=0;n<catalog.length();n++){JSONObject item=catalog.getJSONObject(n);if(fmt.equals(item.getString("id")))example=item.getString("example");}
             assertNotNull(fmt,example);assertTrue(fmt,bridge.callAttr("create_file",fmt,example).toJava(byte[].class).length>0);
