@@ -73,6 +73,7 @@ jobs:
           node --check app/src/main/assets/cinema.js
           node tests/cinema.test.js
           node tests/voice-timing.test.js
+          node tests/video-assembly.test.js
           python -m unittest discover -s tools -p test_license_notices.py -v
           python tools/check_license_notices.py
           python -m unittest discover -s tools -p test_dependency_inventory.py -v
