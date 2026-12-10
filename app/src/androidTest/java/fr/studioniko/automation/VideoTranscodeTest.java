@@ -39,6 +39,32 @@ public class VideoTranscodeTest{
             try{VideoTranscode.export(context,src,temp("mp4"),p,()->true);fail("Cancellation ignored");}catch(IOException expected){}
         }finally{src.delete();out.delete();wav.delete();}
     }
+    private double chroma(File f)throws Exception{
+        android.media.MediaMetadataRetriever r=new android.media.MediaMetadataRetriever();android.graphics.Bitmap b=null;
+        try{
+            r.setDataSource(f.getAbsolutePath());b=r.getFrameAtTime(500000L,android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+            assertNotNull(b);double sum=0;int count=0;
+            for(int y=1;y<20;y++)for(int x=1;x<20;x++){
+                int p=b.getPixel(x*b.getWidth()/20,y*b.getHeight()/20);
+                int a=android.graphics.Color.red(p),g=android.graphics.Color.green(p),c=android.graphics.Color.blue(p);
+                sum+=Math.max(a,Math.max(g,c))-Math.min(a,Math.min(g,c));count++;
+            }
+            return sum/count;
+        }finally{if(b!=null)b.recycle();r.release();}
+    }
+    @Test public void actualMonochromeLook()throws Exception{
+        File src=fixture("resize.mp4"),out=temp("mp4");
+        try{
+            byte[] before=Files.readAllBytes(src.toPath());
+            assertTrue("source must contain color",chroma(src)>25);
+            VideoTranscode.Prepared p=VideoTranscode.prepare(src,"avc",480,2,resources(true),VideoLook.MONO);
+            assertEquals("mono",p.report().getString("look"));
+            JSONObject report=VideoTranscode.export(context,src,out,p,()->false);
+            assertEquals("mono",report.getString("look"));assertNotEquals("remux",report.getString("encoder"));
+            assertTrue("rendered frame must be grayscale",chroma(out)<12);
+            assertArrayEquals(before,Files.readAllBytes(src.toPath()));
+        }finally{src.delete();out.delete();}
+    }
     @Test public void actualHevcToAvc()throws Exception{
         File src=fixture("hevc.mp4"),out=temp("mp4");
         try{

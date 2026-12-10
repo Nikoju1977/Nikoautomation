@@ -85,6 +85,9 @@ jobs:
           c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
           "$RUNNER_TEMP/niko-voice-window-test"
           bash tests/check_java.sh
+          mkdir -p "$RUNNER_TEMP/niko-video-look"
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoLook.java tools/VideoLookTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoLookTest
           bash tests/check_progress.sh
           bash -n tests/android_boot_smoke.sh
       - name: Qualité fonctionnelle navigateur

@@ -5,12 +5,19 @@ import android.media.*;
 import android.net.Uri;
 import android.os.*;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.Effect;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.effect.Presentation;
+import androidx.media3.effect.Brightness;
+import androidx.media3.effect.Contrast;
+import androidx.media3.effect.RgbFilter;
+import androidx.media3.effect.RgbAdjustment;
 import androidx.media3.transformer.*;
 import org.json.JSONObject;
 import java.io.*;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -53,14 +60,18 @@ final class VideoTranscode{
         }
     }
     static final class Prepared{
-        final VideoPlan plan;final Source source;final String mime;
-        Prepared(VideoPlan p,Source s,String m){plan=p;source=s;mime=m;}
+        final VideoPlan plan;final Source source;final String mime;final VideoLook look;
+        Prepared(VideoPlan p,Source s,String m,VideoLook l){plan=p;source=s;mime=m;look=l;}
         JSONObject report()throws Exception{
             return new JSONObject().put("width",plan.width).put("height",plan.height).put("profile",plan.profile).put("bitrate",plan.bitrate)
-                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("mime",mime).put("audio",source.audio).put("durationMs",source.duration);
+                .put("estimatedBytes",plan.estimatedBytes).put("reason",plan.reason).put("look",look.id).put("mime",mime).put("audio",source.audio).put("durationMs",source.duration);
         }
     }
     static Prepared prepare(File source,String format,int profile,int quality,JSONObject resources)throws Exception{
+        return prepare(source,format,profile,quality,resources,VideoLook.NEUTRAL);
+    }
+    static Prepared prepare(File source,String format,int profile,int quality,JSONObject resources,VideoLook look)throws Exception{
+        if(look==null)throw new IllegalArgumentException("Look vidéo absent");
         if(Build.VERSION.SDK_INT<28)throw new IOException("Android 9 minimum");
         if(!"avc".equals(format)&&!"hevc".equals(format))throw new IllegalArgumentException("Codec vidéo invalide");
         if(source.length()<=0||source.length()>INPUT_LIMIT)throw new IOException("Source limitée à 64 Mio");
@@ -71,7 +82,7 @@ final class VideoTranscode{
         MediaFormat check=MediaFormat.createVideoFormat(mime,Math.max(p.width,p.height),Math.min(p.width,p.height));
         check.setInteger(MediaFormat.KEY_BIT_RATE,p.bitrate);check.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         if(new MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(check)==null)throw new IOException("Encodeur "+format+" indisponible pour le profil calculé");
-        return new Prepared(p,s,mime);
+        return new Prepared(p,s,mime,look);
     }
     static JSONObject export(Context context,File source,File target,Prepared prepared,BooleanSupplier cancelled)throws Exception{
         if(source.getCanonicalFile().equals(target.getCanonicalFile()))throw new IOException("Original protégé");
@@ -85,7 +96,14 @@ final class VideoTranscode{
         handler.post(()->{try{
             DefaultEncoderFactory encoders=new DefaultEncoderFactory.Builder(context.getApplicationContext())
                 .setEnableFallback(false).setRequestedVideoEncoderSettings(new VideoEncoderSettings.Builder().setBitrate(p.bitrate).build()).build();
-            Effects effects=new Effects(Collections.emptyList(),Collections.singletonList(Presentation.createForWidthAndHeight(p.width,p.height,Presentation.LAYOUT_SCALE_TO_FIT)));
+            List<Effect> filters=new ArrayList<>();
+            filters.add(Presentation.createForWidthAndHeight(p.width,p.height,Presentation.LAYOUT_SCALE_TO_FIT));
+            VideoLook look=prepared.look;
+            if(look.grayscale)filters.add(RgbFilter.createGrayscaleFilter());
+            if(look.hasColorScale())filters.add(new RgbAdjustment.Builder().setRedScale(look.red).setGreenScale(look.green).setBlueScale(look.blue).build());
+            if(look.brightness!=0f)filters.add(new Brightness(look.brightness));
+            if(look.contrast!=0f)filters.add(new Contrast(look.contrast));
+            Effects effects=new Effects(Collections.emptyList(),filters);
             EditedMediaItem item=new EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(source))).setEffects(effects).build();
             Transformer t=new Transformer.Builder(context.getApplicationContext()).setLooper(thread.getLooper()).setEncoderFactory(encoders)
                 .setVideoMimeType(prepared.mime).setAudioMimeType("audio/mp4a-latm")
@@ -105,6 +123,7 @@ final class VideoTranscode{
             }
             if(error.get()!=null)throw new IOException("Encodeur Android : "+error.get().getMessage(),error.get());
             if(result.get()==null||result.get().videoFrameCount<=0||cancelled.getAsBoolean())throw new IOException("Export incomplet ou annulé");
+            if(prepared.look!=VideoLook.NEUTRAL&&result.get().videoEncoderName==null)throw new IOException("Look vidéo non rendu : transcodage requis");
             if(target.length()<=0||target.length()>OUTPUT_LIMIT)throw new IOException("MP4 de sortie hors limites");
             Source out=new Source(target);
             if(!prepared.mime.equals(out.mime)||out.width!=p.width||out.height!=p.height||out.audio!=s.audio||

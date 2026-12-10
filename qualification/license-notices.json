@@ -86,6 +86,11 @@
       "source": "app/src/main/assets/licenses/qrcode-8.2.txt",
       "blob": "bb4b0c708cfcc774f29b2d91cdf8c0d1dcf02f80",
       "apk": "assets/licenses/qrcode-8.2.txt"
+    },
+    {
+      "source": "app/src/main/assets/licenses/media3-Apache-2.0.txt",
+      "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "apk": "assets/licenses/media3-Apache-2.0.txt"
     }
   ]
 }
