@@ -14,3 +14,7 @@ Android constraints: preserve applicationId, offline operation, zero paid API, s
 ## Additional open-source skill guidance (RC45)
 
 Eight project-specific adaptations from Android Agent Skills and MediaSkills are in `.agents/skills/niko-*/SKILL.md`. Select the relevant skill for the task; original source and MIT notices are archived under `third_party/` and indexed in `third_party/open-skills-manifest.json`. These are development guidance only, not executable tools, and do not authorize any commands or dependency changes. Never clear physical app data or install upstream scripts automatically. Existing Superpowers and the 200 executable Android skills are unchanged.
+
+## Rights and signing release gate (RC55)
+
+Preserve Studio Niko Design's original-contribution notice and all third-party notices; do not relicense upstream or derived code. Run python tools/check_license_notices.py and its tests; verify audited notices in the actual APK. This partial inventory does not replace complete dependency/model rights review. Before distribution require independently pinned historical certificate, stable signing, verified upgrade and external recovery on physical ARM64. Never create or rotate a key implicitly, export a private key, or uninstall to circumvent a certificate mismatch. See RC55_RIGHTS_SIGNING.md.
