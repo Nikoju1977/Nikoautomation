@@ -25,7 +25,7 @@ class RegistryTests(unittest.TestCase):
     def test_counts_and_coverage(self):
         r=registry();rows={x['id']:x for x in r['formats']};s=r['summary']
         self.assertEqual(len(rows),len(r['formats']))
-        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(114,90,24,69,10))
+        self.assertEqual((s['registered'],s['operational'],s['signatureOnly'],s['creation'],s['remainingOperational']),(114,92,22,71,8))
         self.assertEqual(set(FORMATS),{k for k,v in rows.items() if any(o['kind']=='create' for o in v['operations'])})
         self.assertTrue(DOCUMENT|DATA <= set(rows))
         self.assertEqual(DATA,{k for k,v in rows.items() if any(o['kind']=='analyze' for o in v['operations'])})
@@ -36,6 +36,8 @@ class RegistryTests(unittest.TestCase):
         for fmt in ('tga','tif','qoi','ico','xbm'):
             self.assertEqual(rows[fmt]['tier'],'operational')
             self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create','convert-in'] if fmt in {'tga','tif','qoi'} else ['create'])
+        for fmt in ('exr','avi'):
+            self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create'])
         for fmt in ('hdr','ora','fits','icns','xml','rtf','xmp','dxf'):
             self.assertEqual([o['kind'] for o in rows[fmt]['operations']],['create'])
         for fmt in ('ass','lrc','au','caf','pam','xpm','ics','vcf'):
