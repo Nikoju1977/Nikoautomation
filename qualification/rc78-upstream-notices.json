@@ -1,0 +1,32 @@
+[
+  {
+    "source": "https://github.com/chaquo/chaquopy/blob/0500374981298fb3a8e5879b56afd64f4b9bc9e0/LICENSE.txt",
+    "path": "app/src/main/assets/licenses/upstream/chaquopy-16.1.0-LICENSE.txt",
+    "git_blob": "d1d406923181acdce84d3d98939ad30d5e3865fa"
+  },
+  {
+    "source": "https://github.com/ggml-org/llama.cpp/blob/a7a98e0fffed794396b3fbad4dcdbbc184963645/licenses/LICENSE-curl",
+    "path": "app/src/main/assets/licenses/upstream/llama-LICENSE-curl.txt",
+    "git_blob": "da9c038253092b4992247bae77088eddfc1eca53"
+  },
+  {
+    "source": "https://github.com/ggml-org/llama.cpp/blob/a7a98e0fffed794396b3fbad4dcdbbc184963645/licenses/LICENSE-httplib",
+    "path": "app/src/main/assets/licenses/upstream/llama-LICENSE-httplib.txt",
+    "git_blob": "47c418e0726767c755c592cab89164219b45c43a"
+  },
+  {
+    "source": "https://github.com/ggml-org/llama.cpp/blob/a7a98e0fffed794396b3fbad4dcdbbc184963645/licenses/LICENSE-jsonhpp",
+    "path": "app/src/main/assets/licenses/upstream/llama-LICENSE-jsonhpp.txt",
+    "git_blob": "b5a10275c1cdff6d2d1b4d84f51922d42499dec5"
+  },
+  {
+    "source": "https://github.com/ggml-org/llama.cpp/blob/a7a98e0fffed794396b3fbad4dcdbbc184963645/licenses/LICENSE-linenoise",
+    "path": "app/src/main/assets/licenses/upstream/llama-LICENSE-linenoise.txt",
+    "git_blob": "b006b3b24dcf79007f257178d29a52e5c7fe67fd"
+  },
+  {
+    "source": "https://github.com/microsoft/onnxruntime/blob/c4fb724e810bb496165b9015c77f402727392933/ThirdPartyNotices.txt",
+    "path": "app/src/main/assets/licenses/upstream/onnxruntime-1.20.0-ThirdPartyNotices.txt",
+    "git_blob": "6a11f414361bdab073199488d946c69461d93f94"
+  }
+]
