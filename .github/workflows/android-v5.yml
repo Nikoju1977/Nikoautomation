@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC78 public test APK — owner-authorized and rights-gated
+name: Code Mode X Pro — RC78 independent installable test — owner-authorized and rights-gated
 on:
   push:
-    branches: [android-rc78-public-test]
+    branches: [android-rc78-installable-test]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-public-test'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-installable-test'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -187,11 +187,11 @@ jobs:
       - name: Compiler APK et test instrumenté natif
         id: build_apk
         env:
-          NIKO_ANDROID_KEYSTORE_B64: ${{ secrets.NIKO_ANDROID_KEYSTORE_B64 }}
-          NIKO_ANDROID_STORE_PASSWORD: ${{ secrets.NIKO_ANDROID_STORE_PASSWORD }}
-          NIKO_ANDROID_KEY_ALIAS: ${{ secrets.NIKO_ANDROID_KEY_ALIAS }}
-          NIKO_ANDROID_KEY_PASSWORD: ${{ secrets.NIKO_ANDROID_KEY_PASSWORD }}
-          NIKO_REQUIRE_STABLE_SIGNING: ${{ vars.NIKO_REQUIRE_STABLE_SIGNING }}
+          NIKO_ANDROID_KEYSTORE_B64: ''
+          NIKO_ANDROID_STORE_PASSWORD: ''
+          NIKO_ANDROID_KEY_ALIAS: ''
+          NIKO_ANDROID_KEY_PASSWORD: ''
+          NIKO_REQUIRE_STABLE_SIGNING: ''
         shell: bash
         run: |
           set -euo pipefail
@@ -246,9 +246,9 @@ jobs:
           fi
       - name: Contrôler APK et bibliothèques
         env:
-          NIKO_EXPECTED_CERT_SHA256: ${{ vars.NIKO_EXPECTED_CERT_SHA256 }}
+          NIKO_EXPECTED_CERT_SHA256: ''
           NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
-          NIKO_REQUIRE_STABLE_SIGNING: ${{ vars.NIKO_REQUIRE_STABLE_SIGNING }}
+          NIKO_REQUIRE_STABLE_SIGNING: ''
         shell: bash
         run: |
           set -euo pipefail
@@ -274,7 +274,7 @@ jobs:
             echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
           fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
-          grep -F "package: name='fr.studioniko.automation.qwen' versionCode='40'" /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.rc78test' versionCode='40'" /tmp/niko-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
           if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
           unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
@@ -353,7 +353,7 @@ jobs:
           compression-level: 0
   publish-test:
     needs: build
-    if: success() && github.ref == 'refs/heads/android-rc78-public-test' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
+    if: success() && github.ref == 'refs/heads/android-rc78-installable-test' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -373,6 +373,6 @@ jobs:
           (cd candidate && sha256sum -c SHA256SUMS.txt)
           grep -Fx "commit=$GITHUB_SHA" candidate/STATUS.txt
           grep -Fx "run=$GITHUB_RUN_ID" candidate/STATUS.txt
-          tag="android-rc78-public-test-$GITHUB_RUN_ID"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "Nikoautomation 5.32.0 RC78 — TEST" --notes "Préversion de test sur Android 13, non destinée à remplacer une installation existante sans vérification de signature. Qualification sur émulateur seulement. Voir STATUS.txt et SHA256SUMS.txt. Aucun déploiement Vercel." candidate/Nikoautomation-5.32.0-rc78.apk candidate/SHA256SUMS.txt candidate/STATUS.txt
+          tag="android-rc78-installable-test-$GITHUB_RUN_ID"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "Nikoautomation 5.32.0 RC78 — TEST" --notes "Préversion de test sur Android 13, package indépendant fr.studioniko.automation.rc78test : s’installe à côté de la version Qwen existante. Signature temporaire : aucune continuité de mise à jour future garantie. Qualification sur émulateur seulement. Voir STATUS.txt et SHA256SUMS.txt. Aucun déploiement Vercel." candidate/Nikoautomation-5.32.0-rc78.apk candidate/SHA256SUMS.txt candidate/STATUS.txt
           gh release view "$tag" --json url,assets

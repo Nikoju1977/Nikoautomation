@@ -19,7 +19,7 @@ android {
         }
     }
     defaultConfig {
-        applicationId 'fr.studioniko.automation.qwen'
+        applicationId 'fr.studioniko.automation.rc78test'
         minSdk 24
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 34

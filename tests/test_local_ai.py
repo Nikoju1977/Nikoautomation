@@ -15,7 +15,7 @@ class LocalAITests(unittest.TestCase):
     def test_no_server(self):
         bridge=(ROOT/'app/src/main/python/android_bridge.py').read_text();js=(ROOT/'app/src/main/assets/app.js').read_text()
         self.assertNotIn('ollama_local',bridge);self.assertNotIn('/api/ollama/',js);self.assertIn('/api/local-ai/generate',js)
-    def test_independent_package(self): self.assertIn("applicationId 'fr.studioniko.automation.qwen'",(ROOT/'app/build.gradle').read_text())
+    def test_independent_package(self): self.assertIn("applicationId 'fr.studioniko.automation.rc78test'",(ROOT/'app/build.gradle').read_text())
     def test_pinned_native_dependency(self):
         cmake=(ROOT/'app/src/main/cpp/CMakeLists.txt').read_text()
         self.assertIn('GIT_TAG a7a98e0fffed794396b3fbad4dcdbbc184963645',cmake);self.assertIn('GGML_NATIVE OFF',cmake);self.assertIn('armv8-a',cmake)

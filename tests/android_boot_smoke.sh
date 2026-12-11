@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-pkg=fr.studioniko.automation.qwen
+pkg=fr.studioniko.automation.rc78test
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb logcat -c
 adb shell am start -W -n "$pkg/fr.studioniko.automation.MainActivity"
