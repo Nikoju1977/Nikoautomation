@@ -136,6 +136,12 @@ jobs:
           echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  app/src/main/assets/qwen/qwen-instruct-0.5b.gguf' | sha256sum --check
           curl --fail --location --retry 3 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf' -o app/src/main/assets/qwen/smollm2-360m.gguf
           echo '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2  app/src/main/assets/qwen/smollm2-360m.gguf' | sha256sum --check
+      - name: Documenter les licences et attributions des modèles embarqués
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/licenses/models
+          cp app/src/main/assets/qwen/LICENSE app/src/main/assets/licenses/models/Apache-2.0.txt
+          printf '%s\n' 'Qwen2.5-Coder-0.5B-Instruct GGUF — Qwen — Apache-2.0' 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF' 'Qwen2.5-0.5B-Instruct GGUF — Qwen — Apache-2.0' 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF' 'SmolLM2-360M-Instruct — Hugging Face; GGUF quantization by bartowski — Apache-2.0' 'https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct' 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF' 'Depth Anything V2 Small — ONNX conversion by onnx-community — Apache-2.0' 'https://huggingface.co/onnx-community/depth-anything-v2-small' 'https://github.com/DepthAnything/Depth-Anything-V2' > app/src/main/assets/licenses/models/ATTRIBUTIONS.txt
       - name: Générer les signaux de test des codecs
         run: |
           set -euo pipefail
@@ -255,6 +261,8 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           python tools/check_license_notices.py --apk "$apk"
+          unzip -p "$apk" assets/licenses/models/ATTRIBUTIONS.txt | cmp - app/src/main/assets/licenses/models/ATTRIBUTIONS.txt
+          unzip -p "$apk" assets/licenses/models/Apache-2.0.txt | cmp - app/src/main/assets/licenses/models/Apache-2.0.txt
           python tools/check_upstream_notices.py --apk "$apk"
           python tools/package_rust_notices.py --report qualification/rc59-python-rust-observed.json --apk "$apk"
           python tools/runtime_python_rust.py --apk "$apk" --cargo-metadata "$RUNNER_TEMP/niko-cargo-metadata.json" | tee "$RUNNER_TEMP/niko-python-rust-observed.json"
