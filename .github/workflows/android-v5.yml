@@ -1,7 +1,7 @@
-name: Code Mode X Pro — RC78 Final candidate qualification Android 13
+name: Code Mode X Pro — RC78 public test APK — owner-authorized and rights-gated
 on:
   push:
-    branches: [android-rc78-final-qualification]
+    branches: [android-rc78-public-test]
     paths:
       - 'app/**'
       - 'voice/**'
@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-rc78-final-qualification-apk
+  group: android-rc78-public-test-apk
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-final-qualification'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-public-test' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -326,20 +326,47 @@ jobs:
           path: ${{ runner.temp }}/niko-qualification/
           if-no-files-found: error
           retention-days: 1
-      - name: Préparer APK de qualification à signature permanente
-        if: success() && steps.build_apk.outputs.signing_mode == 'clé permanente' && vars.NIKO_EXPECTED_CERT_SHA256 != '' && vars.NIKO_ALLOW_CANDIDATE_ARTIFACT == 'true'
+      - name: Préparer APK de test public (pas une mise à jour)
+        if: success()
+        shell: bash
+        env:
+          NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/niko-public-test"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/niko-public-test/Nikoautomation-5.32.0-rc78.apk"
+          cp "$RUNNER_TEMP/niko-qualification/"{SHA256SUMS.txt,STATUS.txt} "$RUNNER_TEMP/niko-public-test/"
+          (cd "$RUNNER_TEMP/niko-public-test" && sha256sum -c SHA256SUMS.txt)
+      - name: Transmettre le candidat qualifié au job de publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc78-public-test-candidate
+          path: ${{ runner.temp }}/niko-public-test/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  publish-test:
+    needs: build
+    if: success() && github.ref == 'refs/heads/android-rc78-public-test' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rc78-public-test-candidate
+          path: candidate
+      - name: Vérifier et publier une préversion publique distincte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/niko-candidate"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/niko-candidate/Nikoautomation-5.32.0-rc78.apk"
-          cp "$RUNNER_TEMP/niko-qualification/"{SHA256SUMS.txt,STATUS.txt} "$RUNNER_TEMP/niko-candidate/"
-          (cd "$RUNNER_TEMP/niko-candidate" && sha256sum -c SHA256SUMS.txt)
-      - name: Conserver APK candidat (pas une release)
-        if: success() && steps.build_apk.outputs.signing_mode == 'clé permanente' && vars.NIKO_EXPECTED_CERT_SHA256 != '' && vars.NIKO_ALLOW_CANDIDATE_ARTIFACT == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nikoautomation-RC78-APK-CANDIDAT
-          path: ${{ runner.temp }}/niko-candidate/
-          if-no-files-found: error
-          retention-days: 1
+          (cd candidate && sha256sum -c SHA256SUMS.txt)
+          grep -Fx "commit=$GITHUB_SHA" candidate/STATUS.txt
+          grep -Fx "run=$GITHUB_RUN_ID" candidate/STATUS.txt
+          tag="android-rc78-public-test-$GITHUB_RUN_ID"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "Nikoautomation 5.32.0 RC78 — TEST" --notes "Préversion de test sur Android 13, non destinée à remplacer une installation existante sans vérification de signature. Qualification sur émulateur seulement. Voir STATUS.txt et SHA256SUMS.txt. Aucun déploiement Vercel." candidate/Nikoautomation-5.32.0-rc78.apk candidate/SHA256SUMS.txt candidate/STATUS.txt
+          gh release view "$tag" --json url,assets
