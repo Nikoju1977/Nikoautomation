@@ -331,6 +331,20 @@ jobs:
           cp "$RUNNER_TEMP/niko-runtime-evidence.json" "$RUNNER_TEMP/niko-python-rust-observed.json" "$RUNNER_TEMP/niko-qualification/"
           unzip -Z1 "$apk" | grep -E '^(lib/|assets/chaquopy/)' > "$RUNNER_TEMP/niko-qualification/runtime-files.txt"
           cp qualification/rc78-upstream-notices.json "$RUNNER_TEMP/niko-qualification/"
+          # Record actual ELF dependencies for redistribution review, without publishing binaries.
+          native_dir="$(mktemp -d)"
+          unzip -q "$apk" 'lib/*/*.so' -d "$native_dir"
+          readelf_bin="$(find "$ANDROID_HOME/ndk" -path '*/bin/llvm-readelf' -type f | head -n 1)"
+          test -x "$readelf_bin"
+          (
+            cd "$native_dir"
+            while IFS= read -r -d '' lib; do
+              printf '\n=== %s ===\n' "$lib"
+              sha256sum "$lib"
+              "$readelf_bin" -d "$lib"
+            done < <(find lib -type f -name '*.so' -print0 | sort -z)
+          ) > "$RUNNER_TEMP/niko-qualification/native-elf-dependencies.txt"
+          rm -rf "$native_dir"
       - name: Conserver les preuves de qualification
         if: success()
         uses: actions/upload-artifact@v4
