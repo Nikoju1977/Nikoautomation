@@ -25,3 +25,11 @@ Les licences indiquées sont permissives sous conditions ; elles ne sont pas un 
 Inventaire du runtime Chaquopy/CPython exact et ses bibliothèques liées ; notices natives ggml et transitives, révision exacte de Meshoptimizer vendorié ; complétude des notices Apache et des attributions des poids ; origine des contributions locales et droits détenus ; correspondance au paquet livré. Les déclarations ci-dessus n'établissent pas que tous ces textes sont inclus dans le binaire. La signature debug temporaire reste distincte de la continuité d'installation, et l'essai sur téléphone reste ouvert.
 
 Ne pas positionner NIKO_PUBLIC_TEST_RIGHTS_REVIEWED=true sur la seule base de ce relevé. Pas de release créée, pas de changement de signature, pas de nouvelle compilation ni Vercel. Le contrôle final de redistribution n'est pas terminé.
+
+## Mise à jour après CI 48740137663
+- Meshoptimizer v0.25 : les trois unités compilées, leur en-tête et la licence correspondent aux blobs amont ; voir RC78_MESHOPTIMIZER_PROVENANCE.md.
+- llama.cpp et whisper.cpp : licences MIT aux révisions épinglées identiques aux notices du manifeste ; voir RC78_GGML_LICENSE_EVIDENCE.md. Couverture transitive encore ouverte.
+- CPython 3.11.10 : preuve de version et notice amont dans RC78_BINARY_NOTICE_EVIDENCE.md ; bibliothèques liées encore ouvertes.
+- CI 48740137663, commit f1f42365b698125bc82cf0e97745934a2a5a0318 : build, contrôles APK et inférence émulateur réussis. Attributions des quatre modèles et texte Apache ajoutés et comparés au contenu APK. Complétude des notices spécifiques amont non certifiée.
+- Publication ignorée ; seul l'artefact de qualification 16501467933 (10242 octets) existe. Aucun APK RC78 publié.
+- Restent : inventaire natif transitif, notices spécifiques éventuelles, provenance des contributions locales et correspondance exhaustive au binaire. Ne pas activer la variable de publication sur cette seule base.
