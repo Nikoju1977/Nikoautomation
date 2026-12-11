@@ -18,3 +18,14 @@ Les 12 documents sont ajoutés sans modification aux assets et au manifeste qual
 - chaquopy-setuptools-68.2.2: [source](https://github.com/chaquo/chaquopy/blob/0500374981298fb3a8e5879b56afd64f4b9bc9e0/product/runtime/src/main/python/setuptools-68.2.2.dist-info/LICENSE) ; blob 1bb5a44356f00884a71ceeefd24ded6caaba2418
 ## Restes
 Analyser le relevé ELF réel du candidat (CI 48753462242) ainsi que les dépendances statiquement liées ; vérifier les notices BSD/Zlib de BasisU, Vulkan, les notices spécifiques des modèles, l'origine des contributions locales et l'exhaustivité des notices du binaire indépendant. Les notices ci-dessus ne valent pas une autorisation globale. Ne pas positionner NIKO_PUBLIC_TEST_RIGHTS_REVIEWED=true avant clôture réelle. Aucun Vercel, aucune publication prématurée.
+
+## Extension des notices
+Sept textes amont supplémentaires (BasisU BSD/Zlib/Apache, crédits CivetWeb, Vulkan VMA/SPIRV-Headers et FSR) conservés intégralement, avec empreintes identiques aux blobs du commit Filament épinglé. Certains composants dépendent des options de compilation : conserver la notice ne prouve pas leur présence binaire.
+- [third_party/basisu/LICENSES/BSD.txt](https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/basisu/LICENSES/BSD.txt) : 18a8814cfb7304b61de6b684cb50fdc6c97a8ed5
+- [third_party/basisu/LICENSES/Zlib.txt](https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/basisu/LICENSES/Zlib.txt) : 508a9b5b969ac70b57601f6962b2bc8b40129af3
+- [third_party/basisu/LICENSES/Apache-2.0.txt](https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/basisu/LICENSES/Apache-2.0.txt) : 4ed90b952240cb872426e64da9e41252cc61ae3e
+- [third_party/civetweb/CREDITS.md](https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/civetweb/CREDITS.md) : 8d0e2edf2aa582193bdf1bb661f7d0115b7b9016
+- [third_party/vkmemalloc/LICENSE.txt](https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/vkmemalloc/LICENSE.txt) : fcf8b67de1f433634963108bee518f51ddee71f5
+- [third_party/spirv-headers/LICENSE](https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/spirv-headers/LICENSE) : 47974f8ce39c18b2809be2131cdd6f8a699c5a5a
+- [filament/src/materials/fsr/license.txt](https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/filament/src/materials/fsr/license.txt) : 324cba594d11f918191907676a99deed2fea51d0
+Total : 19 nouveaux documents, 26 entrées du manifeste amont. Vérification du prochain APK requise. La notice spécifique de stb_image.h et les dépendances natives restantes sont toujours à examiner.

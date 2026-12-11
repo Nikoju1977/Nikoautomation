@@ -93,5 +93,40 @@
     "source": "https://github.com/chaquo/chaquopy/blob/0500374981298fb3a8e5879b56afd64f4b9bc9e0/product/runtime/src/main/python/setuptools-68.2.2.dist-info/LICENSE",
     "path": "app/src/main/assets/licenses/upstream/chaquopy-setuptools-68.2.2.txt",
     "git_blob": "1bb5a44356f00884a71ceeefd24ded6caaba2418"
+  },
+  {
+    "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/basisu/LICENSES/BSD.txt",
+    "path": "app/src/main/assets/licenses/upstream/filament-basisu-bsd.txt",
+    "git_blob": "18a8814cfb7304b61de6b684cb50fdc6c97a8ed5"
+  },
+  {
+    "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/basisu/LICENSES/Zlib.txt",
+    "path": "app/src/main/assets/licenses/upstream/filament-basisu-zlib.txt",
+    "git_blob": "508a9b5b969ac70b57601f6962b2bc8b40129af3"
+  },
+  {
+    "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/basisu/LICENSES/Apache-2.0.txt",
+    "path": "app/src/main/assets/licenses/upstream/filament-basisu-apache.txt",
+    "git_blob": "4ed90b952240cb872426e64da9e41252cc61ae3e"
+  },
+  {
+    "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/civetweb/CREDITS.md",
+    "path": "app/src/main/assets/licenses/upstream/filament-civetweb-credits.txt",
+    "git_blob": "8d0e2edf2aa582193bdf1bb661f7d0115b7b9016"
+  },
+  {
+    "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/vkmemalloc/LICENSE.txt",
+    "path": "app/src/main/assets/licenses/upstream/filament-vkmemalloc.txt",
+    "git_blob": "fcf8b67de1f433634963108bee518f51ddee71f5"
+  },
+  {
+    "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/third_party/spirv-headers/LICENSE",
+    "path": "app/src/main/assets/licenses/upstream/filament-spirv-headers.txt",
+    "git_blob": "47974f8ce39c18b2809be2131cdd6f8a699c5a5a"
+  },
+  {
+    "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/filament/src/materials/fsr/license.txt",
+    "path": "app/src/main/assets/licenses/upstream/filament-fsr.txt",
+    "git_blob": "324cba594d11f918191907676a99deed2fea51d0"
   }
 ]
