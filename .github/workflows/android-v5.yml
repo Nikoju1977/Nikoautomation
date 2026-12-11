@@ -334,8 +334,16 @@ jobs:
           # Record actual ELF dependencies for redistribution review, without publishing binaries.
           native_dir="$(mktemp -d)"
           unzip -q "$apk" 'lib/*/*.so' -d "$native_dir"
-          readelf_bin="$(find "$ANDROID_HOME/ndk" -path '*/bin/llvm-readelf' -type f | head -n 1)"
-          test -x "$readelf_bin"
+          readelf_bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          if ! test -x "$readelf_bin"; then
+            readelf_bin="$(command -v readelf || true)"
+          fi
+          if ! test -x "$readelf_bin"; then
+            echo "::error::No executable ELF inspection tool found"
+            exit 1
+          fi
+          "$readelf_bin" --version
+          test -d "$native_dir/lib"
           (
             cd "$native_dir"
             while IFS= read -r -d '' lib; do
