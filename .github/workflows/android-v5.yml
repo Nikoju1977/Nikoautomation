@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-public-test' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
+    if: github.event.repository.private == false && github.ref == 'refs/heads/android-rc78-public-test'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -259,7 +259,7 @@ jobs:
           python tools/package_rust_notices.py --report qualification/rc59-python-rust-observed.json --apk "$apk"
           python tools/runtime_python_rust.py --apk "$apk" --cargo-metadata "$RUNNER_TEMP/niko-cargo-metadata.json" | tee "$RUNNER_TEMP/niko-python-rust-observed.json"
           python tools/check_python_notices.py --expected qualification/rc59-python-rust-observed.json --actual "$RUNNER_TEMP/niko-python-rust-observed.json"
-          python tools/runtime_inventory.py --graph app/build/reports/niko-runtime-components.json --cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1" --apk "$apk"
+          python tools/runtime_inventory.py --graph app/build/reports/niko-runtime-components.json --cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1" --apk "$apk" | tee "$RUNNER_TEMP/niko-runtime-evidence.json"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > /tmp/niko-signature.txt
           [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest: ' /tmp/niko-signature.txt)" == 1 ]] || { echo 'Un signataire APK unique requis'; exit 1; }
           cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/niko-signature.txt | tr '[:upper:]' '[:lower:]')"
@@ -320,6 +320,9 @@ jobs:
           sha256sum "$apk" | awk '{print $1 "  Nikoautomation-5.32.0-rc78.apk"}' > "$RUNNER_TEMP/niko-qualification/SHA256SUMS.txt"
           printf '%s\n' "commit=$GITHUB_SHA" "run=$GITHUB_RUN_ID" "signing=$NIKO_SIGNING_MODE" "status=qualification emulator only; physical and migration gates remain open" > "$RUNNER_TEMP/niko-qualification/STATUS.txt"
           cp /tmp/niko-signature.txt /tmp/niko-badging.txt /tmp/niko-permissions.txt "$RUNNER_TEMP/niko-qualification/"
+          cp "$RUNNER_TEMP/niko-runtime-evidence.json" "$RUNNER_TEMP/niko-python-rust-observed.json" "$RUNNER_TEMP/niko-qualification/"
+          unzip -Z1 "$apk" | grep -E '^(lib/|assets/chaquopy/)' > "$RUNNER_TEMP/niko-qualification/runtime-files.txt"
+          cp qualification/rc78-upstream-notices.json "$RUNNER_TEMP/niko-qualification/"
       - name: Conserver les preuves de qualification
         if: success()
         uses: actions/upload-artifact@v4
@@ -329,7 +332,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Préparer APK de test public (pas une mise à jour)
-        if: success()
+        if: success() && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
         shell: bash
         env:
           NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
@@ -340,6 +343,7 @@ jobs:
           cp "$RUNNER_TEMP/niko-qualification/"{SHA256SUMS.txt,STATUS.txt} "$RUNNER_TEMP/niko-public-test/"
           (cd "$RUNNER_TEMP/niko-public-test" && sha256sum -c SHA256SUMS.txt)
       - name: Transmettre le candidat qualifié au job de publication
+        if: success() && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: rc78-public-test-candidate

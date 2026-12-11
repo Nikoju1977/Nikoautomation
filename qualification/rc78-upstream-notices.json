@@ -28,5 +28,10 @@
     "source": "https://github.com/microsoft/onnxruntime/blob/c4fb724e810bb496165b9015c77f402727392933/ThirdPartyNotices.txt",
     "path": "app/src/main/assets/licenses/upstream/onnxruntime-1.20.0-ThirdPartyNotices.txt",
     "git_blob": "6a11f414361bdab073199488d946c69461d93f94"
+  },
+  {
+    "source": "https://github.com/python/cpython/blob/v3.11.10/LICENSE",
+    "path": "app/src/main/assets/licenses/upstream/cpython-3.11.10-LICENSE.txt",
+    "git_blob": "f26bcf4d2de6eb136e31006ca3ab447d5e488adf"
   }
 ]
