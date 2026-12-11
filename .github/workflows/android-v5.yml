@@ -77,6 +77,7 @@ jobs:
           node tests/video-assembly-handlers.test.js
           python -m unittest discover -s tools -p test_license_notices.py -v
           python tools/check_license_notices.py
+          python tools/check_upstream_notices.py
           python -m unittest discover -s tools -p test_dependency_inventory.py -v
           python tools/check_dependency_inventory.py
           python -m unittest discover -s tools -p test_runtime_inventory.py -v
@@ -254,6 +255,7 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           python tools/check_license_notices.py --apk "$apk"
+          python tools/check_upstream_notices.py --apk "$apk"
           python tools/package_rust_notices.py --report qualification/rc59-python-rust-observed.json --apk "$apk"
           python tools/runtime_python_rust.py --apk "$apk" --cargo-metadata "$RUNNER_TEMP/niko-cargo-metadata.json" | tee "$RUNNER_TEMP/niko-python-rust-observed.json"
           python tools/check_python_notices.py --expected qualification/rc59-python-rust-observed.json --actual "$RUNNER_TEMP/niko-python-rust-observed.json"
