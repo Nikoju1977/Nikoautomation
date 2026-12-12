@@ -1,0 +1,22 @@
+name: Hybrid local arithmetic — host tests
+on:
+  push:
+    branches: [experiment-hybrid-local-math]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/experiment-hybrid-local-math'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact arithmetic and syntax
+        run: |
+          set -euo pipefail
+          PYTHONPATH=app/src/main/python python3 -m unittest discover -s tests -p test_exact_arithmetic.py -v
+          python3 -m py_compile app/src/main/python/exact_arithmetic.py app/src/main/python/android_bridge.py
+          node --check app/src/main/assets/app.js

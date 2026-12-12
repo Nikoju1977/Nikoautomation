@@ -19,6 +19,7 @@ from format_registry import registry as format_registry
 from studio_pro import catalog as studio_catalog, run as run_studio
 from data_archive_engine import parse_json as strict_json
 from smart_core import direct_route
+from exact_arithmetic import calculate
 from snapshot import create_snapshot, stage_snapshot
 from recovery import prepare_recovery, select_workspace
 from knowledge_memory import KnowledgeMemory
@@ -70,6 +71,10 @@ class Bridge:
                 data=json.loads(body)
                 if not isinstance(data,dict) or set(data)!={'prompt'}:raise ValueError('Format invalide')
                 result=direct_route(data['prompt'])
+            elif path=='/api/smart/calculate' and body:
+                data=strict_json(body)
+                if not isinstance(data,dict) or set(data)!={'expression'}:raise ValueError('Format invalide')
+                result=calculate(data['expression'])
             elif path=='/api/inbox/list' and not body:
                 result=self.inbox.list()
             elif path in ('/api/inbox/read','/api/inbox/search') and body:

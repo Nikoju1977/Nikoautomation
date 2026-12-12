@@ -22,7 +22,7 @@
 <p class="note">Compétences Python natives, sans accès réseau. Qwen peut proposer un outil ; tu choisis les données et confirmes l'exécution.</p>
 <label for="skillMission">Mission pour Qwen (facultatif)</label><textarea id="skillMission" maxlength="400" rows="2" placeholder="Calculer la durée d'une vidéo"></textarea><button id="skillSuggest" disabled>Qwen · proposer une compétence</button><button id="skillTeam" disabled>Équipe IA · contrôle croisé Qwen + SmolLM2</button>
 <p id="skillPlan" role="status">Sélection manuelle possible sans IA.</p>
-<button id="skillDirect">Sélection directe (identifiant du skill, sans IA)</button><p class="note" id="smartStats"></p><label for="skillSearch">Rechercher / filtrer</label><input id="skillSearch" placeholder="Ex. JSON, cinéma, audio" type="search">
+<button id="skillDirect">Sélection directe (identifiant du skill, sans IA)</button><label for="exactExpression">Calcul exact local (ex. 2 + 2 ou 1 / 3)</label><input id="exactExpression" maxlength="96" type="text" inputmode="text" placeholder="2 + 2"><button id="exactCalculate">Calculer sans IA</button><p id="exactResult" role="status"></p><p class="note" id="smartStats"></p><label for="skillSearch">Rechercher / filtrer</label><input id="skillSearch" placeholder="Ex. JSON, cinéma, audio" type="search">
 <label for="skillSelect">Compétence</label><select id="skillSelect"><option value="">Sélectionner</option></select><p class="note" id="skillHelp"></p>
 <label for="skillInput">Données d’entrée</label><textarea id="skillInput" maxlength="16000" rows="4"></textarea>
 <div class="actions"><button id="skillExample">Exemple</button><button id="skillRun" class="primary" disabled>Exécuter</button></div><button id="skillToFlow" disabled>Préparer dans le workflow</button>
