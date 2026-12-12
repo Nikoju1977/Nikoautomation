@@ -30,6 +30,13 @@ class EmbeddedTests(unittest.TestCase):
         self.assertEqual(self.req('/api/workflow')['value']['steps'],[]);self.assertEqual(self.req('/api/workflow',[])['status'],200)
     def test_catalogue(self):
         r=self.req('/api/status')['value'];self.assertEqual(len(r['tools']),1);self.assertEqual(len(r['skills']),200);self.assertEqual(sum(t['direct'] for t in r['tools']),1);self.assertFalse(r['docker']);self.assertTrue(r['ready']);self.assertFalse(r['budget']['external_billing_verified'])
+    def test_exact_arithmetic_bridge(self):
+        with patch('subprocess.run',side_effect=AssertionError('subprocess interdit')),patch('socket.socket',side_effect=AssertionError('socket interdit')):
+            for expression,expected in [('2+2','4'),('0,1+0,2','3/10'),('1/3','1/3')]:
+                r=json.loads(self.bridge.request('/api/smart/calculate',json.dumps({'expression':expression})))
+                self.assertEqual(r['status'],200);self.assertEqual(r['value']['result'],expected);self.assertFalse(r['value']['llm_used'])
+        for body in ('{"expression":"1/0"}','{"expression":"2**3"}','{"expression":"2+2","extra":1}','{"expression":null}','{"expression":"2+2","expression":"1+1"}'):
+            self.assertEqual(json.loads(self.bridge.request('/api/smart/calculate',body))['status'],400)
     def test_unknown_route(self):self.assertEqual(self.req('/api/shell')['status'],404)
     def test_unknown_action(self):self.assertEqual(self.req('/api/run',[self.step('exec','print(1)')])['status'],400)
     def test_external_engine(self):self.assertEqual(self.req('/api/run',[{'tool':'flowise','action':'start','input':''}])['status'],400)

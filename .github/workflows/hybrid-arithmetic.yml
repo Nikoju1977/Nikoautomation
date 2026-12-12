@@ -9,7 +9,7 @@ jobs:
   verify:
     if: github.event.repository.private == false && github.ref == 'refs/heads/experiment-hybrid-local-math'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,3 +20,10 @@ jobs:
           PYTHONPATH=app/src/main/python python3 -m unittest discover -s tests -p test_exact_arithmetic.py -v
           python3 -m py_compile app/src/main/python/exact_arithmetic.py app/src/main/python/android_bridge.py
           node --check app/src/main/assets/app.js
+      - name: Real bridge and browser integration
+        run: |
+          set -euo pipefail
+          python3 -m pip install -r requirements-toolbox.txt Pillow==12.3.0 playwright==1.57.0
+          python3 -m playwright install --with-deps chromium
+          python3 -m unittest discover -s tests -p test_embedded.py -v
+          python3 tests/skills_ui.py
