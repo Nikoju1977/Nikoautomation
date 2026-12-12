@@ -1,0 +1,28 @@
+name: RC79 isolated experiments
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Agent prototype tests
+        run: |
+          python -m unittest discover -s tests -p 'test_agent_budget_experiment.py'
+          python -m unittest discover -s tests -p 'test_agent_fusion_deadline.py'
+      - name: Build pinned Sculta source
+        run: |
+          git clone https://github.com/wrong-nebula/sculta.git /tmp/sculta
+          cd /tmp/sculta
+          git checkout --detach e6abfe4393e367d77213e9663e30d0542ac92b38
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked --release --target wasm32-unknown-unknown --manifest-path crates/sculta-wasm/Cargo.toml
+          cargo tree --locked --manifest-path crates/sculta-wasm/Cargo.toml
+          ls -lh target/wasm32-unknown-unknown/release/sculta_wasm.wasm
+          sha256sum target/wasm32-unknown-unknown/release/sculta_wasm.wasm
+      - name: Check WASM exports
+        run: |
+          node -e 'const fs=require("fs"); const m=new WebAssembly.Module(fs.readFileSync("/tmp/sculta/target/wasm32-unknown-unknown/release/sculta_wasm.wasm")); const names=WebAssembly.Module.exports(m).map(x=>x.name); for(const n of ["sculta_session_new","sculta_session_free","sculta_session_eval"]) if(!names.includes(n)) throw Error(n); console.log(names)'
