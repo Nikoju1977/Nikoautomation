@@ -14,7 +14,12 @@ public class ModelCatalogTest {
         check(ModelCatalog.byId("Qwen Coder 0.5B Q4_K_M")==ModelCatalog.MODELS[1],"official 0.5B ID");
         try{ModelCatalog.copyVerified(new ByteArrayInputStream(abc),new ByteArrayOutputStream(),2,()->false,x->{});throw new AssertionError("size not refused");}catch(IOException expected){}
         try{ModelCatalog.copyVerified(new ByteArrayInputStream(abc),new ByteArrayOutputStream(),10,()->true,x->{});throw new AssertionError("cancel not refused");}catch(IOException expected){}
-        check(ModelCatalog.MODELS.length==4,"4 approved models");
+        check(ModelCatalog.MODELS.length==5,"5 approved models");
+        check(ModelCatalog.byId("Qwen3 0.6B Q8_0")==ModelCatalog.QWEN3,"Qwen3 ID");
+        check(ModelCatalog.byHash("9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031")==ModelCatalog.QWEN3,"official Qwen3 digest");
+        check(ModelCatalog.QWEN3.asset==null,"optional import only");
+        check(ModelCatalog.formatPrompt(ModelCatalog.QWEN3,"system","question").endsWith("<|im_start|>assistant\n<think>\n\n</think>\n\n"),"Qwen3 no-thinking template");
+        check(ModelCatalog.formatPrompt(ModelCatalog.CODER,"system","question").equals("<|im_start|>system\nsystem<|im_end|>\n<|im_start|>user\nquestion<|im_end|>\n<|im_start|>assistant\n"),"legacy template unchanged");
         check(ModelCatalog.byHash(ModelCatalog.PLANNER.sha)==ModelCatalog.PLANNER,"planner digest");
         check(ModelCatalog.byHash(ModelCatalog.REVIEWER.sha)==ModelCatalog.REVIEWER,"reviewer digest");
         check(ModelCatalog.PLANNER.asset.endsWith("qwen-instruct-0.5b.gguf")&&ModelCatalog.REVIEWER.asset.endsWith("smollm2-360m.gguf"),"bundled assets");
@@ -32,6 +37,6 @@ public class ModelCatalogTest {
                 try{ModelCatalog.consensus(pair[0],pair[1]);throw new AssertionError("invalid consensus accepted");}catch(IllegalStateException expected){}
             }
         }finally{for(File f:dir.listFiles())f.delete();dir.delete();}
-        System.out.println("22 Java checks passed: verified imports, multi-model catalog, selection, consensus and disagreement");
+        System.out.println("Java checks passed: verified imports, multi-model catalog, selection, consensus and disagreement");
     }
 }

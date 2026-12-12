@@ -1,0 +1,5 @@
+# Experimental local Qwen3 import — NOT QUALIFIED
+
+Base RC78 c18c781d931beaa3937d71293942aaf7e65330db. Optional official Qwen3 0.6B Q8_0 (639 MB), Apache-2.0. No new bundled weights; no change to default planner/reviewer, signing, network permissions, model size limit, quality gates or existing CI workflows. No paid services. Import via Android SAF using the official file: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf . SHA-256 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031 .
+
+Pinned llama.cpp declares qwen3 support, but physical inference is unverified. Candidate adds allowlisted optional model and a non-thinking prompt prefix, preserving original prompts for existing models. Greedy generation is inherited and may degrade Qwen3 quality; no performance claim. The experimental model must pass real import, self-test, HTML generation, one-token constrained skill routing, malformed output rejection, cancellation, memory/thermal checks, license review and complete RC78 regression gates before merge or release. No APK or publication authorized by this branch.

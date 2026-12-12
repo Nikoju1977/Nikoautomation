@@ -130,7 +130,8 @@ final class LocalAi {
                 synchronized(this){if(cancel.get())throw new IllegalStateException("Annulé");exactRoute=true;testOutput=choice;finishedAt=SystemClock.elapsedRealtime();state="planned_skill";}return;
             }
             String skillSystem=skillPlanning?route.getString("system"):"";
-            String formatted="<|im_start|>system\n"+(skillPlanning?skillSystem:planning?"Classify the request. Reply with exactly one word: calculator, portfolio, tasks, budget, or unsupported. No explanation.":test?"You are a helpful assistant. Answer briefly.":SYSTEM)+"<|im_end|>\n<|im_start|>user\n"+prompt.trim()+"<|im_end|>\n<|im_start|>assistant\n";
+            String system=skillPlanning?skillSystem:planning?"Classify the request. Reply with exactly one word: calculator, portfolio, tasks, budget, or unsupported. No explanation.":test?"You are a helpful assistant. Answer briefly.":SYSTEM;
+            String formatted=ModelCatalog.formatPrompt(s,system,prompt.trim());
             int threads=admitStage(s,threadBudget);
             byte[] raw=nativeGenerate(new File(dir,s.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),threads,skillPlanning?1:planning?12:test?32:1900,skillPlanning?choices.length():0);
             if(raw==null||cancel.get())throw new IllegalStateException("Génération annulée ou vide");
@@ -141,7 +142,7 @@ final class LocalAi {
                     // nativeGenerate has returned: the first native model and context are freed.
                     int reviewThreads=admitStage(ModelCatalog.REVIEWER,threads);
                     synchronized(this){if(cancel.get())throw new IllegalStateException("Annulé");teamEvidence=s.id+" : "+choice;model=ModelCatalog.REVIEWER.id;nativeReset();}
-                    byte[] review=nativeGenerate(new File(dir,ModelCatalog.REVIEWER.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),formatted.getBytes(StandardCharsets.UTF_8),reviewThreads,1,choices.length());
+                    byte[] review=nativeGenerate(new File(dir,ModelCatalog.REVIEWER.file).getAbsolutePath().getBytes(StandardCharsets.UTF_8),ModelCatalog.formatPrompt(ModelCatalog.REVIEWER,system,prompt.trim()).getBytes(StandardCharsets.UTF_8),reviewThreads,1,choices.length());
                     if(review==null||cancel.get())throw new IllegalStateException("Validation annulée ou vide");
                     String second=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(review)).toString();
                     String reviewed=Python.getInstance().getModule("native_worker").callAttr("parse_route_choice",second,choices.toString()).toString();

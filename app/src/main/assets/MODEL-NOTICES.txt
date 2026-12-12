@@ -10,3 +10,8 @@ https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
 SmolLM2-360M-Instruct — Hugging Face Smol Models Research; third-party GGUF quantization by bartowski, Q4_K_M.
 https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
 https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF
+
+Optional experimental import, not packaged: Qwen3-0.6B-Q8_0 GGUF — Qwen Team, Apache-2.0.
+https://huggingface.co/Qwen/Qwen3-0.6B-GGUF
+https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/main/LICENSE
+SHA-256: 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031
