@@ -1,0 +1,3 @@
+# Qwen3 sampling diagnostic (not a release)
+
+Official recommendations: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF (non-thinking temperature 0.7, top-p 0.8, top-k 20, min-p 0, presence penalty 1.5). The original greedy configuration failed 2+2 twice. Compare four fixed raw-answer tasks with the original profile and the recommended profile across three fixed seeds. No answer replacement, no calculator, no relaxed arithmetic gate. The diagnostic only passes when all 12 recommended-profile checks pass. Even a pass is not general accuracy or Android qualification. No production changes, no model redistribution, no APK release, no Vercel. The RC78 and the two earlier qualification branches remain unchanged.
