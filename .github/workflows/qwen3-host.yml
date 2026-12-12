@@ -1,0 +1,61 @@
+name: Qwen3 experimental — free host qualification
+on:
+  push:
+    branches: [experiment-local-qwen3-06b]
+    paths:
+      - 'app/src/main/java/fr/studioniko/automation/ModelCatalog.java'
+      - 'app/src/main/java/fr/studioniko/automation/LocalAi.java'
+      - 'tests/java/**'
+      - '.github/workflows/qwen3-host.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qwen3-experiment-host
+  cancel-in-progress: false
+jobs:
+  host:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/experiment-local-qwen3-06b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Catalog regression and real optional model import
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/niko-qwen3/classes"
+          cd "$GITHUB_WORKSPACE"
+          javac -d "$RUNNER_TEMP/niko-qwen3/classes" app/src/main/java/fr/studioniko/automation/ModelCatalog.java tests/java/ModelCatalogTest.java tests/java/Qwen3HostTest.java
+          java -cp "$RUNNER_TEMP/niko-qwen3/classes" fr.studioniko.automation.ModelCatalogTest
+          curl --fail --location --retry 3 --max-time 300 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf' -o "$RUNNER_TEMP/niko-qwen3/model.gguf"
+          curl --fail --location --retry 3 --max-time 60 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/LICENSE' -o "$RUNNER_TEMP/niko-qwen3/LICENSE"
+          grep -F 'Apache License' "$RUNNER_TEMP/niko-qwen3/LICENSE"
+          java -cp "$RUNNER_TEMP/niko-qwen3/classes" fr.studioniko.automation.Qwen3HostTest "$RUNNER_TEMP/niko-qwen3/model.gguf" "$RUNNER_TEMP/niko-qwen3/prompt.txt"
+      - name: Build identical pinned llama.cpp revision for host CPU
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/niko-qwen3"
+          git init llama
+          git -C llama remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C llama fetch --depth 1 origin a7a98e0fffed794396b3fbad4dcdbbc184963645
+          git -C llama checkout --detach FETCH_HEAD
+          test "$(git -C llama rev-parse HEAD)" = a7a98e0fffed794396b3fbad4dcdbbc184963645
+          cmake -S llama -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TOOLS=ON
+          cmake --build build --config Release --target llama-cli --parallel 2
+      - name: Actual CPU inference, no network provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/niko-qwen3"
+          timeout 180 build/bin/llama-cli -m model.gguf -f prompt.txt --no-conversation --no-display-prompt --simple-io --temp 0 -c 512 -n 8 -t 2 > output.txt
+          cat output.txt
+          python3 -c 'from pathlib import Path; import re; s=Path("output.txt").read_text(); assert re.search(r"(?m)^\s*4[.!]?\s*$",s), "Unexpected actual inference output"'
+          echo 'QWEN3_HOST_INFERENCE_OK'
