@@ -1,0 +1,361 @@
+name: Hybrid local engine — complete Android qualification, no publication
+on:
+  push:
+    branches: [experiment-hybrid-local-math]
+    paths:
+      - 'app/**'
+      - 'voice/**'
+      - 'tools/**'
+      - 'qualification/**'
+      - 'tests/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'requirements-toolbox.txt'
+      - '.github/workflows/hybrid-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hybrid-android-qualification
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/experiment-hybrid-local-math'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Rust Craft — tests upstream et adaptateur
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+          rustup target add aarch64-linux-android x86_64-linux-android
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/niko-rust-host"
+          cargo test --offline --manifest-path app/src/main/rust/craft-sniff/Cargo.toml
+          cargo test --offline --manifest-path app/src/main/rust/craft-audio-resample/Cargo.toml
+          cargo test --offline --manifest-path app/src/main/rust/craft-jpeg-probe/Cargo.toml
+          if ! cargo fetch --locked --manifest-path app/src/main/rust/Cargo.toml; then
+            # Diagnostic only: a mismatch must still fail the quality gate.
+            diag=$(mktemp -d)
+            cp -a app/src/main/rust/. "$diag/"
+            cargo generate-lockfile --manifest-path "$diag/Cargo.toml" || exit 1
+            diff -u app/src/main/rust/Cargo.lock "$diag/Cargo.lock" || true
+            exit 1
+          fi
+          cargo test --offline --locked --manifest-path app/src/main/rust/Cargo.toml
+          cargo metadata --offline --locked --format-version 1 --manifest-path app/src/main/rust/Cargo.toml > "$RUNNER_TEMP/niko-cargo-metadata.json"
+      - name: Meshoptimizer — vrai moteur C++ sur hôte
+        run: |
+          set -euo pipefail
+          cpp=app/src/main/cpp
+          g++ -std=c++17 -O2 tests/meshopt_host.cpp "$cpp/meshopt_adapter.cpp" "$cpp/meshoptimizer/src/simplifier.cpp" "$cpp/meshoptimizer/src/allocator.cpp" "$cpp/meshoptimizer/src/vcacheoptimizer.cpp" -o "$RUNNER_TEMP/niko-meshopt-test"
+          "$RUNNER_TEMP/niko-meshopt-test"
+      - name: Tests Python, Java et JS
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffprobe
+          python -m pip install -r requirements-toolbox.txt Pillow==12.3.0
+          python -m unittest discover -s tests -v
+          node --check app/src/main/assets/app.js
+          node --check app/src/main/assets/cinema.js
+          node tests/cinema.test.js
+          node tests/voice-timing.test.js
+          node tests/video-assembly.test.js
+          node tests/video-assembly-handlers.test.js
+          python -m unittest discover -s tools -p test_license_notices.py -v
+          python tools/check_license_notices.py
+          python tools/check_upstream_notices.py
+          python -m unittest discover -s tools -p test_dependency_inventory.py -v
+          python tools/check_dependency_inventory.py
+          python -m unittest discover -s tools -p test_runtime_inventory.py -v
+          python -m unittest discover -s tools -p test_runtime_python_rust.py -v
+          python -m unittest discover -s tools -p test_package_rust_notices.py -v
+          python -m unittest discover -s tools -p test_check_python_notices.py -v
+          python tools/package_rust_notices.py --report qualification/rc59-python-rust-observed.json --metadata "$RUNNER_TEMP/niko-cargo-metadata.json" --output app/src/main/assets/licenses/rust
+          c++ -std=c++17 -Wall -Wextra -Werror -Ivoice/src/main/cpp tests/voice_window_test.cpp -o "$RUNNER_TEMP/niko-voice-window-test"
+          "$RUNNER_TEMP/niko-voice-window-test"
+          bash tests/check_java.sh
+          mkdir -p "$RUNNER_TEMP/niko-video-look"
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoLook.java tools/VideoLookTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoLookTest
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoClip.java tools/VideoClipTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoClipTest
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoClip.java app/src/main/java/fr/studioniko/automation/VideoSequence.java tools/VideoSequenceTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoSequenceTest
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoLut.java tools/VideoLutTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoLutTest
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoLutMix.java tools/VideoLutMixTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoLutMixTest
+          javac --release 8 -d "$RUNNER_TEMP/niko-video-look" app/src/main/java/fr/studioniko/automation/VideoFade.java tools/VideoFadeTest.java
+          java -cp "$RUNNER_TEMP/niko-video-look" fr.studioniko.automation.VideoFadeTest
+          bash tests/check_progress.sh
+          bash -n tests/android_boot_smoke.sh
+      - name: Qualité fonctionnelle navigateur
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+          python tests/team_browser.py
+          python tests/team_ui.py
+          python tests/skills_ui.py
+          python tests/ui_smoke.py
+          python tests/files_ui.py
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: SDK Android et NDK
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+      - name: Intégrer Qwen officiel et sa licence
+        run: |
+          mkdir -p app/src/main/assets/qwen
+          curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf' -o app/src/main/assets/qwen/qwen-0.5b.gguf
+          echo '1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32  app/src/main/assets/qwen/qwen-0.5b.gguf' | sha256sum --check
+          curl --fail --location --retry 3 https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/LICENSE -o app/src/main/assets/qwen/LICENSE
+          grep -q "Apache License" app/src/main/assets/qwen/LICENSE
+      - name: Intégrer les deux modèles spécialisés
+        run: |
+          curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf' -o app/src/main/assets/qwen/qwen-instruct-0.5b.gguf
+          echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  app/src/main/assets/qwen/qwen-instruct-0.5b.gguf' | sha256sum --check
+          curl --fail --location --retry 3 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf' -o app/src/main/assets/qwen/smollm2-360m.gguf
+          echo '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2  app/src/main/assets/qwen/smollm2-360m.gguf' | sha256sum --check
+      - name: Documenter les licences et attributions des modèles embarqués
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/licenses/models
+          cp app/src/main/assets/qwen/LICENSE app/src/main/assets/licenses/models/Apache-2.0.txt
+          printf '%s\n' 'Qwen2.5-Coder-0.5B-Instruct GGUF — Qwen — Apache-2.0' 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF' 'Qwen2.5-0.5B-Instruct GGUF — Qwen — Apache-2.0' 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF' 'SmolLM2-360M-Instruct — Hugging Face; GGUF quantization by bartowski — Apache-2.0' 'https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct' 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF' 'Depth Anything V2 Small — ONNX conversion by onnx-community — Apache-2.0' 'https://huggingface.co/onnx-community/depth-anything-v2-small' 'https://github.com/DepthAnything/Depth-Anything-V2' > app/src/main/assets/licenses/models/ATTRIBUTIONS.txt
+      - name: Générer les signaux de test des codecs
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffmpeg -hide_banner -encoders > /tmp/niko-ffmpeg-encoders.txt
+          for encoder in libmp3lame libvorbis libopus aac libx264 libx265; do
+            grep -E "[[:space:]]$encoder[[:space:]]" /tmp/niko-ffmpeg-encoders.txt
+          done
+          mkdir -p app/src/androidTest/assets/stream-codecs
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=1' -c:a libmp3lame app/src/androidTest/assets/stream-codecs/tone.mp3
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=1' -c:a libvorbis app/src/androidTest/assets/stream-codecs/tone.ogg
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' -c:a libopus app/src/androidTest/assets/stream-codecs/tone.opus
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=1' -c:a aac app/src/androidTest/assets/stream-codecs/tone.m4a
+          mkdir -p app/src/androidTest/assets/video-pro
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/avc.mkv
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=320x240:rate=10:duration=2' -c:v libx265 -threads 1 -pix_fmt yuv420p -x265-params 'pools=1:frame-threads=1:bframes=0:keyint=10' -tag:v hvc1 app/src/androidTest/assets/video-pro/hevc.mp4
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=960x720:rate=10:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/resize.mp4
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=red:size=960x720:r=10:d=1' -f lavfi -i 'color=c=blue:size=960x720:r=10:d=1' -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0[v]' -map '[v]' -map 2:a -c:v libx264 -threads 1 -pix_fmt yuv420p -bf 0 -g 10 -c:a aac -shortest app/src/androidTest/assets/video-pro/trim.mp4
+      - name: Générer les graphes ONNX embarqués
+        run: |
+          python tools/generate_neural_probe.py
+          test -s app/src/main/assets/neural/float.onnx
+          test -s app/src/main/assets/neural/quant.onnx
+      - name: Intégrer Depth Anything V2 Small quantifié
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx' -o app/src/main/assets/neural/depth-small.onnx
+          echo 'fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d  app/src/main/assets/neural/depth-small.onnx' | sha256sum --check
+      - name: Préparer un échantillon vocal français et le modèle Whisper de test
+        run: |
+          set -euo pipefail
+          if ! command -v espeak-ng >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends espeak-ng
+          fi
+          mkdir -p app/src/androidTest/assets/voice-test
+          curl --fail --location --retry 3 'https://huggingface.co/ggerganov/whisper.cpp/resolve/0b364b566045a405be7225ee1e415a073e04da77/ggml-tiny-q5_1.bin' -o app/src/androidTest/assets/voice-test/tiny.bin
+          echo '818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7  app/src/androidTest/assets/voice-test/tiny.bin' | sha256sum --check
+          espeak-ng -v fr -s 135 -w "$RUNNER_TEMP/niko-fr.wav" 'Bonjour tout le monde. Bonjour tout le monde.'
+          ffmpeg -hide_banner -loglevel error -y -i "$RUNNER_TEMP/niko-fr.wav" -af apad -t 10 -ar 16000 -ac 1 -c:a pcm_s16le app/src/androidTest/assets/voice-test/french.wav
+          ffmpeg -hide_banner -loglevel error -y -stream_loop 6 -i app/src/androidTest/assets/voice-test/french.wav -t 70 -ar 16000 -ac 1 -c:a pcm_s16le app/src/androidTest/assets/voice-test/french-long.wav
+          ffmpeg -hide_banner -loglevel error -y -i app/src/androidTest/assets/voice-test/french.wav -ar 44100 -ac 2 -c:a libmp3lame -b:a 128k app/src/androidTest/assets/voice-test/french.mp3
+          ffmpeg -hide_banner -loglevel error -y -i app/src/androidTest/assets/voice-test/french.wav -ar 48000 -ac 2 -c:a flac app/src/androidTest/assets/voice-test/french.flac
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=black:s=320x240:r=10:d=10" -i app/src/androidTest/assets/voice-test/french.wav -t 10 -c:v libx264 -threads 1 -pix_fmt yuv420p -c:a aac -ar 48000 -ac 2 app/src/androidTest/assets/voice-test/french.mp4
+      - name: Compiler APK et test instrumenté natif
+        id: build_apk
+        env:
+          NIKO_ANDROID_KEYSTORE_B64: ''
+          NIKO_ANDROID_STORE_PASSWORD: ''
+          NIKO_ANDROID_KEY_ALIAS: ''
+          NIKO_ANDROID_KEY_PASSWORD: ''
+          NIKO_REQUIRE_STABLE_SIGNING: ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_apk() {
+            local log attempt
+            log="$(mktemp "$RUNNER_TEMP/niko-gradle.XXXXXX.log")"
+            local -a endpoints=(
+              'https://maven-central.storage-download.googleapis.com/maven2/'
+              'https://repo.maven.apache.org/maven2/'
+              'https://repo1.maven.org/maven2/'
+            )
+            for attempt in 1 2 3; do
+              export NIKO_CENTRAL_MAVEN="${endpoints[$((attempt-1))]}"
+              echo "Maven Central source: $NIKO_CENTRAL_MAVEN"
+              local path='com/chaquo/python/gradle/16.1.0/gradle-16.1.0.pom'
+              if ! curl --fail --silent --show-error --location --connect-timeout 10 --max-time 25 -o /dev/null "${NIKO_CENTRAL_MAVEN}${path}"; then
+                echo "::warning::Chaquopy POM probe failed; Gradle will report resolution status."
+              fi
+              if gradle --no-daemon --init-script tools/runtime-inventory.init.gradle :app:assembleDebug :app:assembleDebugAndroidTest :app:nikoRuntimeInventory 2>&1 | tee "$log"; then
+                rm -f -- "$log"
+                return 0
+              fi
+              if [[ "$attempt" == 3 ]]; then rm -f -- "$log"; return 1; fi
+              if grep -Fq "Plugin [id: 'com.chaquo.python', version: '16.1.0'" "$log" && grep -Fq "could not resolve plugin artifact 'com.chaquo.python:gradle:16.1.0'" "$log"; then
+                echo "::warning::Chaquopy resolution failure; selecting next Maven Central endpoint."
+              elif grep -Eiq 'Could not (GET|HEAD).*https://(repo\.maven\.apache\.org|repo1\.maven\.org|maven-central\.storage-download\.googleapis\.com)/maven2/.*(status code 429|Too Many Requests)' "$log"; then
+                echo "::warning::Maven Central HTTP 429; selecting next allowlisted endpoint."
+              else
+                rm -f -- "$log"
+                return 1
+              fi
+              sleep "$((attempt * 30))"
+            done
+          }
+          if [[ -z "$NIKO_ANDROID_KEYSTORE_B64" && -z "$NIKO_ANDROID_STORE_PASSWORD" && -z "$NIKO_ANDROID_KEY_ALIAS" && -z "$NIKO_ANDROID_KEY_PASSWORD" ]]; then
+            if [[ "$NIKO_REQUIRE_STABLE_SIGNING" == 'true' ]]; then echo 'Signature permanente requise'; exit 1; fi
+            echo 'signing_mode=debug temporaire' >> "$GITHUB_OUTPUT"
+            build_apk
+          else
+            : "${NIKO_ANDROID_KEYSTORE_B64:?Secret manquant}"
+            : "${NIKO_ANDROID_STORE_PASSWORD:?Secret manquant}"
+            : "${NIKO_ANDROID_KEY_ALIAS:?Secret manquant}"
+            : "${NIKO_ANDROID_KEY_PASSWORD:?Secret manquant}"
+            umask 077
+            keyfile="$(mktemp "$RUNNER_TEMP/niko-signing.XXXXXX.p12")"
+            trap 'rm -f -- "$keyfile"' EXIT
+            printf '%s' "$NIKO_ANDROID_KEYSTORE_B64" | base64 --decode > "$keyfile"
+            unset NIKO_ANDROID_KEYSTORE_B64
+            export NIKO_KEYSTORE_PATH="$keyfile"
+            build_apk
+            echo 'signing_mode=clé permanente' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Contrôler APK et bibliothèques
+        env:
+          NIKO_EXPECTED_CERT_SHA256: ''
+          NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
+          NIKO_REQUIRE_STABLE_SIGNING: ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          python tools/check_license_notices.py --apk "$apk"
+          unzip -p "$apk" assets/licenses/models/ATTRIBUTIONS.txt | cmp - app/src/main/assets/licenses/models/ATTRIBUTIONS.txt
+          unzip -p "$apk" assets/licenses/models/Apache-2.0.txt | cmp - app/src/main/assets/licenses/models/Apache-2.0.txt
+          python tools/check_upstream_notices.py --apk "$apk"
+          python tools/package_rust_notices.py --report qualification/rc59-python-rust-observed.json --apk "$apk"
+          python tools/runtime_python_rust.py --apk "$apk" --cargo-metadata "$RUNNER_TEMP/niko-cargo-metadata.json" | tee "$RUNNER_TEMP/niko-python-rust-observed.json"
+          python tools/check_python_notices.py --expected qualification/rc59-python-rust-observed.json --actual "$RUNNER_TEMP/niko-python-rust-observed.json"
+          python tools/runtime_inventory.py --graph app/build/reports/niko-runtime-components.json --cache "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1" --apk "$apk" | tee "$RUNNER_TEMP/niko-runtime-evidence.json"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > /tmp/niko-signature.txt
+          [[ "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest: ' /tmp/niko-signature.txt)" == 1 ]] || { echo 'Un signataire APK unique requis'; exit 1; }
+          cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/niko-signature.txt | tr '[:upper:]' '[:lower:]')"
+          [[ "$cert" =~ ^[0-9a-f]{64}$ ]]
+          if [[ -n "$NIKO_EXPECTED_CERT_SHA256" ]]; then
+            expected="$(printf '%s' "$NIKO_EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
+            [[ "$expected" =~ ^[0-9a-f]{64}$ && "$cert" == "$expected" ]] || { echo 'Certificat APK inattendu'; exit 1; }
+            echo 'Empreinte du certificat APK vérifiée.'
+          elif [[ "$NIKO_REQUIRE_STABLE_SIGNING" == 'true' || "$NIKO_SIGNING_MODE" == 'clé permanente' ]]; then
+            echo 'Empreinte de certificat permanente requise'; exit 1
+          else
+            echo '::warning::Signature vérifiée, continuité non épinglée ; qualification uniquement.'
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/niko-badging.txt
+          grep -F "package: name='fr.studioniko.automation.rc78test' versionCode='40'" /tmp/niko-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > /tmp/niko-permissions.txt
+          if grep -Fq android.permission.INTERNET /tmp/niko-permissions.txt; then echo 'Permission Internet interdite';exit 1;fi
+          unzip -Z1 "$apk" > /tmp/niko-apk-files.txt
+          grep -Fx "assets/qwen/qwen-0.5b.gguf" /tmp/niko-apk-files.txt
+          unzip -p "$apk" assets/qwen/qwen-0.5b.gguf | sha256sum | grep -F "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32"
+          unzip -p "$apk" assets/qwen/qwen-instruct-0.5b.gguf | sha256sum | grep -F '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+          unzip -p "$apk" assets/qwen/smollm2-360m.gguf | sha256sum | grep -F '2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2'
+          grep -Fx "assets/neural/float.onnx" /tmp/niko-apk-files.txt
+          grep -Fx "assets/neural/quant.onnx" /tmp/niko-apk-files.txt
+          unzip -p "$apk" assets/neural/depth-small.onnx | sha256sum | grep -F "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d"
+          for abi in arm64-v8a x86_64; do
+            grep -Fx "lib/$abi/libniko_inference.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libniko_whisper.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libniko_craft.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libonnxruntime.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libonnxruntime4j_jni.so" /tmp/niko-apk-files.txt
+            grep -Fx "lib/$abi/libpython3.11.so" /tmp/niko-apk-files.txt
+          done
+      - name: Fetch and verify optional official Qwen3 (test only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --max-time 300 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf' -o "$RUNNER_TEMP/qwen3-test.gguf"
+          echo "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031  $RUNNER_TEMP/qwen3-test.gguf" | sha256sum --check
+      - name: KVM pour émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android et inférence réelle
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: true
+          script: bash tests/android_boot_smoke.sh && bash tests/hybrid_android_smoke.sh && bash tests/qwen3_android_smoke.sh
+      - name: Préparer le dossier de qualification et empreintes
+        if: success()
+        shell: bash
+        env:
+          NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/niko-qualification"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          sha256sum "$apk" | awk '{print $1 "  Nikoautomation-5.32.0-rc78.apk"}' > "$RUNNER_TEMP/niko-qualification/SHA256SUMS.txt"
+          printf '%s\n' "commit=$GITHUB_SHA" "run=$GITHUB_RUN_ID" "signing=$NIKO_SIGNING_MODE" "status=qualification emulator only; physical and migration gates remain open" > "$RUNNER_TEMP/niko-qualification/STATUS.txt"
+          cp /tmp/niko-signature.txt /tmp/niko-badging.txt /tmp/niko-permissions.txt "$RUNNER_TEMP/niko-qualification/"
+          cp "$RUNNER_TEMP/niko-runtime-evidence.json" "$RUNNER_TEMP/niko-python-rust-observed.json" "$RUNNER_TEMP/niko-qualification/"
+          unzip -Z1 "$apk" | grep -E '^(lib/|assets/chaquopy/)' > "$RUNNER_TEMP/niko-qualification/runtime-files.txt"
+          cp qualification/rc78-upstream-notices.json "$RUNNER_TEMP/niko-qualification/"
+          # Record actual ELF dependencies for redistribution review, without publishing binaries.
+          native_dir="$(mktemp -d)"
+          unzip -q "$apk" 'lib/*/*.so' -d "$native_dir"
+          readelf_bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          if ! test -x "$readelf_bin"; then
+            readelf_bin="$(command -v readelf || true)"
+          fi
+          if ! test -x "$readelf_bin"; then
+            echo "::error::No executable ELF inspection tool found"
+            exit 1
+          fi
+          "$readelf_bin" --version
+          test -d "$native_dir/lib"
+          (
+            cd "$native_dir"
+            while IFS= read -r -d '' lib; do
+              printf '\n=== %s ===\n' "$lib"
+              sha256sum "$lib"
+              "$readelf_bin" -d "$lib"
+            done < <(find lib -type f -name '*.so' -print0 | sort -z)
+          ) > "$RUNNER_TEMP/niko-qualification/native-elf-dependencies.txt"
+          rm -rf "$native_dir"
