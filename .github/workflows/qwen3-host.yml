@@ -57,5 +57,5 @@ jobs:
           cd "$RUNNER_TEMP/niko-qwen3"
           timeout 180 build/bin/llama-cli -m model.gguf -f prompt.txt --no-conversation --no-display-prompt --simple-io --temp 0 -c 512 -n 8 -t 2 > output.txt
           cat output.txt
-          python3 -c 'from pathlib import Path; import re; s=Path("output.txt").read_text(); assert re.search(r"(?m)^\s*4[.!]?\s*$",s), "Unexpected actual inference output"'
+          python3 -c 'from pathlib import Path; import re; s=Path("output.txt").read_text(); assert s.replace("[end of text]","").strip() == "4", "Unexpected actual inference output"'
           echo 'QWEN3_HOST_INFERENCE_OK'

@@ -18,7 +18,7 @@ permissions:
   contents: read
 concurrency:
   group: qwen3-android-qualification
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     if: github.event.repository.private == false && github.ref == 'refs/heads/experiment-local-qwen3-06b'

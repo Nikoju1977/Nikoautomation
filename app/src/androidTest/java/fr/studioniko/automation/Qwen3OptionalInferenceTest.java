@@ -7,6 +7,9 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.json.JSONObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+import java.nio.charset.StandardCharsets;
 import java.io.*;
 import static org.junit.Assert.*;
 
@@ -25,6 +28,7 @@ public class Qwen3OptionalInferenceTest {
             },ModelCatalog.MAX_BYTES,()->false,n->{});
         }
         assertSame(ModelCatalog.QWEN3,ModelCatalog.byHash(hash));
+        synchronized(Python.class){if(!Python.isStarted())Python.start(new AndroidPlatform(ctx));}
         LocalAi engine=new LocalAi(ctx.getFilesDir());
         try {
             assertEquals(6500,LocalAi.nativeProbe());
@@ -55,6 +59,12 @@ public class Qwen3OptionalInferenceTest {
             assertEquals("stats",state.getString("testOutput"));
             assertEquals("model",state.getString("routeMode"));
             assertEquals(1,state.getInt("tokens"));
+            System.out.println("QWEN3_ANDROID_ROUTING_OK");
+            String prompt=ModelCatalog.formatPrompt(ModelCatalog.QWEN3,"Answer only with the number. Do not explain.","What is 2 + 2?");
+            LocalAi.nativeReset();
+            byte[] answer=LocalAi.nativeGenerate(model.getAbsolutePath().getBytes(StandardCharsets.UTF_8),prompt.getBytes(StandardCharsets.UTF_8),2,8,0);
+            assertNotNull(answer);
+            assertEquals("Arithmetic smoke test", "4",new String(answer,StandardCharsets.UTF_8).trim());
             System.out.println("QWEN3_ANDROID_INFERENCE_OK");
         } finally {engine.close();}
     }
