@@ -1,0 +1,56 @@
+name: Local LLM comparison — 1.5B and 1.7B qualification
+on:
+  push:
+    branches: [experiment-local-llm-comparison]
+    paths:
+      - 'app/src/main/java/fr/studioniko/automation/ModelCatalog.java'
+      - 'app/src/main/java/fr/studioniko/automation/LocalAi.java'
+      - 'tests/java/**'
+      - 'tests/compare_local_llms.py'
+      - '.github/workflows/compare-local-llms.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-llm-comparison
+  cancel-in-progress: false
+jobs:
+  host:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/experiment-local-llm-comparison'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download pinned model files and verify SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/niko-qwen3"
+          cd "$RUNNER_TEMP/niko-qwen3"
+          curl --fail --location --retry 3 --max-time 300 'https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/daeb8e2d528a760970442092f6bf1e55c3b659eb/Qwen3-1.7B-Q4_K_M.gguf' -o qwen3-1.7b.gguf
+          echo 'd2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5  qwen3-1.7b.gguf' | sha256sum --check
+          curl --fail --location --retry 3 --max-time 300 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/dd26da440ef0330c47919d1ecae0966d24022222/qwen2.5-1.5b-instruct-q4_k_m.gguf' -o qwen25-1.5b.gguf
+          echo '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  qwen25-1.5b.gguf' | sha256sum --check
+          for model in *.gguf; do test "$(stat -c%s "$model")" -le 1300000000; done
+      - name: Build identical pinned llama.cpp revision for host CPU
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/niko-qwen3"
+          git init llama
+          git -C llama remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C llama fetch --depth 1 origin a7a98e0fffed794396b3fbad4dcdbbc184963645
+          git -C llama checkout --detach FETCH_HEAD
+          test "$(git -C llama rev-parse HEAD)" = a7a98e0fffed794396b3fbad4dcdbbc184963645
+          cmake -S llama -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_TOOLS=ON
+          cmake --build build --config Release --target llama-cli --parallel 2
+      - name: Compare raw responses on fixed bilingual tasks
+        run: |
+          set -euo pipefail
+          python3 tests/compare_local_llms.py "$RUNNER_TEMP/niko-qwen3/build/bin/llama-cli" "$RUNNER_TEMP/niko-qwen3"

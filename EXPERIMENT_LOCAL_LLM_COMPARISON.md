@@ -1,0 +1,3 @@
+# Local LLM comparison — experimental only
+
+Two Apache-2.0 candidates, weights pinned and SHA-256 verified: Qwen3 1.7B Q4_K_M from ggml-org (1.28 GB), Qwen2.5 1.5B Instruct Q4_K_M from Qwen (1.12 GB). Both are below the existing decimal 1.3 GB cap subject to actual byte check. Eight identical bilingual tasks, including previous four failed-model tasks. Qwen3 tests three fixed seeds, Qwen2.5 uses deterministic greedy. No production model added, no old model removed, no APK redistribution. A perfect score on this small host suite only qualifies a candidate for further Android testing. Prior Qwen3 0.6B failure and all existing gates remain unchanged. No paid services or Vercel.
