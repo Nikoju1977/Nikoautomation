@@ -3,6 +3,8 @@ No model calls, shell, network, arbitrary execution or autonomous actions.
 Shared mission state exists only for the duration of a run.
 """
 import hashlib
+import time
+import math
 from types import MappingProxyType
 from collections import namedtuple
 from html.parser import HTMLParser
@@ -84,10 +86,20 @@ class StageState:
         finally:
             self._pending={};self._role=None
 
-def run_fusion(kind,prompt,kinds,build,audit):
+def run_fusion(kind,prompt,kinds,build,audit,*,max_seconds=30,clock=time.monotonic):
+    if not isinstance(max_seconds,(int,float)) or isinstance(max_seconds,bool) or not math.isfinite(max_seconds) or max_seconds<=0:
+        raise ValueError('Budget temporel invalide')
+    deadline=clock()+max_seconds
+    def check_budget():
+        if clock()>=deadline:raise ValueError('Budget temporel de mission dépassé')
     journal=[];state=StageState(strict=True)
     def step(role,fn):
-        result=state.run(role,fn)
+        check_budget()
+        def bounded_stage():
+            result=fn()
+            check_budget()
+            return result
+        result=state.run(role,bounded_stage)
         if not isinstance(result,str) or not result:raise ValueError('Résultat agent absent : '+role)
         journal.append({'role':role,'result':result,'ok':True})
     def analyst():
