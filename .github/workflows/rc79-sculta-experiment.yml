@@ -1,14 +1,27 @@
 name: RC79 isolated experiments
 on:
   workflow_dispatch:
+  push:
+    branches: [experiment/rc79-agent-budget]
+    paths:
+      - '.github/workflows/rc79-sculta-experiment.yml'
+      - 'app/src/main/python/agent_fusion.py'
+      - 'tests/test_agent_budget_experiment.py'
+      - 'tests/test_agent_fusion_deadline.py'
 permissions:
   contents: read
+concurrency:
+  group: rc79-isolated-qualification
+  cancel-in-progress: true
 jobs:
   experiment:
-    runs-on: ubuntu-latest
+    if: github.event.repository.private == false && github.ref == 'refs/heads/experiment/rc79-agent-budget'
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Agent prototype tests
         run: |
           python -m unittest discover -s tests -p 'test_agent_budget_experiment.py'
@@ -23,6 +36,6 @@ jobs:
           cargo tree --locked --manifest-path crates/sculta-wasm/Cargo.toml
           ls -lh target/wasm32-unknown-unknown/release/sculta_wasm.wasm
           sha256sum target/wasm32-unknown-unknown/release/sculta_wasm.wasm
-      - name: Check WASM exports
+      - name: Check WASM exports and session lifecycle
         run: |
-          node -e 'const fs=require("fs"); const m=new WebAssembly.Module(fs.readFileSync("/tmp/sculta/target/wasm32-unknown-unknown/release/sculta_wasm.wasm")); const names=WebAssembly.Module.exports(m).map(x=>x.name); for(const n of ["sculta_session_new","sculta_session_free","sculta_session_eval"]) if(!names.includes(n)) throw Error(n); console.log(names)'
+          node -e 'const fs=require("fs"); const m=new WebAssembly.Module(fs.readFileSync("/tmp/sculta/target/wasm32-unknown-unknown/release/sculta_wasm.wasm")); const names=WebAssembly.Module.exports(m).map(x=>x.name); for(const n of ["sculta_session_new","sculta_session_free","sculta_session_eval"]) if(!names.includes(n)) throw Error(n); const i=new WebAssembly.Instance(m,{}); const e=i.exports; const a=e.sculta_session_new(); const b=e.sculta_session_new(); if(!a||!b||a===b) throw Error("invalid sessions"); e.sculta_session_free(a); e.sculta_session_free(b); console.log("WASM session lifecycle OK", names)'
