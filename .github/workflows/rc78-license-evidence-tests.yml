@@ -5,6 +5,8 @@ on:
     paths:
       - 'tools/inventory_apk_license_evidence.py'
       - 'tools/test_inventory_apk_license_evidence.py'
+      - 'tools/maven_license_evidence.py'
+      - 'tools/test_maven_license_evidence.py'
       - '.github/workflows/rc78-license-evidence-tests.yml'
   workflow_dispatch:
 permissions:
@@ -16,3 +18,5 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: python3 -m unittest discover -s tools -p test_inventory_apk_license_evidence.py -v
+
+      - run: python3 -m unittest discover -s tools -p test_maven_license_evidence.py -v
