@@ -23,6 +23,18 @@ public final class VisualMemoryTest {
             var results=new VisualMemory(root).search(basis(0),2,()->false);
             check(results.size()==2&&results.get(0).id.equals("a")&&results.get(1).id.equals("c"));
             check(results.get(0).score>0.99999);
+            m.put("d","Éclairage néon",basis(1),()->false);
+            var text=m.list("ECLAIRAGE NEON",50,()->false);
+            check(text.indexed==4&&text.matched==1&&text.items.get(0).id.equals("d"));
+            check(m.list("plan",1,()->false).matched==3);
+            check(m.list("inexistant",50,()->false).items.isEmpty());
+            var filtered=m.search(basis(0),50,0.9,"plan",()->false);
+            check(filtered.indexed==4&&filtered.matched==2&&filtered.items.get(0).id.equals("a"));
+            check(m.search(basis(0),50,0.9,"neon",()->false).items.isEmpty());
+            check(m.search(basis(0),1,-1.0,"plan",()->false).matched==3);
+            try{m.search(basis(0),1,Double.NaN,"",()->false);throw new AssertionError();}catch(IllegalArgumentException expected){}
+            try{m.list("",50,()->true);throw new AssertionError();}catch(IOException expected){}
+            check(m.remove("d",()->false));
             m.put("a","Remplacé",basis(1),()->false);
             check(m.search(basis(0),1,()->false).get(0).id.equals("c"));
             try{m.put("bad","",new float[768],()->false);throw new AssertionError();}catch(IllegalArgumentException expected){}

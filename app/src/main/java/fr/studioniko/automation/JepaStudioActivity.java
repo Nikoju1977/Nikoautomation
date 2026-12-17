@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
+import android.provider.DocumentsContract;
+import android.text.InputFilter;
 import android.graphics.Color;
 import android.view.View;
 import android.widget.*;
@@ -21,9 +23,10 @@ public final class JepaStudioActivity extends Activity {
     private int picking;
     private JepaEngine engine;
     private LinearLayout panel;
-    private EditText id,label;
+    private EditText id,label,filter;
+    private Spinner threshold;
     private TextView status,result;
-    private Button model,remember,search,cinema,forget,cancel;
+    private Button model,modelAlternate,remember,search,browse,cinema,forget,cancel;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         engine=new JepaEngine(getApplicationContext());
@@ -38,9 +41,29 @@ public final class JepaStudioActivity extends Activity {
         text("LAB • Vision locale et dérushage",16);
         text("Aucune image originale enregistrée. Les scores représentent une ressemblance visuelle, pas une certitude.",14);
         model=button("Importer le GGUF autorisé",()->pick(MODEL,"*/*"));
+        modelAlternate=button("Autre sélecteur de fichiers (GGUF)",()->pick(MODEL,"*/*",true));
         id=new EditText(this);id.setHint("Identifiant unique (ex. plan-001)");id.setSingleLine(true);panel.addView(id);
         label=new EditText(this);label.setHint("Libellé de la référence");label.setSingleLine(true);panel.addView(label);
         remember=button("Mémoriser une image",()->pick(REMEMBER,"image/*"));
+        TextView searchHeading=text("RECHERCHE LOCALE",18);searchHeading.setTextColor(Color.rgb(118,222,193));
+        filter=new EditText(this);filter.setHint("Mots-clés : identifiant ou libellé");
+        filter.setSingleLine(true);filter.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});
+        panel.addView(filter);
+        text("Seuil cosinus (indicatif, pas une probabilité)",14);
+        threshold=new Spinner(this);
+        ArrayAdapter<String> options=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,
+            new String[]{"Tous les scores","≥ 0,50","≥ 0,75","≥ 0,90"});
+        options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        threshold.setAdapter(options);panel.addView(threshold);
+        browse=button("Rechercher par mots-clés / voir les références",()->{
+            final String q=filter.getText().toString();
+            runTask(()->{
+                VisualMemory.Results<VisualMemory.Listing> found=engine.listReferences(q,50,cancelled::get);
+                StringBuilder s=new StringBuilder(summary(found.indexed,found.matched,found.items.size()));
+                for(VisualMemory.Listing hit:found.items)s.append(hit.id).append(" · ").append(hit.label).append('\n');
+                return s.toString();
+            });
+        });
         search=button("Trouver des références similaires",()->pick(SEARCH,"image/*"));
         forget=button("Supprimer la référence",()->{
             final String key=id.getText().toString().trim();
@@ -62,19 +85,25 @@ public final class JepaStudioActivity extends Activity {
     }
     private void controls(){
         boolean enabled=!busy&&picking==0&&!destroyed;
-        for(Button b:new Button[]{model,remember,search,cinema,forget})b.setEnabled(enabled);
+        for(Button b:new Button[]{model,modelAlternate,remember,search,browse,cinema,forget})b.setEnabled(enabled);
+        filter.setEnabled(enabled);threshold.setEnabled(enabled);
         cinema.setEnabled(enabled&&Build.VERSION.SDK_INT>=27);
         id.setEnabled(enabled);label.setEnabled(enabled);cancel.setEnabled(busy&&!cancelled.get());
     }
-    private void pick(int kind,String mime){
+    private void pick(int kind,String mime){pick(kind,mime,false);}
+    private void pick(int kind,String mime,boolean alternate){
         if(busy||picking!=0)return;
         if(kind==REMEMBER&&!id.getText().toString().trim().matches("[A-Za-z0-9._-]{1,128}")){
             status.setText("Choisir un identifiant unique valide.");return;
         }
         picking=kind;controls();
-        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        Intent intent=new Intent(alternate?Intent.ACTION_GET_CONTENT:Intent.ACTION_OPEN_DOCUMENT);
         intent.setType(mime);intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if(kind==MODEL&&!alternate&&Build.VERSION.SDK_INT>=26)
+            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                DocumentsContract.buildDocumentUri("com.android.externalstorage.documents","primary:Documents"));
         try{startActivityForResult(intent,kind);}catch(RuntimeException e){picking=0;controls();status.setText("Sélecteur indisponible.");}
     }
     @Override protected void onSaveInstanceState(Bundle out){
@@ -89,12 +118,18 @@ public final class JepaStudioActivity extends Activity {
         final String key=id.getText().toString().trim(),name=label.getText().toString().trim();
         if(request==MODEL)runTask(()->{engine.importModel(getContentResolver(),uri,cancelled::get);return "Modèle vérifié et importé.";});
         else if(request==REMEMBER)runTask(()->{engine.rememberImage(getContentResolver(),uri,key,name,cancelled::get);return "Référence mémorisée : "+key;});
-        else if(request==SEARCH)runTask(()->{
-            StringBuilder s=new StringBuilder("Références similaires\n");
-            for(VisualMemory.Hit hit:engine.findSimilar(getContentResolver(),uri,20,cancelled::get))
-                s.append(String.format(Locale.FRANCE,"%s · %s · %.3f%n",hit.id,hit.label,hit.score));
-            return s.toString();
-        });
+        else if(request==SEARCH){
+            final String q=filter.getText().toString();
+            final double min=new double[]{-1.0,0.50,0.75,0.90}[Math.max(0,threshold.getSelectedItemPosition())];
+            runTask(()->{
+                VisualMemory.Results<VisualMemory.Hit> found=engine.findSimilar(getContentResolver(),uri,50,min,q,cancelled::get);
+                StringBuilder s=new StringBuilder("Références similaires\n").append(summary(found.indexed,found.matched,found.items.size()));
+                int rank=0;
+                for(VisualMemory.Hit hit:found.items)
+                    s.append(String.format(Locale.FRANCE,"%d. %s · %s · cosinus %.3f%n",++rank,hit.id,hit.label,hit.score));
+                return s.toString();
+            });
+        }
         else if(request==CINEMA)runTask(()->{
             StringBuilder s=new StringBuilder("Rapport indicatif — timecodes échantillonnés\n");
             for(CinemaAnalysis.Sample a:engine.analyzeVideo(getContentResolver(),uri,32,cancelled::get)){
@@ -104,6 +139,17 @@ public final class JepaStudioActivity extends Activity {
             return s.toString();
         });
     }
+    private static String summary(int indexed,int matched,int shown){
+        if(indexed==0)return "Mémoire vide : mémoriser une première image.\n";
+        if(matched==0)return "Aucune référence correspondante sur "+indexed+". Modifier les mots-clés ou le seuil.\n";
+        return shown+" affichée(s) sur "+matched+" correspondance(s) ; "+indexed+" référence(s) enregistrée(s).\n";
+    }
+    private static String explain(Throwable e){
+        String message=e.getMessage()==null?"Traitement impossible":e.getMessage();
+        if(e instanceof SecurityException||message.contains("has no access")||message.contains("Permission Denial"))
+            return "Accès au fichier refusé par Android. Pour un GGUF, copiez-le dans Stockage interne > Documents, puis utilisez le sélecteur Documents ou Autre sélecteur. Aucun accès global aux fichiers n'est requis.";
+        return message;
+    }
     private interface Job{String call()throws Exception;}
     private void runTask(Job job){
         if(busy||destroyed)return;
@@ -111,7 +157,7 @@ public final class JepaStudioActivity extends Activity {
         try{worker.execute(()->{
             String message;boolean ok;
             try{message=job.call();ok=true;}
-            catch(Exception|LinkageError e){message=e.getMessage()==null?"Traitement impossible":e.getMessage();ok=false;}
+            catch(Exception|LinkageError e){message=explain(e);ok=false;}
             final String output=message;final boolean success=ok;
             runOnUiThread(()->{
                 if(destroyed)return;

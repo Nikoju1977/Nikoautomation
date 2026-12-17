@@ -3,6 +3,7 @@ package fr.studioniko.automation;
 import java.io.*;
 import java.util.*;
 import java.security.*;
+import java.text.Normalizer;
 import java.util.function.BooleanSupplier;
 
 /** Bounded, local, model-versioned visual embeddings. No images or URIs are stored. */
@@ -107,20 +108,71 @@ final class VisualMemory {
             write(entries,cancelled);return true;
         }
     }
-    List<Hit> search(float[] query,int max,BooleanSupplier cancelled)throws IOException{
+    private static String normalizeText(String value){
+        return Normalizer.normalize(value,Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT).trim();
+    }
+    private static String[] tokens(String query){
+        if(query==null||query.length()>256)throw new IllegalArgumentException("Recherche invalide");
+        String q=normalizeText(query);
+        return q.isEmpty()?new String[0]:q.split("\\s+");
+    }
+    private static boolean matches(Entry entry,String[] terms){
+        String haystack=normalizeText(entry.id+" "+entry.label);
+        for(String term:terms)if(!haystack.contains(term))return false;
+        return true;
+    }
+    static final class Listing {
+        final String id,label;
+        Listing(String id,String label){this.id=id;this.label=label;}
+    }
+    static final class Results<T> {
+        final List<T> items;
+        final int indexed,matched;
+        Results(List<T> items,int indexed,int matched){
+            this.items=Collections.unmodifiableList(items);this.indexed=indexed;this.matched=matched;
+        }
+    }
+    Results<Listing> list(String filter,int max,BooleanSupplier cancelled)throws IOException{
         if(max<1||max>MAX_RESULTS)throw new IllegalArgumentException("Nombre de résultats invalide");
+        String[] terms=tokens(filter);
+        synchronized(VisualMemory.class){
+            Map<String,Entry> entries=read();
+            List<Listing> hits=new ArrayList<>();
+            int matched=0;
+            for(Entry entry:entries.values()){
+                JepaModelStore.check(cancelled);
+                if(matches(entry,terms)){
+                    matched++;
+                    if(hits.size()<max)hits.add(new Listing(entry.id,entry.label));
+                }
+            }
+            JepaModelStore.check(cancelled);
+            return new Results<>(hits,entries.size(),matched);
+        }
+    }
+    List<Hit> search(float[] query,int max,BooleanSupplier cancelled)throws IOException{
+        return search(query,max,-1.0,"",cancelled).items;
+    }
+    Results<Hit> search(float[] query,int max,double minScore,String filter,BooleanSupplier cancelled)throws IOException{
+        if(max<1||max>MAX_RESULTS)throw new IllegalArgumentException("Nombre de résultats invalide");
+        if(!Double.isFinite(minScore)||minScore< -1.0||minScore>1.0)throw new IllegalArgumentException("Seuil invalide");
+        String[] terms=tokens(filter);
         float[] v=unit(query);
         synchronized(VisualMemory.class){
             List<Hit> hits=new ArrayList<>();
-            for(Entry entry:read().values()){
+            Map<String,Entry> entries=read();
+            for(Entry entry:entries.values()){
                 JepaModelStore.check(cancelled);
+                if(!matches(entry,terms))continue;
                 double score=0;
                 for(int i=0;i<DIM;i++)score+=(double)v[i]*entry.vector[i];
-                hits.add(new Hit(entry.id,entry.label,Math.max(-1,Math.min(1,score))));
+                score=Math.max(-1,Math.min(1,score));
+                if(score>=minScore)hits.add(new Hit(entry.id,entry.label,score));
             }
             hits.sort(Comparator.comparingDouble((Hit h)->h.score).reversed().thenComparing(h->h.id));
             JepaModelStore.check(cancelled);
-            return new ArrayList<>(hits.subList(0,Math.min(max,hits.size())));
+            return new Results<>(new ArrayList<>(hits.subList(0,Math.min(max,hits.size()))),entries.size(),hits.size());
         }
     }
 }

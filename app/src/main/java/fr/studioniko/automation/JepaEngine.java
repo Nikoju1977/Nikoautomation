@@ -68,6 +68,12 @@ final class JepaEngine {
     java.util.List<VisualMemory.Hit> findSimilar(ContentResolver resolver,Uri uri,int limit,BooleanSupplier cancelled)throws Exception{
         return memory.search(encodeImage(resolver,uri,cancelled),limit,cancelled);
     }
+    VisualMemory.Results<VisualMemory.Hit> findSimilar(ContentResolver resolver,Uri uri,int limit,double minScore,String filter,BooleanSupplier cancelled)throws Exception{
+        return memory.search(encodeImage(resolver,uri,cancelled),limit,minScore,filter,cancelled);
+    }
+    VisualMemory.Results<VisualMemory.Listing> listReferences(String filter,int limit,BooleanSupplier cancelled)throws IOException{
+        background();return memory.list(filter,limit,cancelled);
+    }
     boolean forgetImage(String id,BooleanSupplier cancelled)throws IOException{
         background();return memory.remove(id,cancelled);
     }
