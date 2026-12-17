@@ -128,5 +128,15 @@
     "source": "https://github.com/google/filament/blob/003e5005713cba55cbd3f3a423c472000b96b868/filament/src/materials/fsr/license.txt",
     "path": "app/src/main/assets/licenses/upstream/filament-fsr.txt",
     "git_blob": "324cba594d11f918191907676a99deed2fea51d0"
+  },
+  {
+    "source": "https://github.com/openssl/openssl/blob/openssl-3.0.15/LICENSE.txt",
+    "path": "app/src/main/assets/licenses/upstream/openssl-3.0.15-LICENSE.txt",
+    "git_blob": "49cc83d2ee29d13453188217f0e4edd70c7f842f"
+  },
+  {
+    "source": "https://github.com/sqlite/sqlite/blob/version-3.45.3/LICENSE.md",
+    "path": "app/src/main/assets/licenses/upstream/sqlite-3.45.3-LICENSE.md",
+    "git_blob": "f68a6c175f0b72086c313a9dbd9f2ec8d87525dd"
   }
 ]
