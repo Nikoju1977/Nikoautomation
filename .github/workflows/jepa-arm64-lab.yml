@@ -75,15 +75,20 @@ jobs:
           PY
           if "$exe" "$model" "$RUNNER_TEMP/missing.rgb"; then echo "Missing frame was accepted"; exit 1; fi
           if "$exe" "$RUNNER_TEMP/missing.gguf" "$frame"; then echo "Missing model was accepted"; exit 1; fi
+      - name: Provision Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Locate Android NDK
         shell: bash
         run: |
           set -euo pipefail
+          command -v sdkmanager
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$sdk"
           ndk="$sdk/ndk/$NDK_VERSION"
           if ! test -f "$ndk/build/cmake/android.toolchain.cmake"; then
-            sdkmanager --install "ndk;$NDK_VERSION"
+            sdkmanager --sdk_root="$sdk" --install "ndk;$NDK_VERSION"
           fi
           test -f "$ndk/build/cmake/android.toolchain.cmake"
           echo "JEPA_NDK=$ndk" >> "$GITHUB_ENV"
