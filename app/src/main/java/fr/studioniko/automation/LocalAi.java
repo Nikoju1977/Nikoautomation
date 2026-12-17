@@ -118,6 +118,9 @@ final class LocalAi {
         activeModelMiB=ResourcePolicy.modelMiB(new File(dir,s.file).length());
         final int threadBudget;
         if(resources!=null){JSONObject r=resources.snapshot(activeModelMiB);threadBudget=r.optInt("threads",0);if(threadBudget==0)throw new IllegalStateException(r.optString("reason"));}else threadBudget=2;
+        final AiResourceLease.Token lease=AiResourceLease.SHARED.tryAcquire(AiResourceLease.Engine.QWEN);
+        if(lease==null)throw new IllegalStateException("Un moteur IA utilise déjà les ressources");
+        try{
         runtimeGuard.reset();activeThreads=0;resourceStop="";cancel.set(false);nativeReset();startedAt=SystemClock.elapsedRealtime();finishedAt=0;state="running";model=id;html="";message="";testOutput="";teamEvidence="";diagnostic=test;showPartial=mode==0;exactRoute=false;
         worker.execute(()->{try{
             JSONObject route=skillPlanning?new JSONObject(Python.getInstance().getModule("native_worker").callAttr("skill_route",prompt).toString()):null;
@@ -157,7 +160,20 @@ final class LocalAi {
             if(test){synchronized(this){if(cancel.get())throw new IllegalStateException("Génération annulée");testOutput=result;finishedAt=SystemClock.elapsedRealtime();state="tested";}return;}
             String validated=Python.getInstance().getModule("local_document").callAttr("validate_html",result).toString();
             synchronized(this){if(cancel.get())throw new IllegalStateException("Génération annulée");html=validated;finishedAt=SystemClock.elapsedRealtime();state="done";}
-        }catch(Exception|LinkageError e){synchronized(this){html="";finishedAt=SystemClock.elapsedRealtime();message=cancel.get()?(resourceStop.isEmpty()?"Génération annulée":resourceStop):(e.getMessage()==null?"Inférence échouée":e.getMessage());state=cancel.get()?"cancelled":"error";}}});
+        }catch(Exception|LinkageError e){synchronized(this){html="";finishedAt=SystemClock.elapsedRealtime();message=cancel.get()?(resourceStop.isEmpty()?"Génération annulée":resourceStop):(e.getMessage()==null?"Inférence échouée":e.getMessage());state=cancel.get()?"cancelled":"error";}}
+        finally{
+            synchronized(this){
+                if(state.equals("running")){
+                    finishedAt=SystemClock.elapsedRealtime();html="";message="Inférence interrompue";state="error";
+                }
+                lease.close();
+            }
+        }});
+        }catch(RuntimeException|Error e){
+            lease.close();
+            finishedAt=SystemClock.elapsedRealtime();html="";message="Démarrage de l'inférence impossible";state="error";
+            throw e;
+        }
     }
     synchronized void stop(){if(!busy())return;cancel.set(true);if(available&&state.equals("running"))nativeCancel();}
     synchronized void close(){stop();worker.shutdown();}
