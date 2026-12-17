@@ -55,6 +55,14 @@ assert "Copyright (c) 2017 Sean Barrett" in stb_mit
 assert "THE SOFTWARE IS PROVIDED" in stb_mit
 (out / "stb-image-MIT.txt").write_text(stb_mit, encoding="utf-8")
 notices["stb-image-MIT.txt"] = out / "stb-image-MIT.txt"
+# Preserve the separate Mozilla attribution in the compiled GGML llamafile kernel.
+lines = (upstream / "ggml/src/ggml-cpu/llamafile/sgemm.cpp").read_text(encoding="utf-8").splitlines()
+assert lines[0] == "// Copyright 2024 Mozilla Foundation"
+end = lines.index("// SOFTWARE.")
+notice = "\n".join(line.removeprefix("//").lstrip() for line in lines[:end+1]) + "\n"
+assert "THE SOFTWARE IS PROVIDED" in notice and "Permission is hereby granted" in notice
+(out / "llamafile-Mozilla-MIT.txt").write_text(notice, encoding="utf-8")
+notices["llamafile-Mozilla-MIT.txt"] = out / "llamafile-Mozilla-MIT.txt"
 with zipfile.ZipFile(out / "base.apk", "a", compression=zipfile.ZIP_DEFLATED) as z:
     for dex in sorted((out / "dex").glob("classes*.dex")):
         z.write(dex, dex.name)
@@ -84,11 +92,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert {n for n in names if n.startswith("assets/licenses/")} == {
         "assets/licenses/" + n for n in (
             "studio-niko-design.txt", "ogam-MIT.txt", "jepa.cpp-MIT.txt",
-            "ggml-MIT.txt", "stb-image-MIT.txt")
+            "ggml-MIT.txt", "stb-image-MIT.txt", "llamafile-Mozilla-MIT.txt")
     }
     assert z.read("assets/licenses/stb-image-MIT.txt") == (Path(sys.argv[3]) / "stb-image-MIT.txt").read_bytes()
+    assert z.read("assets/licenses/llamafile-Mozilla-MIT.txt") == (Path(sys.argv[3]) / "llamafile-Mozilla-MIT.txt").read_bytes()
     assert not any(n.lower().endswith((".gguf", ".onnx", ".tflite")) for n in names)
-    print("PASS: standalone archive, native library byte identity, five known notices, no model weights")
+    print("PASS: standalone archive, native library byte identity, six known notices, no model weights")
 PY
 if "$bt/apksigner" verify "$apk"; then echo "Unexpected signed APK" >&2; exit 1; fi
 sha256sum "$apk"
