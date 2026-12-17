@@ -4,6 +4,8 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <iomanip>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -66,8 +68,15 @@ int main(int argc, char** argv) {
         norm += double(out.get()[i]) * out.get()[i];
     }
     if (!std::isfinite(norm) || norm <= 0) return 8;
-    std::cout << "embedding_dim=" << dim << " tokens=" << encoded.n_tokens
+    std::cerr << "embedding_dim=" << dim << " tokens=" << encoded.n_tokens
               << " frames=" << count << " l2=" << std::sqrt(norm)
               << " compute_ms=" << jepa_context_last_compute_ms(ctx.get()) << "\n";
-    return 0;
+    // Machine-readable vector on stdout, diagnostics on stderr.
+    std::cout << std::setprecision(std::numeric_limits<float>::max_digits10) << '[';
+    for (int i = 0; i < dim; ++i) {
+        if (i) std::cout << ',';
+        std::cout << out.get()[i];
+    }
+    std::cout << "]\n";
+    return std::cout ? 0 : 9;
 }

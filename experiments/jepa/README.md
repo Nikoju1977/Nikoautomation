@@ -14,7 +14,7 @@ Manually obtain and audit the pinned recursive checkout of jepa.cpp, the exact G
 
 ```sh
 cd experiments/jepa
-python3 -m unittest -v test_verify_model.py
+python3 -m unittest discover -v
 python3 verify_model.py /absolute/path/vjepa2_1-vitb-384-q8_0.gguf
 cmake -S . -B /tmp/niko-jepa-arm64 -G Ninja \
   -DJEPA_SOURCE=/absolute/path/jepa.cpp \
@@ -24,13 +24,13 @@ cmake -S . -B /tmp/niko-jepa-arm64 -G Ninja \
 cmake --build /tmp/niko-jepa-arm64 --target niko-jepa-probe -j2
 ```
 
-Manually transfer the executable, verified GGUF and frame(s) to a developer-only directory on a test phone; run the probe there with the model and one or two RGB files. No automatic adb, installs, downloads, CI or retries. Check ARM64 ELF and dynamic dependencies before copying. The output is a numerical smoke result, not semantic parity proof.
+Manually transfer the executable, verified GGUF and frame(s) to a developer-only directory on a test phone; run the probe there with the model and one or two RGB files. No automatic adb, installs, downloads, CI or retries. Check ARM64 ELF and dynamic dependencies before copying. The probe emits a JSON array of 768 pooled features to stdout and metrics to stderr. Upstream logging may also appear; verify that the captured vector is valid JSON. Compare against a separately generated reference using identical source frames and preprocessing: `python3 parity_gate.py actual.json reference.json`. The experimental pooled cosine threshold of 0.999 is a first gate, not full token-level, magnitude or predictor parity.
 
 ## Blocking gates before integrating with the APK
 
-1. Native build, device load, one-image and two-frame inference. Negative tests: bad file, wrong size, wrong model, missing asset. Compare embeddings against upstream golden reference; probe currently only reports shape/norm, so parity still requires extending it to export vectors. No synthetic pass may replace real model inference.
+1. Native build, device load, one-image and two-frame inference. Negative tests: bad file, wrong size, wrong model, missing asset. Compare embeddings against upstream golden reference; the probe now exports pooled vectors; full token-level and predictor comparisons still need implementation. No synthetic pass may replace real model inference.
 2. Measure peak RSS, latency and thermal behavior on actual device; define safe graph budget. Reject work without shared memory admission; support cancellation, lifecycle cleanup and no concurrent Qwen/JEPA load until verified.
 3. Independently review GGML coexistence or process isolation, JNI boundary, private model storage, integrity on import, notices, rights and existing tests.
 4. Only then add optional vision to Android app. Preserve RC78/RC79 qualification, signing and all tests. Audio and cross-modal fusion are independent later research stages.
 
-Status: source prototype only. Android build, inference, parity and physical-device tests NOT RUN. No independent review yet. No APK produced.
+Status: source prototype only. Android build, inference, parity and physical-device tests NOT RUN. No independent review yet. No APK produced. Host-only Python tests: 10/10 passed (synthetic inputs, 2026-12-17).
