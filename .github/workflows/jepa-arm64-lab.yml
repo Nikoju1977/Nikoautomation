@@ -165,6 +165,29 @@ jobs:
       - name: Owner-authorized temporary LAB signing verification
         run: |
           bash experiments/jepa/sign_qualification.sh "$RUNNER_TEMP/jepa-unsigned/NIKO-Vision-LAB-unsigned.apk" "$RUNNER_TEMP/jepa-signed"
+      - name: Seal signed ARM64 qualification APK for private retrieval
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/jepa-signed/NIKO-Vision-LAB-qualification.apk"
+          cert="experiments/jepa/transfer-recipient.pem"
+          test -s "$apk"
+          actual="$(openssl x509 -in "$cert" -outform DER | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "88b3cad4184dba82dc43958a60e9a9f8799683189ce0355f5f0cefc8ece4a63c"
+          dest="$RUNNER_TEMP/jepa-sealed-transfer"
+          mkdir -m 700 "$dest"
+          sha256sum "$apk" | awk '{print $1 "  NIKO-Vision-LAB-qualification.apk"}' > "$dest/APK-SHA256.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > "$dest/SIGNATURE.txt"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$apk" -outform DER -out "$dest/visionlab.apk.cms" -recip "$cert" -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
+          test -s "$dest/visionlab.apk.cms"
+          printf '%s\n' 'Temporary qualification signature; not a production release. The APK is encrypted only for transport. No plaintext APK, model weights, or private keys uploaded.' > "$dest/STATUS.txt"
+      - name: Preserve encrypted transfer only (one day)
+        uses: actions/upload-artifact@v4
+        with:
+          name: visionlab-arm64-sealed-qualification
+          path: ${{ runner.temp }}/jepa-sealed-transfer/
+          if-no-files-found: error
+          retention-days: 1
       - name: Separate x86_64 emulator qualification build
         run: |
           set -euo pipefail
