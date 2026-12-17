@@ -25,6 +25,10 @@ jobs:
       - name: Python integrity and parity gate tests
         working-directory: experiments/jepa
         run: python3 -m unittest discover -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Pinned source and recursive submodules
         shell: bash
         run: |
@@ -39,8 +43,8 @@ jobs:
           if git -C "$RUNNER_TEMP/jepa" submodule status --recursive | grep -Eq '^[-+U]'; then exit 1; fi
       - name: Build native CPU probe
         run: |
-          cmake -S experiments/jepa -B "$RUNNER_TEMP/jepa-host" -G Ninja -DJEPA_SOURCE="$RUNNER_TEMP/jepa" -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/jepa-host" --target niko-jepa-probe -j2
+          cmake -S experiments/jepa -B "$RUNNER_TEMP/jepa-host" -G Ninja -DJEPA_SOURCE="$RUNNER_TEMP/jepa" -DCMAKE_BUILD_TYPE=Release -DNIKO_JEPA_JNI=ON
+          cmake --build "$RUNNER_TEMP/jepa-host" --target niko-jepa-probe niko_jepa_lab -j2
       - name: Download and verify public Q8_0 research checkpoint
         shell: bash
         run: |
@@ -75,6 +79,16 @@ jobs:
           PY
           if "$exe" "$model" "$RUNNER_TEMP/missing.rgb"; then echo "Missing frame was accepted"; exit 1; fi
           if "$exe" "$RUNNER_TEMP/missing.gguf" "$frame"; then echo "Missing model was accepted"; exit 1; fi
+      - name: Real JNI inference and CLI comparison on host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/jepa-java"
+          javac -d "$RUNNER_TEMP/jepa-java" experiments/jepa/java/*.java
+          for kind in image clip; do
+            timeout 180 java -Djava.library.path="$RUNNER_TEMP/jepa-host" -cp "$RUNNER_TEMP/jepa-java" fr.studioniko.automation.jepalab.JepaLabTest "$RUNNER_TEMP/model.gguf" "$RUNNER_TEMP/frame0.rgb" "$RUNNER_TEMP/frame1.rgb" "$kind" > "$RUNNER_TEMP/jni-$kind.json"
+            python3 experiments/jepa/parity_gate.py "$RUNNER_TEMP/jni-$kind.json" "$RUNNER_TEMP/$kind.json"
+          done
       - name: Provision Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
@@ -94,13 +108,20 @@ jobs:
           echo "JEPA_NDK=$ndk" >> "$GITHUB_ENV"
       - name: Android ARM64 cross-build
         run: |
-          cmake -S experiments/jepa -B "$RUNNER_TEMP/jepa-android" -G Ninja -DJEPA_SOURCE="$RUNNER_TEMP/jepa" -DCMAKE_TOOLCHAIN_FILE="$JEPA_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/jepa-android" --target niko-jepa-probe -j2
+          cmake -S experiments/jepa -B "$RUNNER_TEMP/jepa-android" -G Ninja -DJEPA_SOURCE="$RUNNER_TEMP/jepa" -DCMAKE_TOOLCHAIN_FILE="$JEPA_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DNIKO_JEPA_JNI=ON
+          cmake --build "$RUNNER_TEMP/jepa-android" --target niko-jepa-probe niko_jepa_lab -j2
           exe="$RUNNER_TEMP/jepa-android/niko-jepa-probe"
           file "$exe"
           readelf -h "$exe" | grep -E 'Machine:.*AArch64'
           readelf -d "$exe"
           sha256sum "$exe"
+          lib="$RUNNER_TEMP/jepa-android/libniko_jepa_lab.so"
+          readelf -h "$lib" | grep -E "Machine:.*AArch64"
+          readelf --dyn-syms --wide "$lib" > "$RUNNER_TEMP/jepa-exports.txt"
+          grep -F Java_fr_studioniko_automation_jepalab_JepaLab_nativeEncode "$RUNNER_TEMP/jepa-exports.txt"
+          if grep -Eq "GLOBAL +DEFAULT +[0-9]+ +(ggml_|jepa_)" "$RUNNER_TEMP/jepa-exports.txt"; then exit 1; fi
+          readelf -d "$lib"
+          sha256sum "$lib"
       - name: Scope of evidence
         run: |
-          echo 'Host CPU smoke and Android cross-build only. No reference parity, phone inference, APK or distribution.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Host CPU and JNI smoke and Android executable/shared-library cross-build only. No reference parity, phone inference, APK or distribution.' >> "$GITHUB_STEP_SUMMARY"
