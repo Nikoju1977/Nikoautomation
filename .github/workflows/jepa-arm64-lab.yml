@@ -159,6 +159,27 @@ jobs:
       - name: Owner-authorized temporary LAB signing verification
         run: |
           bash experiments/jepa/sign_qualification.sh "$RUNNER_TEMP/jepa-unsigned/NIKO-Vision-LAB-unsigned.apk" "$RUNNER_TEMP/jepa-signed"
+      - name: Separate x86_64 emulator qualification build
+        run: |
+          set -euo pipefail
+          cmake -S experiments/jepa -B "$RUNNER_TEMP/jepa-emu" -G Ninja -DJEPA_SOURCE="$RUNNER_TEMP/jepa" -DCMAKE_TOOLCHAIN_FILE="$JEPA_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-29 -DNIKO_JEPA_EMULATOR=ON -DNIKO_JEPA_JNI=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/jepa-emu" --target niko_jepa_lab -j2
+          bash experiments/jepa/package_unsigned.sh "$RUNNER_TEMP/jepa" "$RUNNER_TEMP/jepa-emu/libniko_jepa_lab.so" "$RUNNER_TEMP/jepa-emu-unsigned" emulator
+          bash experiments/jepa/sign_qualification.sh "$RUNNER_TEMP/jepa-emu-unsigned/NIKO-Vision-LAB-unsigned.apk" "$RUNNER_TEMP/jepa-emu-signed"
+      - name: Enable KVM for Android emulator
+        run: |
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Android 13 emulator install, launch and real JNI inference
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          ram-size: 3072M
+          disable-animations: true
+          emulator-boot-timeout: 360
+          script: bash experiments/jepa/emulator_smoke.sh "$RUNNER_TEMP/jepa-emu-signed/NIKO-Vision-LAB-qualification.apk" "$RUNNER_TEMP/model.gguf" "$RUNNER_TEMP/frame0.rgb"
       - name: Scope of evidence
         run: |
-          echo 'Host CPU and JNI smoke, Android cross-build, standalone APK packaging and temporary signing verification only. No durable key, installation, physical test or distribution.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Host CPU and JNI smoke, Android cross-build, standalone APK packaging and temporary signing verification only. Separate x86_64 Android emulator runtime only; no durable key, ARM64 physical test or distribution.' >> "$GITHUB_STEP_SUMMARY"
