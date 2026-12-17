@@ -366,6 +366,28 @@ jobs:
             done
           ) > "$RUNNER_TEMP/niko-qualification/native-version-candidates.txt"
           rm -rf "$native_dir"
+          # Preserve the actual linker maps for both ABIs; no APK or native binaries in this artifact.
+          python - <<'PY'
+          import gzip, hashlib, json, os, pathlib, shutil
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"niko-qualification"
+          out=root/"static-link-maps"
+          out.mkdir()
+          records=[]
+          for module,targets in (("app",("niko_inference","niko_craft")),("voice",("niko_whisper",))):
+              for abi in ("arm64-v8a","x86_64"):
+                  for target in targets:
+                      matches=[p for p in (pathlib.Path(module)/".cxx").rglob(target+".map") if abi in p.parts]
+                      if len(matches)!=1:
+                          raise SystemExit(f"Expected one link map for {module}/{abi}/{target}; found {matches}")
+                      p=matches[0]
+                      if p.stat().st_size==0:
+                          raise SystemExit(f"Empty link map: {p}")
+                      name=f"{abi}-{target}.map.gz"
+                      with p.open("rb") as src, gzip.open(out/name,"wb",compresslevel=6) as dst:
+                          shutil.copyfileobj(src,dst)
+                      records.append({"abi":abi,"target":target,"sha256":hashlib.file_digest(p.open("rb"),"sha256").hexdigest(),"uncompressed_bytes":p.stat().st_size,"file":name})
+          (out/"index.json").write_text(json.dumps({"scope":"local linker output only; does not establish redistribution rights or prebuilt library provenance","maps":records},indent=2)+"\n")
+          PY
       - name: Conserver les preuves de qualification
         if: success()
         uses: actions/upload-artifact@v4
