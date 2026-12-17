@@ -1,0 +1,101 @@
+name: JEPA — isolated ARM64 and real CPU qualification
+on:
+  push:
+    branches: ['experiment/jepa-arm64']
+    paths:
+      - 'experiments/jepa/**'
+      - '.github/workflows/jepa-arm64-lab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: niko-jepa-arm64-lab
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/experiment/jepa-arm64'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PIN: b44866e0f384b8816156427c8c20aae705574bad
+      NDK_VERSION: '27.2.12479018'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python integrity and parity gate tests
+        working-directory: experiments/jepa
+        run: python3 -m unittest discover -v
+      - name: Pinned source and recursive submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/jepa"
+          git -C "$RUNNER_TEMP/jepa" remote add origin https://github.com/aselimc/jepa.cpp.git
+          git -C "$RUNNER_TEMP/jepa" fetch --depth 1 origin "$PIN"
+          git -C "$RUNNER_TEMP/jepa" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/jepa" rev-parse HEAD)" = "$PIN"
+          git -C "$RUNNER_TEMP/jepa" submodule update --init --recursive
+          git -C "$RUNNER_TEMP/jepa" submodule status --recursive
+          if git -C "$RUNNER_TEMP/jepa" submodule status --recursive | grep -Eq '^[-+U]'; then exit 1; fi
+      - name: Build native CPU probe
+        run: |
+          cmake -S experiments/jepa -B "$RUNNER_TEMP/jepa-host" -G Ninja -DJEPA_SOURCE="$RUNNER_TEMP/jepa" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/jepa-host" --target niko-jepa-probe -j2
+      - name: Download and verify public Q8_0 research checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --proto '=https' --max-time 240 --max-filesize 131072000 --output "$RUNNER_TEMP/model.gguf" 'https://huggingface.co/jepacpp/vjepa2_1-vitb-384-GGUF/resolve/main/vjepa2_1-vitb-384-q8_0.gguf'
+          python3 experiments/jepa/verify_model.py "$RUNNER_TEMP/model.gguf"
+      - name: Actual CPU inference — one frame, repeat and two-frame clip
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path(os.environ["RUNNER_TEMP"])
+          for i in range(2):
+              p.joinpath(f"frame{i}.rgb").write_bytes(bytes((x//3 + (x//1152)*17 + i*97) % 256 for x in range(384*384*3)))
+          PY
+          exe="$RUNNER_TEMP/jepa-host/niko-jepa-probe"
+          model="$RUNNER_TEMP/model.gguf"
+          frame="$RUNNER_TEMP/frame0.rgb"
+          /usr/bin/time -v timeout 180 "$exe" "$model" "$frame" > "$RUNNER_TEMP/image.json"
+          /usr/bin/time -v timeout 180 "$exe" "$model" "$frame" > "$RUNNER_TEMP/repeat.json"
+          python3 experiments/jepa/parity_gate.py "$RUNNER_TEMP/image.json" "$RUNNER_TEMP/repeat.json"
+          /usr/bin/time -v timeout 180 "$exe" "$model" "$frame" "$RUNNER_TEMP/frame1.rgb" > "$RUNNER_TEMP/clip.json"
+          PYTHONPATH=experiments/jepa python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from parity_gate import load_vector
+          p = Path(os.environ["RUNNER_TEMP"])
+          for name in ("image", "repeat", "clip"):
+              print(name, "components:", len(load_vector(p / (name + ".json"))))
+          PY
+          if "$exe" "$model" "$RUNNER_TEMP/missing.rgb"; then echo "Missing frame was accepted"; exit 1; fi
+          if "$exe" "$RUNNER_TEMP/missing.gguf" "$frame"; then echo "Missing model was accepted"; exit 1; fi
+      - name: Locate Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          ndk="$sdk/ndk/$NDK_VERSION"
+          if ! test -f "$ndk/build/cmake/android.toolchain.cmake"; then
+            sdkmanager --install "ndk;$NDK_VERSION"
+          fi
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          echo "JEPA_NDK=$ndk" >> "$GITHUB_ENV"
+      - name: Android ARM64 cross-build
+        run: |
+          cmake -S experiments/jepa -B "$RUNNER_TEMP/jepa-android" -G Ninja -DJEPA_SOURCE="$RUNNER_TEMP/jepa" -DCMAKE_TOOLCHAIN_FILE="$JEPA_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/jepa-android" --target niko-jepa-probe -j2
+          exe="$RUNNER_TEMP/jepa-android/niko-jepa-probe"
+          file "$exe"
+          readelf -h "$exe" | grep -E 'Machine:.*AArch64'
+          readelf -d "$exe"
+          sha256sum "$exe"
+      - name: Scope of evidence
+        run: |
+          echo 'Host CPU smoke and Android cross-build only. No reference parity, phone inference, APK or distribution.' >> "$GITHUB_STEP_SUMMARY"

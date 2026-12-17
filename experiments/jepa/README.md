@@ -34,3 +34,7 @@ Manually transfer the executable, verified GGUF and frame(s) to a developer-only
 4. Only then add optional vision to Android app. Preserve RC78/RC79 qualification, signing and all tests. Audio and cross-modal fusion are independent later research stages.
 
 Status: source prototype only. Android build, inference, parity and physical-device tests NOT RUN. No independent review yet. No APK produced. Host-only Python tests: 10/10 passed (synthetic inputs, 2026-12-17).
+
+## CI experiment
+
+The owner-authorized push on the isolated public branch runs one bounded standard Linux runner job: integrity tests, pinned upstream CPU build, SHA-256 verified research model, real image and two-frame host inference, repeatability, missing-input checks, and Android ARM64 cross-build with ELF inspection. No model or binary uploaded, no release or APK. Reproducibility on host is not independent reference parity; no phone validation. CI output determines status, not this document.
