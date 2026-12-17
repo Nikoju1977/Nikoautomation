@@ -23,3 +23,6 @@ target_link_libraries(niko_whisper PRIVATE whisper log android)
 # Independent Gradle module/build tree: never share incompatible ggml symbols with llama.cpp.
 target_link_options(niko_whisper PRIVATE "-Wl,--exclude-libs,ALL" "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
 set_property(TARGET niko_whisper APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+
+# Linker maps are qualification evidence, not distributed application assets.
+target_link_options(niko_whisper PRIVATE "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/niko_whisper.map")
