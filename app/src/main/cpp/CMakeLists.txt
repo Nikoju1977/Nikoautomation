@@ -50,3 +50,7 @@ add_library(niko_craft SHARED craft_jni.cpp meshopt_adapter.cpp
     meshoptimizer/src/simplifier.cpp meshoptimizer/src/allocator.cpp meshoptimizer/src/vcacheoptimizer.cpp)
 add_dependencies(niko_craft craft_rust_build)
 target_link_libraries(niko_craft PRIVATE craft_rust log android dl m)
+
+# Linker maps are qualification evidence, not distributed application assets.
+target_link_options(niko_inference PRIVATE "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/niko_inference.map")
+target_link_options(niko_craft PRIVATE "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/niko_craft.map")
