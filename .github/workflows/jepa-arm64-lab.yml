@@ -156,6 +156,9 @@ jobs:
           set -euo pipefail
           sdkmanager --sdk_root="$ANDROID_HOME" --install "build-tools;35.0.0"
           bash experiments/jepa/package_unsigned.sh "$RUNNER_TEMP/jepa" "$RUNNER_TEMP/jepa-android/libniko_jepa_lab.so" "$RUNNER_TEMP/jepa-unsigned"
+      - name: Owner-authorized temporary LAB signing verification
+        run: |
+          bash experiments/jepa/sign_qualification.sh "$RUNNER_TEMP/jepa-unsigned/NIKO-Vision-LAB-unsigned.apk" "$RUNNER_TEMP/jepa-signed"
       - name: Scope of evidence
         run: |
-          echo 'Host CPU and JNI smoke, Android cross-build and unsigned standalone APK packaging only. No signature, installation, physical test or distribution.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Host CPU and JNI smoke, Android cross-build, standalone APK packaging and temporary signing verification only. No durable key, installation, physical test or distribution.' >> "$GITHUB_STEP_SUMMARY"
