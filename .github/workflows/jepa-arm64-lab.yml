@@ -89,10 +89,25 @@ jobs:
             timeout 180 java -Djava.library.path="$RUNNER_TEMP/jepa-host" -cp "$RUNNER_TEMP/jepa-java" fr.studioniko.automation.jepalab.JepaLabTest "$RUNNER_TEMP/model.gguf" "$RUNNER_TEMP/frame0.rgb" "$RUNNER_TEMP/frame1.rgb" "$kind" > "$RUNNER_TEMP/jni-$kind.json"
             python3 experiments/jepa/parity_gate.py "$RUNNER_TEMP/jni-$kind.json" "$RUNNER_TEMP/$kind.json"
           done
+      - name: Shared lease and private checkpoint import tests
+        run: |
+          set -euo pipefail
+          src=app/src/main/java/fr/studioniko/automation
+          out="$RUNNER_TEMP/jepa-admission"
+          mkdir -p "$out"
+          javac --release 17 -d "$out" "$src/AiResourceLease.java" "$src/JepaModelStore.java" tests/java/AiResourceLeaseTest.java tests/java/JepaModelStoreTest.java
+          java -cp "$out" fr.studioniko.automation.AiResourceLeaseTest
+          java -cp "$out" fr.studioniko.automation.JepaModelStoreTest "$RUNNER_TEMP/model.gguf"
+          cmp "$src/jepalab/JepaLab.java" experiments/jepa/java/JepaLab.java
       - name: Provision Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools'
+          packages: 'platform-tools platforms;android-35'
+      - name: Compile experimental Android vision backend against SDK 35
+        run: |
+          set -euo pipefail
+          src=app/src/main/java/fr/studioniko/automation
+          javac --release 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/jepa-admission" "$src/AiResourceLease.java" "$src/ResourcePolicy.java" "$src/ResourceGuard.java" "$src/JepaModelStore.java" "$src/jepalab/JepaLab.java" "$src/JepaEngine.java"
       - name: Locate Android NDK
         shell: bash
         run: |
