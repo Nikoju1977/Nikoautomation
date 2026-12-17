@@ -130,3 +130,24 @@ fi
 adb logcat -d -v threadtime -s NikoVoice:I || true
 grep -Fq 'OK (3 tests)' /tmp/niko-voice.txt
 echo 'PASS: actual short and long French Whisper inference, native timestamp offsets, SRT/VTT export, cancellation and corrupt-model rejection.'
+
+# Observe versions from the actual embedded runtime, never the CI host Python.
+adb shell am force-stop "$pkg"
+adb logcat -c
+adb shell am instrument -w -r -e class fr.studioniko.automation.RuntimeVersionEvidenceTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee /tmp/niko-runtime-version-test.txt
+grep -Fq 'OK (1 test)' /tmp/niko-runtime-version-test.txt
+adb logcat -d -v raw -s NikoRuntimeProof:I > /tmp/niko-runtime-version-log.txt
+python3 - <<'PY'
+import json
+from pathlib import Path
+lines=Path('/tmp/niko-runtime-version-log.txt').read_text().splitlines()
+reports=[json.loads(line.split('RC78_RUNTIME_VERSIONS ',1)[1]) for line in lines if line.startswith('RC78_RUNTIME_VERSIONS ')]
+assert len(reports)==1, 'Expected one actual Android runtime report'
+report=reports[0]
+assert report['abi']=='x86_64', report
+assert report['distribution_authorized'] is False
+assert report['openssl'].startswith('OpenSSL ')
+assert report['python'].startswith('3.11.')
+Path('/tmp/niko-embedded-runtime-versions.json').write_text(json.dumps(report,indent=2)+'\n')
+print(json.dumps(report,sort_keys=True))
+PY
