@@ -32,6 +32,15 @@ notices = {
     "jepa.cpp-MIT.txt": upstream / "LICENSE",
     "ggml-MIT.txt": upstream / "ggml/LICENSE",
 }
+# preprocess.cpp compiles stb_image.h; preserve its exact upstream MIT alternative.
+header = (upstream / "third_party/stb_image.h").read_text(encoding="utf-8")
+start = header.rindex("ALTERNATIVE A - MIT License")
+end = header.index("ALTERNATIVE B - Public Domain", start)
+stb_mit = header[start:end].strip().rstrip("-").strip() + "\n"
+assert "Copyright (c) 2017 Sean Barrett" in stb_mit
+assert "THE SOFTWARE IS PROVIDED" in stb_mit
+(out / "stb-image-MIT.txt").write_text(stb_mit, encoding="utf-8")
+notices["stb-image-MIT.txt"] = out / "stb-image-MIT.txt"
 with zipfile.ZipFile(out / "base.apk", "a", compression=zipfile.ZIP_DEFLATED) as z:
     for dex in sorted((out / "dex").glob("classes*.dex")):
         z.write(dex, dex.name)
@@ -47,7 +56,7 @@ cat "$out/badging.txt"
 grep -F "package: name='fr.studioniko.visionlab'" "$out/badging.txt"
 grep -F "launchable-activity: name='fr.studioniko.automation.JepaStudioActivity'" "$out/badging.txt"
 if grep -F 'uses-permission:' "$out/badging.txt"; then exit 1; fi
-python3 - "$apk" "$lib" <<'PY'
+python3 - "$apk" "$lib" "$out" <<'PY'
 import sys, zipfile, hashlib
 from pathlib import Path
 with zipfile.ZipFile(sys.argv[1]) as z:
@@ -57,9 +66,14 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert "classes.dex" in names
     assert {n for n in names if n.startswith("lib/") and n.endswith(".so")} == {"lib/arm64-v8a/libniko_jepa_lab.so"}
     assert z.read("lib/arm64-v8a/libniko_jepa_lab.so") == Path(sys.argv[2]).read_bytes()
-    assert len([n for n in names if n.startswith("assets/licenses/")]) == 4
+    assert {n for n in names if n.startswith("assets/licenses/")} == {
+        "assets/licenses/" + n for n in (
+            "studio-niko-design.txt", "ogam-MIT.txt", "jepa.cpp-MIT.txt",
+            "ggml-MIT.txt", "stb-image-MIT.txt")
+    }
+    assert z.read("assets/licenses/stb-image-MIT.txt") == (Path(sys.argv[3]) / "stb-image-MIT.txt").read_bytes()
     assert not any(n.lower().endswith((".gguf", ".onnx", ".tflite")) for n in names)
-    print("PASS: standalone archive, ARM64 library byte identity, four known notices, no model weights")
+    print("PASS: standalone archive, ARM64 library byte identity, five known notices, no model weights")
 PY
 if "$bt/apksigner" verify "$apk"; then echo "Unexpected signed APK" >&2; exit 1; fi
 sha256sum "$apk"
