@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "observed": "2026-12-10",
+  "observed": "2026-12-17",
   "scope": "Declared and locked source inputs, not resolved runtime SBOM or legal clearance",
   "distribution_authorized": false,
   "source_inputs": [
@@ -46,11 +46,11 @@
     },
     {
       "path": "app/src/main/cpp/CMakeLists.txt",
-      "git_blob": "59fbf6d597add500e905b68a9bf0e603dc4d0974"
+      "git_blob": "de19197965e7d6c2b4e5d060331e5b7ce7f44407"
     },
     {
       "path": "voice/src/main/cpp/CMakeLists.txt",
-      "git_blob": "ad1b9af601ea1aeb656a22134246e2a63845a3aa"
+      "git_blob": "cc2e261cdb7458aacd2b64c5570389b241a4fb69"
     },
     {
       "path": "app/build.gradle",
@@ -323,5 +323,6 @@
     "Exact model copyright/NOTICE packaging and applicable redistribution conditions",
     "Build/test tools separately from shipped components",
     "Physical upgrade and independently trusted historical certificate"
-  ]
+  ],
+  "snapshot_review": "Only the two CMake inputs changed: appended linker map output flags. No new dependency or changed pin, target or link library. Distribution remains unauthorized."
 }
