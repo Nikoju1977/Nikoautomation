@@ -16,9 +16,10 @@ final class JepaEngine {
     private static final int SIDE=384, MAX_IMAGE_BYTES=16*1024*1024;
     private final JepaModelStore store;
     private final ResourceGuard resources;
+    private final VisualMemory memory;
     JepaEngine(Context context){
         Context app=context.getApplicationContext();
-        store=new JepaModelStore(app.getFilesDir());resources=new ResourceGuard(app);
+        store=new JepaModelStore(app.getFilesDir());resources=new ResourceGuard(app);memory=new VisualMemory(app.getFilesDir());
     }
     private static void background(){
         if(Looper.myLooper()==Looper.getMainLooper())throw new IllegalStateException("JEPA doit fonctionner hors du thread UI");
@@ -59,6 +60,16 @@ final class JepaEngine {
             JepaModelStore.check(cancelled);admit(0);
             return vector;
         }
+    }
+    void rememberImage(ContentResolver resolver,Uri uri,String id,String label,BooleanSupplier cancelled)throws Exception{
+        float[] vector=encodeImage(resolver,uri,cancelled);
+        memory.put(id,label,vector,cancelled);
+    }
+    java.util.List<VisualMemory.Hit> findSimilar(ContentResolver resolver,Uri uri,int limit,BooleanSupplier cancelled)throws Exception{
+        return memory.search(encodeImage(resolver,uri,cancelled),limit,cancelled);
+    }
+    boolean forgetImage(String id,BooleanSupplier cancelled)throws IOException{
+        background();return memory.remove(id,cancelled);
     }
     private static byte[] readImage(ContentResolver resolver,Uri uri,BooleanSupplier cancelled)throws IOException{
         ByteArrayOutputStream data=new ByteArrayOutputStream();
