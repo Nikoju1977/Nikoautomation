@@ -121,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           src=app/src/main/java/fr/studioniko/automation
-          javac --release 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/jepa-admission" "$src/AiResourceLease.java" "$src/ResourcePolicy.java" "$src/ResourceGuard.java" "$src/JepaModelStore.java" "$src/jepalab/JepaLab.java" "$src/JepaEngine.java" "$src/VisualMemory.java" "$src/CinemaAnalysis.java"
+          javac --release 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/jepa-admission" "$src/AiResourceLease.java" "$src/ResourcePolicy.java" "$src/ResourceGuard.java" "$src/JepaModelStore.java" "$src/jepalab/JepaLab.java" "$src/JepaEngine.java" "$src/VisualMemory.java" "$src/CinemaAnalysis.java" "$src/JepaStudioActivity.java"
       - name: Locate Android NDK
         shell: bash
         run: |
