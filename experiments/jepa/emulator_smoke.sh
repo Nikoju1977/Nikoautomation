@@ -16,9 +16,7 @@ adb shell pidof "$pkg" | grep -Eq '[0-9]+'
 adb shell run-as "$pkg" mkdir -p files
 adb exec-in run-as "$pkg" sh -c 'cat > files/smoke-model.gguf' < "$model"
 adb exec-in run-as "$pkg" sh -c 'cat > files/smoke-frame.rgb' < "$frame"
-timeout 360 adb shell am instrument -w -r "$pkg/fr.studioniko.automation.JepaAndroidSmoke" | tee /tmp/jepa-instrument.txt
+timeout 360 adb shell am instrument -w -r "$pkg/fr.studioniko.automation.JepaAndroidSmoke" | tr -d '\r' | tee /tmp/jepa-instrument.txt
 grep -F 'JEPA_ANDROID_REAL_INFERENCE_PASS' /tmp/jepa-instrument.txt
-grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*
-if grep -F 'JEPA_ANDROID_REAL_INFERENCE_FAIL' /tmp/jepa-instrument.txt; then exit 1; fi
- /tmp/jepa-instrument.txt
+grep -Fx 'INSTRUMENTATION_CODE: -1' /tmp/jepa-instrument.txt
 if grep -F 'JEPA_ANDROID_REAL_INFERENCE_FAIL' /tmp/jepa-instrument.txt; then exit 1; fi
