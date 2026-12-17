@@ -106,6 +106,13 @@ jobs:
           out="$RUNNER_TEMP/jepa-admission"
           javac --release 17 -cp "$out" -d "$out" "$src/VisualMemory.java" tests/java/VisualMemoryTest.java
           java -cp "$out" fr.studioniko.automation.VisualMemoryTest "$RUNNER_TEMP/image.json" "$RUNNER_TEMP/repeat.json"
+      - name: Cinema sampling and visual grouping tests
+        run: |
+          set -euo pipefail
+          src=app/src/main/java/fr/studioniko/automation
+          out="$RUNNER_TEMP/jepa-admission"
+          javac --release 17 -cp "$out" -d "$out" "$src/CinemaAnalysis.java" tests/java/CinemaAnalysisTest.java
+          java -cp "$out" fr.studioniko.automation.CinemaAnalysisTest "$RUNNER_TEMP/image.json" "$RUNNER_TEMP/repeat.json"
       - name: Provision Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
@@ -114,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           src=app/src/main/java/fr/studioniko/automation
-          javac --release 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/jepa-admission" "$src/AiResourceLease.java" "$src/ResourcePolicy.java" "$src/ResourceGuard.java" "$src/JepaModelStore.java" "$src/jepalab/JepaLab.java" "$src/JepaEngine.java" "$src/VisualMemory.java"
+          javac --release 17 -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/jepa-admission" "$src/AiResourceLease.java" "$src/ResourcePolicy.java" "$src/ResourceGuard.java" "$src/JepaModelStore.java" "$src/jepalab/JepaLab.java" "$src/JepaEngine.java" "$src/VisualMemory.java" "$src/CinemaAnalysis.java"
       - name: Locate Android NDK
         shell: bash
         run: |

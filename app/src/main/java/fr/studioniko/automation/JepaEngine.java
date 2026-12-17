@@ -71,6 +71,40 @@ final class JepaEngine {
     boolean forgetImage(String id,BooleanSupplier cancelled)throws IOException{
         background();return memory.remove(id,cancelled);
     }
+    // Android API 27+: scaled video sampling; no full-resolution frame allocation.
+    // Timecodes are requested sample positions, not exact decoder presentation timestamps.
+    java.util.List<CinemaAnalysis.Sample> analyzeVideo(ContentResolver resolver,Uri uri,int limit,BooleanSupplier cancelled)throws Exception{
+        background();document(uri);
+        if(android.os.Build.VERSION.SDK_INT<27)throw new IllegalStateException("Android 8.1 minimum pour le dérushage");
+        try(AiResourceLease.Token lease=acquire()){
+            JepaModelStore.check(cancelled);
+            int threads=admit(114);
+            if(!store.model().isFile())throw new IOException("Importer d'abord le GGUF JEPA autorisé");
+            android.media.MediaMetadataRetriever retriever=new android.media.MediaMetadataRetriever();
+            try(android.content.res.AssetFileDescriptor fd=resolver.openAssetFileDescriptor(uri,"r")){
+                if(fd==null)throw new IOException("Vidéo inaccessible");
+                if(fd.getDeclaredLength()<0){
+                    if(fd.getStartOffset()!=0)throw new IOException("Source vidéo non compatible");
+                    retriever.setDataSource(fd.getFileDescriptor());
+                }else retriever.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getDeclaredLength());
+                String duration=retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                long[] times=CinemaAnalysis.sampleTimes(Long.parseLong(duration),limit);
+                java.util.List<float[]> vectors=new java.util.ArrayList<>();
+                for(long time:times){
+                    JepaModelStore.check(cancelled);threads=Math.min(threads,admit(114));
+                    Bitmap frame=retriever.getScaledFrameAtTime(time*1000,
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST,768,768);
+                    if(frame==null)throw new IOException("Image vidéo indisponible à "+time+" ms");
+                    byte[] rgb;
+                    try{rgb=bitmapRgb(frame,cancelled);}finally{frame.recycle();}
+                    JepaModelStore.check(cancelled);threads=Math.min(threads,admit(114));
+                    vectors.add(JepaLab.encode(store.model(),rgb,1,threads));
+                    JepaModelStore.check(cancelled);admit(0);
+                }
+                return CinemaAnalysis.analyze(times,vectors);
+            }finally{retriever.release();}
+        }
+    }
     private static byte[] readImage(ContentResolver resolver,Uri uri,BooleanSupplier cancelled)throws IOException{
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         try(InputStream in=resolver.openInputStream(uri)){
@@ -92,6 +126,9 @@ final class JepaEngine {
         opts.inJustDecodeBounds=false;opts.inSampleSize=sample;opts.inPreferredConfig=Bitmap.Config.ARGB_8888;
         Bitmap original=BitmapFactory.decodeByteArray(encoded,0,encoded.length,opts);
         if(original==null)throw new IOException("Décodage impossible");
+        try{return bitmapRgb(original,cancelled);}finally{original.recycle();}
+    }
+    private static byte[] bitmapRgb(Bitmap original,BooleanSupplier cancelled)throws IOException{
         Bitmap crop=null,scaled=null;
         try{
             JepaModelStore.check(cancelled);
@@ -105,7 +142,6 @@ final class JepaEngine {
         }finally{
             if(scaled!=null&&scaled!=crop&&scaled!=original)scaled.recycle();
             if(crop!=null&&crop!=original)crop.recycle();
-            original.recycle();
         }
     }
 }
