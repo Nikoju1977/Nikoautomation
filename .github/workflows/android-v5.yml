@@ -330,7 +330,7 @@ jobs:
           cp /tmp/niko-signature.txt /tmp/niko-badging.txt /tmp/niko-permissions.txt "$RUNNER_TEMP/niko-qualification/"
           cp "$RUNNER_TEMP/niko-runtime-evidence.json" "$RUNNER_TEMP/niko-python-rust-observed.json" "$RUNNER_TEMP/niko-qualification/"
           unzip -Z1 "$apk" | grep -E '^(lib/|assets/chaquopy/)' > "$RUNNER_TEMP/niko-qualification/runtime-files.txt"
-          cp qualification/rc78-upstream-notices.json "$RUNNER_TEMP/niko-qualification/"
+          cp qualification/rc78-upstream-notices.json /tmp/niko-embedded-runtime-versions.json "$RUNNER_TEMP/niko-qualification/"
           # Record actual ELF dependencies for redistribution review, without publishing binaries.
           native_dir="$(mktemp -d)"
           unzip -q "$apk" 'lib/*/*.so' -d "$native_dir"
@@ -352,6 +352,19 @@ jobs:
               "$readelf_bin" -d "$lib"
             done < <(find lib -type f -name '*.so' -print0 | sort -z)
           ) > "$RUNNER_TEMP/niko-qualification/native-elf-dependencies.txt"
+          # Version strings are supporting evidence only, not a proof of runtime execution or rights.
+          (
+            cd "$native_dir"
+            for abi in arm64-v8a x86_64; do
+              for name in libcrypto_python.so libssl_python.so libsqlite3_python.so; do
+                lib="lib/$abi/$name"
+                test -s "$lib"
+                printf '\n=== %s ===\n' "$lib"
+                sha256sum "$lib"
+                strings -a "$lib" | grep -Ei '(^OpenSSL [0-9]|^SQLite [0-9]|^[0-9]+\.[0-9]+\.[0-9]+[a-z]?$)' | sort -u || true
+              done
+            done
+          ) > "$RUNNER_TEMP/niko-qualification/native-version-candidates.txt"
           rm -rf "$native_dir"
       - name: Conserver les preuves de qualification
         if: success()
@@ -360,9 +373,9 @@ jobs:
           name: Nikoautomation-RC78-qualification
           path: ${{ runner.temp }}/niko-qualification/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
       - name: Préparer APK de test public (pas une mise à jour)
-        if: success() && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
+        if: success() && github.event_name == 'workflow_dispatch' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
         shell: bash
         env:
           NIKO_SIGNING_MODE: ${{ steps.build_apk.outputs.signing_mode }}
@@ -373,7 +386,7 @@ jobs:
           cp "$RUNNER_TEMP/niko-qualification/"{SHA256SUMS.txt,STATUS.txt} "$RUNNER_TEMP/niko-public-test/"
           (cd "$RUNNER_TEMP/niko-public-test" && sha256sum -c SHA256SUMS.txt)
       - name: Transmettre le candidat qualifié au job de publication
-        if: success() && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
+        if: success() && github.event_name == 'workflow_dispatch' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: rc78-public-test-candidate
@@ -383,7 +396,7 @@ jobs:
           compression-level: 0
   publish-test:
     needs: build
-    if: success() && github.ref == 'refs/heads/android-rc78-installable-test' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
+    if: success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/android-rc78-installable-test' && vars.NIKO_PUBLIC_TEST_RIGHTS_REVIEWED == 'true'
     permissions:
       contents: write
     runs-on: ubuntu-24.04
