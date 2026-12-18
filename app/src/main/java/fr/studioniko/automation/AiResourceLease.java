@@ -3,7 +3,7 @@ package fr.studioniko.automation;
 /** Experimental process-local exclusive admission. Release only after native cleanup. */
 final class AiResourceLease {
     static final AiResourceLease SHARED = new AiResourceLease();
-    enum Engine { QWEN, JEPA }
+    enum Engine { QWEN, JEPA, CRAFT }
     private Token active;
 
     synchronized Token tryAcquire(Engine engine) {
@@ -29,3 +29,4 @@ final class AiResourceLease {
         @Override public void close() { lease.release(this); }
     }
 }
+

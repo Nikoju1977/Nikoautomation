@@ -40,3 +40,6 @@ java -cp "$out" fr.studioniko.automation.AudioFadeTest
 # Shared JEPA/Qwen gate (Java 17 as in Android Gradle)
 javac --release 17 -d "$out" app/src/main/java/fr/studioniko/automation/AiResourceLease.java tests/java/AiResourceLeaseTest.java
 java -cp "$out" fr.studioniko.automation.AiResourceLeaseTest
+# Original CRAFT non-destructive timeline contract.
+javac --release 17 -encoding UTF-8 -d "$out" app/src/main/java/fr/studioniko/automation/CraftTimeline.java tests/java/CraftTimelineTest.java
+java -cp "$out" fr.studioniko.automation.CraftTimelineTest

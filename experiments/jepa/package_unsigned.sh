@@ -28,7 +28,7 @@ mkdir "$out/classes" "$out/dex"
 javac --release 17 -cp "$jar" -d "$out/classes" \
   "$src/AiResourceLease.java" "$src/ResourcePolicy.java" "$src/ResourceGuard.java" \
   "$src/JepaModelStore.java" "$src/jepalab/JepaLab.java" "$src/JepaEngine.java" \
-  "$src/VisualMemory.java" "$src/CinemaAnalysis.java" "$src/JepaStudioActivity.java"
+  "$src/VisualMemory.java" "$src/CinemaAnalysis.java" "$src/JepaStudioActivity.java" "$src/CraftTimeline.java" "$src/CraftRenderer.java" "$src/CraftStudioActivity.java"
 if [[ "$abi" == x86_64 ]]; then
   javac --release 17 -cp "$jar:$out/classes" -d "$out/classes" "$root/experiments/jepa/JepaAndroidSmoke.java"
 fi
@@ -103,3 +103,4 @@ if "$bt/apksigner" verify "$apk"; then echo "Unexpected signed APK" >&2; exit 1;
 sha256sum "$apk"
 ls -lh "$apk"
 echo "UNSIGNED BUILD ONLY — NOT INSTALLABLE, NOT DISTRIBUTED"
+

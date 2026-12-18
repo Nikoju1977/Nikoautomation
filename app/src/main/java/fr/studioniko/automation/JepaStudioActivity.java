@@ -32,7 +32,7 @@ public final class JepaStudioActivity extends Activity {
     private Spinner threshold;
     private CheckBox alternativeGallery;
     private TextView status,result;
-    private Button model,modelAlternate,remember,search,browse,cinema,quick,export,forget,cancel;
+    private Button model,modelAlternate,remember,search,browse,cinema,quick,export,forget,craft,cancel;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         engine=new JepaEngine(getApplicationContext());
@@ -49,6 +49,7 @@ public final class JepaStudioActivity extends Activity {
         title.setTextColor(Color.rgb(118,222,193));
         text("LAB • Vision locale et dérushage",16);
         text("Galerie locale : choisissez vos photos et vidéos. Aucun original n’est copié. Les scores visuels ne sont pas des certitudes.",14);
+        craft=button("Ouvrir NIKO CRAFT — montage MP4",()->startActivity(new Intent(this,CraftStudioActivity.class)));
         model=button("Importer le GGUF autorisé",()->pick(MODEL,"*/*"));
         modelAlternate=button("Autre sélecteur de fichiers (GGUF)",()->pick(MODEL,"*/*",true));
         id=new EditText(this);id.setHint("Identifiant unique (ex. plan-001)");id.setSingleLine(true);id.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});panel.addView(id);
@@ -111,7 +112,7 @@ public final class JepaStudioActivity extends Activity {
     }
     private void controls(){
         boolean enabled=!busy&&picking==0&&!destroyed;
-        for(Button b:new Button[]{model,modelAlternate,remember,search,browse,cinema,quick,export,forget})b.setEnabled(enabled);
+        for(Button b:new Button[]{model,modelAlternate,remember,search,browse,cinema,quick,export,forget,craft})b.setEnabled(enabled);
         filter.setEnabled(enabled);threshold.setEnabled(enabled);alternativeGallery.setEnabled(enabled);
         cinema.setEnabled(enabled&&Build.VERSION.SDK_INT>=27);
         quick.setEnabled(enabled&&Build.VERSION.SDK_INT>=27);
@@ -238,4 +239,5 @@ public final class JepaStudioActivity extends Activity {
     }
     @Override protected void onDestroy(){destroyed=true;cancelled.set(true);worker.shutdown();super.onDestroy();}
 }
+
 
