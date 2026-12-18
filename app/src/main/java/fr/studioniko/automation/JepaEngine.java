@@ -111,6 +111,56 @@ final class JepaEngine {
             }finally{retriever.release();}
         }
     }
+    // Model-free scan: the same shared lease and resource admission protect decoding.
+    // The provider-owned URI is read only; no local copy or original image is saved.
+    String quickVideo(ContentResolver resolver,Uri uri,BooleanSupplier cancelled)throws Exception{
+        background();document(uri);
+        if(android.os.Build.VERSION.SDK_INT<27)throw new IllegalStateException("Android 8.1 minimum pour le dérushage");
+        try(AiResourceLease.Token lease=acquire()){
+            admit(0);JepaModelStore.check(cancelled);
+            android.media.MediaMetadataRetriever retriever=new android.media.MediaMetadataRetriever();
+            try(android.content.res.AssetFileDescriptor fd=resolver.openAssetFileDescriptor(uri,"r")){
+                if(fd==null)throw new IOException("Vidéo inaccessible");
+                if(fd.getDeclaredLength()<0){
+                    if(fd.getStartOffset()!=0)throw new IOException("Source vidéo non compatible");
+                    retriever.setDataSource(fd.getFileDescriptor());
+                }else retriever.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getDeclaredLength());
+                String durationText=retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                if(durationText==null)throw new IOException("Durée vidéo indisponible");
+                long duration=Long.parseLong(durationText);
+                long[] times=CinemaAnalysis.quickTimes(duration);
+                int width=videoMetadata(retriever,android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                int height=videoMetadata(retriever,android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                int rotation=videoMetadata(retriever,android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+                if(width<=0||height<=0)throw new IOException("Piste vidéo introuvable");
+                java.util.List<int[]> pixels=new java.util.ArrayList<>(times.length);
+                for(long time:times){
+                    JepaModelStore.check(cancelled);admit(0);
+                    Bitmap frame=retriever.getScaledFrameAtTime(time*1000,
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST,96,96);
+                    if(frame==null)throw new IOException("Image vidéo indisponible à "+time+" ms");
+                    Bitmap small=null;
+                    try{
+                        JepaModelStore.check(cancelled);
+                        small=Bitmap.createScaledBitmap(frame,16,16,true);
+                        int[] grid=new int[CinemaAnalysis.QUICK_PIXELS];
+                        small.getPixels(grid,0,16,0,0,16,16);pixels.add(grid);
+                    }finally{
+                        if(small!=null&&small!=frame)small.recycle();
+                        frame.recycle();
+                    }
+                }
+                JepaModelStore.check(cancelled);
+                return CinemaAnalysis.quickReport(duration,width,height,rotation,
+                    Math.max(1,duration/times.length),CinemaAnalysis.quickShots(duration,times,pixels));
+            }finally{retriever.release();}
+        }
+    }
+    private static int videoMetadata(android.media.MediaMetadataRetriever retriever,int key){
+        String value=retriever.extractMetadata(key);
+        if(value==null)return 0;
+        try{return Integer.parseInt(value);}catch(NumberFormatException e){return 0;}
+    }
     private static byte[] readImage(ContentResolver resolver,Uri uri,BooleanSupplier cancelled)throws IOException{
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         try(InputStream in=resolver.openInputStream(uri)){
@@ -151,3 +201,4 @@ final class JepaEngine {
         }
     }
 }
+
