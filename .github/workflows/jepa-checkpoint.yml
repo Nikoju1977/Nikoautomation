@@ -9,7 +9,7 @@ permissions:
 jobs:
   checkpoint:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,6 +40,27 @@ jobs:
           from pathlib import Path
           config = json.loads(Path('verified-checkpoint/config.json').read_text())
           print(json.dumps(config, indent=2))
+          PY
+      - name: Install CPU inference dependencies
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install stable-worldmodel onnx onnxruntime
+      - name: Load real weights and qualify temporal export
+        run: |
+          PYTHONPATH=jepa_engine python - <<'PY'
+          import json
+          import numpy as np
+          import torch
+          from pathlib import Path
+          from load_lewm import load_lewm
+          from lewm_temporal import export_temporal
+          root = Path('verified-checkpoint')
+          provenance = json.loads((root / 'provenance.json').read_text())
+          model = load_lewm(root, provenance['sha256'])
+          rng = np.random.default_rng(42)
+          cases = [(rng.normal(size=(1,3,192)).astype('float32'), rng.normal(size=(1,3,10)).astype('float32')) for _ in range(3)]
+          report = export_temporal(model, cases, root / 'predictor.onnx')
+          print(report)
           PY
       - uses: actions/upload-artifact@v4
         with:
