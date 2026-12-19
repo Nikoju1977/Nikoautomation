@@ -33,6 +33,14 @@ jobs:
                   shutil.copyfile(source / name, dest / name)
           (dest / 'provenance.json').write_text(json.dumps({'repository':'quentinll/lewm-pusht','revision':revision,'sha256':digest}, indent=2))
           PY
+      - name: Inspect verified architecture configuration
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path('verified-checkpoint/config.json').read_text())
+          print(json.dumps(config, indent=2))
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: lewm-pusht-verified
