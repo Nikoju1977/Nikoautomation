@@ -1,0 +1,38 @@
+name: JEPA checkpoint qualification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkpoint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install huggingface_hub==0.34.4
+      - name: Download and verify official weights
+        run: |
+          python - <<'PY'
+          import sys, shutil, json
+          from pathlib import Path
+          sys.path.insert(0, 'jepa_engine')
+          from resolve_checkpoint import resolve
+          from download_lewm import download
+          revision, digest = resolve()
+          source = download(revision, digest)
+          dest = Path('verified-checkpoint')
+          dest.mkdir()
+          for name in ('weights.pt', 'config.json', 'README.md'):
+              if (source / name).is_file():
+                  shutil.copyfile(source / name, dest / name)
+          (dest / 'provenance.json').write_text(json.dumps({'repository':'quentinll/lewm-pusht','revision':revision,'sha256':digest}, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lewm-pusht-verified
+          path: verified-checkpoint/
+          retention-days: 1
+          if-no-files-found: error
