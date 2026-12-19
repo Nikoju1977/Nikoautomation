@@ -1,0 +1,38 @@
+name: JEPA browser package
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/jepa-agentic-engine]
+    paths: ['.github/workflows/jepa-web-package.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: lewm-pusht-verified
+          run-id: 50439117196
+          github-token: ${{ github.token }}
+          path: checkpoint
+      - run: |
+          echo '7b7899b4179f819a254614eaa5bf8a1cbfd2dd08a2f28b7316768fc2725f00ce  checkpoint/predictor.onnx' | sha256sum -c -
+          npm install --prefix /tmp/jepa-web --ignore-scripts --no-audit --no-fund onnxruntime-web@1.22.0
+          mkdir -p pages/vendor
+          cp /tmp/jepa-web/node_modules/onnxruntime-web/dist/ort.min.mjs pages/vendor/
+          cp /tmp/jepa-web/node_modules/onnxruntime-web/dist/ort-wasm* pages/vendor/
+          cp checkpoint/predictor.onnx pages/
+          node --check pages/jepa-runtime.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niko-jepa-web-package
+          path: pages/
+          retention-days: 7
+          if-no-files-found: error
