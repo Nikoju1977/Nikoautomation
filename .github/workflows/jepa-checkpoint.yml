@@ -44,7 +44,7 @@ jobs:
       - name: Install CPU inference dependencies
         run: |
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install stable-worldmodel stable-pretraining onnx onnxruntime imageio imageio-ffmpeg
+          pip install stable-worldmodel stable-pretraining onnx onnxruntime imageio imageio-ffmpeg 'transformers==4.57.6'
           pip check
           python -c 'import stable_pretraining; import stable_worldmodel'
       - name: Load real weights and qualify temporal export
