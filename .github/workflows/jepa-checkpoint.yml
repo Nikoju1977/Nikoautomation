@@ -1,6 +1,9 @@
 name: JEPA checkpoint qualification
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/jepa-agentic-engine]
+    paths: ['.github/workflows/jepa-checkpoint.yml']
 permissions:
   contents: read
 jobs:
