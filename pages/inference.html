@@ -1,0 +1,16 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NIKO JEPA · Test local</title><style>body{background:#101210;color:#eee;font:16px system-ui;max-width:640px;margin:auto;padding:24px}button,input{margin:12px 0;max-width:100%}button{padding:14px;background:#c6f36a;border:0;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>NIKO JEPA · Inférence locale</h1><p>Test du prédicteur sur données synthétiques, pas sur des images.</p><p>Extraire predictor.onnx de <a style="color:#c6f36a" href="https://github.com/Nikoju1977/Nikoautomation/actions/runs/50439117196/artifacts/17290210499">l'archive qualifiée</a>.</p><input id="model" type="file" accept=".onnx"><br><button id="run">Tester le moteur</button><pre id="status" role="status">En attente du modèle.</pre><script type="module">
+import {openPredictor} from './jepa-runtime.js';
+const status=document.getElementById('status'),button=document.getElementById('run');
+button.onclick=async()=>{button.disabled=true;let engine;try{
+const file=document.getElementById('model').files[0];if(!file)throw Error('Sélectionner predictor.onnx');
+status.textContent='Chargement du runtime local…';
+const ort=await import('./vendor/ort.min.mjs');
+ort.env.wasm.wasmPaths=new URL('./vendor/',location.href).href;
+ort.env.wasm.numThreads=1;
+engine=await openPredictor(ort,file);
+const state=Float32Array.from({length:576},(_,i)=>Math.sin(i));
+const action=Float32Array.from({length:30},(_,i)=>Math.cos(i));
+const start=performance.now();const prediction=await engine.predict(state,action);
+status.textContent='Inférence réussie : '+prediction.length+' valeurs\nDurée : '+Math.round(performance.now()-start)+' ms\n'+Array.from(prediction.slice(0,8)).join(', ');
+}catch(e){status.textContent='Échec : '+e.message;}finally{try{if(engine)await engine.close();}finally{button.disabled=false;}}};
+</script></html>
