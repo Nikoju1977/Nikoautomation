@@ -1,0 +1,109 @@
+name: JEPA Android native qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/jepa-agentic-engine]
+    paths: ['android_jepa_lab/**', '.github/workflows/jepa-android-qualification.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Download admitted predictor (not bundled in APK)
+        uses: actions/download-artifact@v4
+        with:
+          name: lewm-pusht-verified
+          run-id: 52102775230
+          github-token: ${{ github.token }}
+          path: candidate-model
+      - name: Verify model and generate independent CPU reference
+        run: |
+          echo '7b7899b4179f819a254614eaa5bf8a1cbfd2dd08a2f28b7316768fc2725f00ce  candidate-model/predictor.onnx' | sha256sum -c -
+          pip install 'onnxruntime==1.32.0' 'numpy==2.5.5'
+          mkdir proof
+          python android_jepa_lab/make_reference.py candidate-model/predictor.onnx "$RUNNER_TEMP/reference.bin" | tee proof/reference.json
+          python -m unittest -v jepa_engine.test_planner jepa_engine.test_pusht_planner jepa_engine.test_checkpoint_metadata
+      - name: Fetch pinned Android runtime and attribution
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/ort" "$RUNNER_TEMP/notices"
+          base='https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0'
+          curl --fail --location --proto '=https' --max-time 180 "$base.aar" -o "$RUNNER_TEMP/ort/ort.aar"
+          curl --fail --location --proto '=https' --max-time 180 "$base.aar.sha1" -o "$RUNNER_TEMP/ort/ort.sha1"
+          printf '%s  %s\n' "$(tr -d '[:space:]' < "$RUNNER_TEMP/ort/ort.sha1")" "$RUNNER_TEMP/ort/ort.aar" | sha1sum -c -
+          sha256sum "$RUNNER_TEMP/ort/ort.aar" | tee proof/runtime-sha256.txt
+          curl --fail --location --proto '=https' "$base.pom" -o proof/runtime.pom
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("proof/runtime.pom").getroot()
+          ns = {"m":"http://maven.apache.org/POM/4.0.0"}
+          assert root.findtext("m:version", namespaces=ns) == "1.20.0"
+          assert not root.findall("m:dependencies/m:dependency", ns)
+          assert "MIT" in root.findtext("m:licenses/m:license/m:name", namespaces=ns)
+          PY
+          for file in LICENSE ThirdPartyNotices.txt; do
+            curl --fail --location --proto '=https' "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.0/$file" -o "$RUNNER_TEMP/notices/$file"
+          done
+          test "$(git hash-object "$RUNNER_TEMP/notices/LICENSE")" = 48bc6bb4996ac924359e8e28b9ae88970e5ed3fc
+          test "$(git hash-object "$RUNNER_TEMP/notices/ThirdPartyNotices.txt")" = 6a11f414361bdab073199488d946c69461d93f94
+          cp "$RUNNER_TEMP/notices/"* proof/
+      - name: Compile isolated Android ARM64 and x86_64 test packages
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          for abi in arm64-v8a x86_64; do
+            bash android_jepa_lab/package.sh "$RUNNER_TEMP/ort/ort.aar" "$RUNNER_TEMP/reference.bin" "$RUNNER_TEMP/notices" "$RUNNER_TEMP/$abi" "$abi"
+          done
+      - name: Temporary qualification signatures and package verification
+        run: |
+          set -euo pipefail
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf -- "$keydir"' EXIT
+          export LAB_PASSWORD="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$keydir/test.p12" -storepass:env LAB_PASSWORD -keypass:env LAB_PASSWORD -alias qualification -keyalg RSA -keysize 3072 -validity 365 -dname "CN=NIKO JEPA Qualification Only"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          for abi in arm64-v8a x86_64; do
+            "$bt/apksigner" sign --ks "$keydir/test.p12" --ks-key-alias qualification --ks-pass env:LAB_PASSWORD --key-pass env:LAB_PASSWORD --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out "$RUNNER_TEMP/$abi/signed.apk" "$RUNNER_TEMP/$abi/unsigned.apk"
+            "$bt/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/$abi/signed.apk" | tee "proof/$abi-signature.txt"
+            grep -F 'Number of signers: 1' "proof/$abi-signature.txt"
+            "$bt/zipalign" -c 4 "$RUNNER_TEMP/$abi/signed.apk"
+            cp "$RUNNER_TEMP/$abi/badging.txt" "proof/$abi-badging.txt"
+            cp "$RUNNER_TEMP/$abi/permissions.txt" "proof/$abi-permissions.txt"
+          done
+          cp "$RUNNER_TEMP/arm64-v8a/signed.apk" proof/NIKO-JEPA-Qualification-arm64.apk
+          (cd proof && sha256sum NIKO-JEPA-Qualification-arm64.apk > APK-SHA256.txt)
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Android 13 x86_64 emulator real inference
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          ram-size: 3072M
+          disable-animations: true
+          emulator-boot-timeout: 360
+          script: bash android_jepa_lab/smoke.sh "$RUNNER_TEMP/x86_64/signed.apk" "$GITHUB_WORKSPACE/candidate-model/predictor.onnx" "$GITHUB_WORKSPACE/proof"
+      - name: Record limits of qualification
+        run: |
+          printf '%s\n' 'Temporary independent test signature. No production key or update continuity. ARM64 package verified; actual inference tested on x86_64 Android 13 emulator only. Model weights are not embedded. No image encoder. No physical ARM64 device qualification.' | tee proof/SCOPE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niko-jepa-android-qualification
+          path: proof/
+          retention-days: 7
+          if-no-files-found: error
