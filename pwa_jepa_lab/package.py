@@ -15,7 +15,7 @@ with zipfile.ZipFile(apk) as z:
 check(out/"reference.bin","452c76cba3a4b9fabf5af65a45e035b7b0302fe261187acdf80a006285fc1619")
 vendor=out/"vendor"
 vendor.mkdir(exist_ok=True)
-for name in ["ort.min.mjs","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm"]:
+for name in ["ort.wasm.min.mjs","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm"]:
     shutil.copyfile(npm/"dist"/name,vendor/name)
 for name in ("LICENSE","LICENSE.txt","ThirdPartyNotices.txt","README.md"):
     if (npm/name).is_file(): shutil.copyfile(npm/name,vendor/name)

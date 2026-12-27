@@ -64,7 +64,7 @@ async function references(){
 $('run').addEventListener('click',async()=>{
   if(!current||busy)return;busy=true;sync();$('details').replaceChildren();status('result','running','Initialisation WebAssembly…');
   try{
-    const ort=await import('./vendor/ort.min.mjs');
+    const ort=await import('./vendor/ort.wasm.min.mjs');
     ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths=new URL('./vendor/',import.meta.url).href;
     if(!session)session=await ort.InferenceSession.create(await current.arrayBuffer(),{executionProviders:['wasm']});
     const cases=await references();let passed=0;
