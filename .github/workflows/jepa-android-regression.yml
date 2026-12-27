@@ -52,7 +52,7 @@ jobs:
           set -euo pipefail
           mkdir proof "$RUNNER_TEMP/ort" "$RUNNER_TEMP/notices"
           base='https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0'
-          curl --fail --location --proto '=https' --max-time 180 "$base.aar" -o "$RUNNER_TEMP/ort/ort.aar"
+          curl --fail --location --proto '=https' --retry 4 --retry-max-time 180 --max-time 180 "$base.aar" -o "$RUNNER_TEMP/ort/ort.aar"
           python android_jepa_regression/verify_delivered.py delivered/NIKO-JEPA-Qualification-arm64.apk "$RUNNER_TEMP/ort/ort.aar" candidate-model/predictor.onnx "$RUNNER_TEMP/reference.bin" | tee proof/delivered-integrity.json
           cp delivered/LICENSE delivered/ThirdPartyNotices.txt "$RUNNER_TEMP/notices/"
           test "$(git hash-object "$RUNNER_TEMP/notices/LICENSE")" = 48bc6bb4996ac924359e8e28b9ae88970e5ed3fc
