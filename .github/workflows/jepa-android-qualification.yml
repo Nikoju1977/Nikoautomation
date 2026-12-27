@@ -20,7 +20,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Locate preinstalled Android SDK command-line tools
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -d "$sdk"
+          manager="$(command -v sdkmanager || true)"
+          if [[ -z "$manager" ]]; then
+            manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          fi
+          test -x "$manager"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          dirname "$manager" >> "$GITHUB_PATH"
+          "$manager" --version
       - name: Download admitted predictor (not bundled in APK)
         uses: actions/download-artifact@v4
         with:
@@ -61,7 +73,7 @@ jobs:
           cp "$RUNNER_TEMP/notices/"* proof/
       - name: Compile isolated Android ARM64 and x86_64 test packages
         run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --sdk_root="$ANDROID_HOME" --install "platforms;android-35" "build-tools;35.0.0"
           for abi in arm64-v8a x86_64; do
             bash android_jepa_lab/package.sh "$RUNNER_TEMP/ort/ort.aar" "$RUNNER_TEMP/reference.bin" "$RUNNER_TEMP/notices" "$RUNNER_TEMP/$abi" "$abi"
           done
