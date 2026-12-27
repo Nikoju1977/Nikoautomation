@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111827"><meta name="description" content="Laboratoire JEPA local, qualification du prédicteur ONNX"><title>NIKO JEPA · Lab</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="stylesheet" href="./styles.css"></head>
+<body><main><header><div><h1>NIKO JEPA</h1><p>Laboratoire d'inférence locale</p></div><button id="install" hidden>Installer</button></header>
+<section class="status"><span id="offline" role="status">Préparation du mode hors ligne…</span></section>
+<section><h2>Prédicteur ONNX</h2><p>LeWM PushT · 45 Mio · CPU WebAssembly</p><label for="model">Importer predictor.onnx</label><input id="model" type="file" accept=".onnx,application/octet-stream">
+<p id="modelStatus" role="status" data-state="empty">Recherche du modèle local…</p><button id="remove" disabled>Supprimer le modèle local</button></section>
+<section><h2>Qualification</h2><p>Compare 3 prédictions de vecteurs latents aux références CPU validées. Ce test ne traite pas de photos ni de vidéos.</p><button id="run" disabled>Lancer les 3 tests</button><p id="result" role="status" data-state="idle">En attente du modèle.</p><ol id="details"></ol></section>
+<section><h2>Installation</h2><p>Sur Android, ouvre cette page dans Chrome puis utilise « Installer » ou « Ajouter à l’écran d’accueil ». Sur iPhone, utilise Safari puis Partager → Sur l’écran d’accueil. Attends que le mode hors ligne soit prêt avant de couper Internet.</p><p class="small">Le fichier du modèle n'est envoyé à aucun serveur. Le stockage dépend du navigateur et peut être effacé par le système.</p></section>
+</main><script type="module" src="./app.mjs"></script></body></html>

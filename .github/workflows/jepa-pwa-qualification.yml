@@ -1,0 +1,75 @@
+name: JEPA PWA offline qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/jepa-agentic-engine]
+    paths: ['pwa_jepa_lab/**', '.github/workflows/jepa-pwa-qualification.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: niko-jepa-android-qualification
+          run-id: 52103933976
+          github-token: ${{ github.token }}
+          path: delivered
+      - uses: actions/download-artifact@v4
+        with:
+          name: lewm-pusht-verified
+          run-id: 52102775230
+          github-token: ${{ github.token }}
+          path: candidate-model
+      - name: Pin runtime and validate model
+        run: |
+          set -euo pipefail
+          echo '7b7899b4179f819a254614eaa5bf8a1cbfd2dd08a2f28b7316768fc2725f00ce  candidate-model/predictor.onnx' | sha256sum -c
+          npm install --prefix "$RUNNER_TEMP/niko-pwa-deps" --ignore-scripts --no-audit --no-fund --save-exact onnxruntime-web@1.22.0 playwright@1.56.1
+          cp "$RUNNER_TEMP/niko-pwa-deps/package-lock.json" runtime-lock.json
+          python pwa_jepa_lab/package.py dist "$RUNNER_TEMP/niko-pwa-deps/node_modules/onnxruntime-web" delivered/NIKO-JEPA-Qualification-arm64.apk
+          for name in LICENSE ThirdPartyNotices.txt; do
+            curl --fail --location --proto '=https' --retry 3 --max-time 60 "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/$name" -o "dist/vendor/$name"
+          done
+          # Include downloaded notices in the offline cache manifest and derive the version again.
+          python - <<'PY'
+          import hashlib,json,pathlib
+          d=pathlib.Path('dist'); a=sorted(p.relative_to(d).as_posix() for p in d.rglob('*') if p.is_file() and p.name!='assets.js')
+          h=hashlib.sha256(b''.join(hashlib.sha256((d/p).read_bytes()).digest() for p in a)).hexdigest()[:20]
+          (d/'assets.js').write_text('self.NIKO_VERSION='+json.dumps(h)+';\nself.NIKO_ASSETS='+json.dumps(a)+';\n')
+          PY
+      - name: Chromium online and offline real ONNX inference
+        run: |
+          set -euo pipefail
+          mkdir -p proof-pwa
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/niko-pwa-deps/node_modules/playwright"
+          export MODEL_PATH="$GITHUB_WORKSPACE/candidate-model/predictor.onnx"
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if [[ -z "$CHROME_PATH" ]]; then
+            "$RUNNER_TEMP/niko-pwa-deps/node_modules/.bin/playwright" install chromium
+            unset CHROME_PATH
+          fi
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist >proof-pwa/server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node pwa_jepa_lab/test.cjs
+          cp runtime-lock.json proof-pwa/
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) >proof-pwa/FILES-SHA256.txt
+          echo 'Test Chromium desktop avec viewport mobile. Pas de test physique Android/iOS. Predictor ONNX importé séparément, aucune requête réseau externe pendant les tests.' >proof-pwa/SCOPE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niko-jepa-pwa
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niko-jepa-pwa-proof
+          path: proof-pwa/
+          retention-days: 7
+          if-no-files-found: error
