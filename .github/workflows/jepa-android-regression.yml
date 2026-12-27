@@ -1,0 +1,105 @@
+name: JEPA Android regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/jepa-agentic-engine]
+    paths: ['android_jepa_regression/**', '.github/workflows/jepa-android-regression.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Locate preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -d "$sdk"
+          manager="$(command -v sdkmanager || true)"
+          if [[ -z "$manager" ]]; then
+            manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          fi
+          test -x "$manager"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          dirname "$manager" >> "$GITHUB_PATH"
+          "$manager" --version
+      - name: Download exact delivered artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: niko-jepa-android-qualification
+          run-id: 52103933976
+          github-token: ${{ github.token }}
+          path: delivered
+      - name: Download original admitted predictor
+        uses: actions/download-artifact@v4
+        with:
+          name: lewm-pusht-verified
+          run-id: 52102775230
+          github-token: ${{ github.token }}
+          path: candidate-model
+      - name: Verify the exact delivered ARM64 APK, runtime and reference
+        run: |
+          set -euo pipefail
+          mkdir proof "$RUNNER_TEMP/ort" "$RUNNER_TEMP/notices"
+          base='https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0'
+          curl --fail --location --proto '=https' --max-time 180 "$base.aar" -o "$RUNNER_TEMP/ort/ort.aar"
+          python android_jepa_regression/verify_delivered.py delivered/NIKO-JEPA-Qualification-arm64.apk "$RUNNER_TEMP/ort/ort.aar" candidate-model/predictor.onnx "$RUNNER_TEMP/reference.bin" | tee proof/delivered-integrity.json
+          cp delivered/LICENSE delivered/ThirdPartyNotices.txt "$RUNNER_TEMP/notices/"
+          test "$(git hash-object "$RUNNER_TEMP/notices/LICENSE")" = 48bc6bb4996ac924359e8e28b9ae88970e5ed3fc
+          test "$(git hash-object "$RUNNER_TEMP/notices/ThirdPartyNotices.txt")" = 6a11f414361bdab073199488d946c69461d93f94
+          sdkmanager --sdk_root="$ANDROID_HOME" --install "platforms;android-35" "build-tools;35.0.0"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --verbose --print-certs delivered/NIKO-JEPA-Qualification-arm64.apk | tee proof/delivered-signature.txt
+          grep -F 'ce7ed41c5c0c94470e681599811c0de9c5776c89979ccdb063e8694a12021205' proof/delivered-signature.txt
+          "$bt/aapt" dump permissions delivered/NIKO-JEPA-Qualification-arm64.apk | tee proof/delivered-permissions.txt
+          if grep -F 'uses-permission' proof/delivered-permissions.txt; then exit 1; fi
+          "$bt/aapt" dump badging delivered/NIKO-JEPA-Qualification-arm64.apk | tee proof/delivered-badging.txt
+          grep -F "native-code: 'arm64-v8a'" proof/delivered-badging.txt
+          python -m unittest -v jepa_engine.test_planner jepa_engine.test_pusht_planner jepa_engine.test_checkpoint_metadata 2>&1 | tee proof/python-tests.txt
+      - name: Rebuild only x86_64 instrumentation candidate, production source unchanged
+        run: |
+          set -euo pipefail
+          git diff --exit-code 28d3d666533cff017521a7236cce180965dd7983 HEAD -- android_jepa_lab
+          cp android_jepa_regression/AndroidSmoke.java android_jepa_lab/src/fr/studioniko/jepaqualification/AndroidSmoke.java
+          test "$(git diff --name-only -- android_jepa_lab)" = android_jepa_lab/src/fr/studioniko/jepaqualification/AndroidSmoke.java
+          bash android_jepa_lab/package.sh "$RUNNER_TEMP/ort/ort.aar" "$RUNNER_TEMP/reference.bin" "$RUNNER_TEMP/notices" "$RUNNER_TEMP/regression-emu" x86_64
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf -- "$keydir"' EXIT
+          export LAB_PASSWORD="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$keydir/test.p12" -storepass:env LAB_PASSWORD -keypass:env LAB_PASSWORD -alias regression -keyalg RSA -keysize 3072 -validity 365 -dname "CN=NIKO JEPA Regression Emulator Only"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$keydir/test.p12" --ks-key-alias regression --ks-pass env:LAB_PASSWORD --key-pass env:LAB_PASSWORD --out "$RUNNER_TEMP/regression-emu/signed.apk" "$RUNNER_TEMP/regression-emu/unsigned.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$RUNNER_TEMP/regression-emu/signed.apk"
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Execute 17 Android regression checks in airplane mode
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          ram-size: 3072M
+          disable-animations: true
+          emulator-boot-timeout: 360
+          script: bash android_jepa_regression/run.sh "$RUNNER_TEMP/regression-emu/signed.apk" "$GITHUB_WORKSPACE/candidate-model/predictor.onnx" "$GITHUB_WORKSPACE/proof"
+      - name: Record limits
+        run: |
+          printf '%s\n' 'Exact delivered ARM64 APK checked for signature, permissions, source runtime library byte identity and hash. Runtime regression is on a separate x86_64 Android 13 emulator with unchanged production sources and a new test harness. No physical ARM64 execution or new distributed APK.' | tee proof/SCOPE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niko-jepa-android-regression-proof
+          path: proof/
+          retention-days: 7
+          if-no-files-found: error
